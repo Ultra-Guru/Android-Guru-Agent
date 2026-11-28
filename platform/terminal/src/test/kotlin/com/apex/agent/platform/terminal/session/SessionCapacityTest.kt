@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -42,21 +41,16 @@ class SessionCapacityTest {
     private suspend fun sessionCount(rt: TerminalRuntimeImpl): Int =
         rt.snapshot(TerminalRuntime.SnapshotMode.SESSIONS).getOrThrow().sessions.size
 
-    /**
-     * 有界真实时间收敛等待（runTest 内轮询真实 IO 域完成的异步驱逐）。
-     *
-     * cond 必须是 suspend —— 唯一谓词（会话计数）本身要挂起取 snapshot；
-     * 非挂起 lambda 里调 suspend 会编译失败（CI 实证：109 行）。
-     */
-    private suspend fun awaitUntil(
-        desc: String,
-        timeoutMs: Long = 15_000,
-        cond: suspend () -> Boolean
-    ) {
-        withTimeout(timeoutMs) {
-            while (!cond()) {
-                withContext(Dispatchers.IO) { delay(25) }
+    /** 有界真实时间收敛等待（runTest 内轮询真实 IO 域完成的异步驱逐）。
+     *  截止判定用 System.nanoTime 真实墙钟 —— withTimeout 的计时器挂在
+     *  runTest 虚拟时钟上，与真实 IO 收敛赛跑，CI 高负载下会假超时。 */
+    private suspend fun awaitUntil(desc: String, timeoutMs: Long = 30_000, cond: () -> Boolean) {
+        val deadlineNanos = System.nanoTime() + timeoutMs * 1_000_000L
+        while (!cond()) {
+            if (System.nanoTime() > deadlineNanos) {
+                throw AssertionError("$desc (timeout ${timeoutMs}ms)")
             }
+            withContext(Dispatchers.IO) { delay(25) }
         }
         assertTrue(desc, cond())
     }
