@@ -190,7 +190,9 @@ class ProotMcpProcessLauncher(
     /**
      * PRootHostEnvironment.prepare() 的幂等子集 —— 容错「DI 构造时未先 prepare」
      * 的接线方式：proot 二进制存在性、PROOT_TMP_DIR 目录、libtalloc 的 SONAME
-     * 链接。除二进制缺失（致命）外，其余步骤失败不在这里炸（后续 proot 自会
+     * 链接。注意：本方法只补**已声明键**的目录（hostEnv 含 PROOT_TMP_DIR 键但
+     * 目录缺失时 mkdirs）；键整体缺失时无法代选路径，仍由 DI 的 hostEnv() 负责。
+     * 除二进制缺失（致命）外，其余步骤失败不在这里炸（后续 proot 自会
      * 给出真实错误）。
      */
     private fun ensureProotPrerequisites() {
@@ -292,13 +294,20 @@ class ProotMcpProcessLauncher(
         return env
     }
 
-    /** TM6 参数注入守卫（与 PRootEnvTrampoline 的 key 校验同语义，键更严）。 */
+    /**
+     * TM6 参数注入守卫（与 [PRootEnvTrampoline.guestPrefix] 的校验同语义）。
+     *
+     * 键守卫用 trampoline 的同一语法判定（[PRootEnvTrampoline.isLegalKey]）：
+     * 旧实现只查空键/等号/换行/NUL，含 `-` 的键会放行到 guestPrefix 的
+     * `require` —— 以 [IllegalArgumentException] 穿透 McpException 异常契约
+     * （MCP 配置错误被当成内部错误上报）。现在配置错误在本边界显式失败。
+     */
     private fun validateGuestEnvEntry(key: String, value: String) {
-        val badKey = key.isEmpty() || key.contains('=') ||
-            key.contains('\n') || key.contains('\u0000')
-        if (badKey) {
+        if (!PRootEnvTrampoline.isLegalKey(key)) {
             throw McpException(
-                "沙箱环境变量键非法：\"$key\"（键不能为空，也不能包含等号、换行或 NUL）"
+                "沙箱环境变量键非法：\"$key\"（键必须匹配 [A-Za-z_][A-Za-z0-9_]*，" +
+                    "不能为空，也不能含等号/连字符/换行/NUL —— 否则 /usr/bin/env 会把它" +
+                    "误解析为自身选项或破坏 KEY=VALUE 边界）"
             )
         }
         if (value.contains('\n') || value.contains('\u0000')) {

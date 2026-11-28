@@ -15,6 +15,7 @@ import com.apex.agent.platform.terminal.proot.PRootArgvCapabilities
 import com.apex.agent.platform.terminal.proot.PRootBind
 import com.apex.agent.platform.terminal.proot.PRootCommand
 import com.apex.agent.platform.terminal.proot.PRootCommandBuilderImpl
+import com.apex.agent.platform.terminal.proot.PRootEnvTrampoline
 import com.apex.agent.platform.terminal.proot.PRootHostEnvironment
 import com.apex.agent.platform.terminal.proot.PRootLaunchRequest
 import com.apex.agent.platform.terminal.proot.PRootLibtallocStaging
@@ -321,9 +322,7 @@ class ProotCommandSpawner(
         override fun spawn(request: SpawnRequest): SpawnedCommand {
             val hostEnv = prepareHostEnv()
             val plan = planGuestCwd(request.cwd)
-            val droppedEnv = request.env.filterValues { v ->
-                v.indexOf('\n') >= 0 || v.indexOf('\u0000') >= 0
-            }
+            val (acceptedEnv, droppedKeys) = filterGuestEnvEntries(request.env)
             val guestEnv = LinkedHashMap<String, String>()
             guestEnv["PATH"] = LinuxEnvironmentManager.GUEST_PATH
             guestEnv["TERM"] = "dumb"
@@ -331,9 +330,7 @@ class ProotCommandSpawner(
             guestEnv["LANG"] = "C.UTF-8"
             guestEnv["PWD"] = plan.guestCwd
             guestEnv["TMPDIR"] = "/tmp"
-            request.env.forEach { (k, v) ->
-                if (k !in droppedEnv) guestEnv[k] = v
-            }
+            guestEnv.putAll(acceptedEnv)
             // Git 审计 P0-1 根修：git/gh 命令凭据不再走「PAT 注入进程 env」
             // （复合命令后半段与恶意 hooks 可直接读走）——改为一次性
             // GIT_ASKPASS 脚本（PAT 零进 env，凭据只流向 github.com）。
@@ -352,11 +349,12 @@ class ProotCommandSpawner(
             // G4：宿主 env 清空后整体替换（不继承 Android app 进程的任何变量）
             pb.environment().clear()
             pb.environment().putAll(hostEnv)
-            if (droppedEnv.isNotEmpty()) {
+            if (droppedKeys.isNotEmpty()) {
                 runCatching {
                     AppLogger.instance.warn(
                         LogCategory.TOOL, TAG,
-                        "env 值含换行/NUL 被过滤（TM6）：" + droppedEnv.keys.joinToString(",")
+                        "env 条目被过滤（TM6：键不合 trampoline 语法 / 值含换行·NUL）：" +
+                            droppedKeys.joinToString(",")
                     )
                 }
             }
@@ -406,6 +404,31 @@ class ProotCommandSpawner(
         if (hostEnvironment.loader32Binary.exists()) {
             env["PROOT_LOADER_32"] = hostEnvironment.loader32Binary.absolutePath
         }
+    }
+
+    /**
+     * 请求 env → 可透传条目 + 被过滤键（internal 供单测锁定过滤口径）。
+     *
+     * 键与值**双守卫**：值含换行/NUL（旧实现已有的诚实过滤）之外，键不合
+     * trampoline 语法（[PRootEnvTrampoline.isLegalKey]，如含 `-`/`.`）同样
+     * 过滤 —— 旧实现键不校验，非法键会一路放到 [PRootEnvTrampoline.guestPrefix]
+     * 的 `require`，以 [IllegalArgumentException] 穿透 spawn 边界（值的诚实
+     * 过滤语义与键的崩溃语义不一致）。顺序保持调用方迭代序。
+     */
+    internal fun filterGuestEnvEntries(
+        env: Map<String, String>
+    ): Pair<LinkedHashMap<String, String>, List<String>> {
+        val accepted = LinkedHashMap<String, String>()
+        val dropped = mutableListOf<String>()
+        for ((k, v) in env) {
+            val badValue = v.indexOf('\n') >= 0 || v.indexOf('\u0000') >= 0
+            if (!PRootEnvTrampoline.isLegalKey(k) || badValue) {
+                dropped.add(k)
+            } else {
+                accepted[k] = v
+            }
+        }
+        return accepted to dropped
     }
 
     /** guest cwd 计划：guest cwd + 需要追加的 bind 集 + 作为 /workspace bind 的工作区。 */
