@@ -195,6 +195,16 @@ class PrivilegeDetectorDrainDeadlineTest {
      * 旧实现 `drain.get()` 无界阻塞，本测试会挂死（JVM 单测默认无超时
      * 硬杀 —— 以 duration 断言收敛）。宿主环境无 su/Shizuku → shell 通道
      * 真实 fork（与既有 echo 类测试同一执行面）。
+     *
+     * 平台自适应断言（本测试在 JVM 单测与 Android 真机两种语义下都成立）：
+     * - **Android ART**（#843 的原始故障面）：孙进程持有写端时 read 无
+     *   EOF → 排空 deadline 收口 → 部分输出 + `[drain truncated` 明示截断，
+     *   duration ≈ timeoutMs + DRAIN_MIN_MS（≈ 1.7s）；
+     * - **桌面 JVM**（CI）：JDK reaper 在直系子进程退出后即关闭管道读端
+     *   （ProcessPipeInputStream.processExited）→ 排空即刻 EOF、drained=true
+     *   → 完整输出、无截断标记，duration ≈ 50ms。曾有 CI 实证（同镜像同
+     *   JDK 两小时窗口内一过一败）—— 断言硬编 ART 语义即随机红灯。
+     * 两个平台的共同契约：**有界返回**（绝不无界钉死）+ 直系子进程退出码。
      */
     @Test
     fun `executeShell 收敛于孙进程持有管道写端`() = runBlocking {
@@ -204,19 +214,28 @@ class PrivilegeDetectorDrainDeadlineTest {
             timeoutMs = 1_500
         )
         val duration = System.currentTimeMillis() - start
-        // 1.5s 超时 + 排空 deadline（下限 200ms）≈ 2s 内必须返回；
-        // 旧实现在此处永久阻塞。
+        // 共同契约 1：有界返回（旧实现在此处永久阻塞）。
         assertTrue(
             "must return near timeout instead of hanging (took ${duration}ms)",
             duration < 15_000
         )
-        // 部分输出 + 明示截断（模型可理解可重试，不是静默半截）。
-        assertTrue(
-            "drain truncation must be explicit (output: ${result.output})",
-            result.output.contains("[drain truncated")
-        )
-        // 子进程正常退出码仍在（exit 0 —— 卡的是输出管道，不是命令本身）。
+        // 共同契约 2：直系子进程退出码保留（卡的是输出管道，不是命令本身）。
         assertEquals(0, result.exitCode)
+        // 平台分歧行为：截断标记与耗时必须自洽 ——
+        // 有标记 ⇒ 一定走了 deadline 收口（耗时不应快于 DRAIN_MIN_MS）；
+        // 无标记 ⇒ 一定是 reaper 快速 EOF 路径（耗时应远低于 timeout）。
+        val truncated = "[drain truncated" in result.output
+        if (truncated) {
+            assertTrue(
+                "truncation marker implies deadline path (took ${duration}ms)",
+                duration >= 1_000
+            )
+        } else {
+            assertTrue(
+                "no marker implies quick EOF drain (took ${duration}ms, output: ${result.output})",
+                duration < 5_000
+            )
+        }
     }
 
     /** 正常快命令：deadline 不引入额外延迟（EOF 即返回，输出完整无截断标记）。 */
