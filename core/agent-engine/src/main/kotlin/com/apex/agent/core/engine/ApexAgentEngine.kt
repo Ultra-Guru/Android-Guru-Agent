@@ -13,8 +13,6 @@ import com.apex.agent.core.engine.orchestrator.RecoveryPlanner
 import com.apex.agent.core.engine.task.DanglingToolCallRepair
 import com.apex.agent.core.engine.plan.PLAN_CONFIRMATION_TIMEOUT_MS
 import com.apex.agent.core.engine.plan.PlanDecision
-import com.apex.agent.core.engine.plan.PlanGraph
-import com.apex.agent.core.engine.plan.awaitPlanConfirmationDecision
 import com.apex.agent.core.engine.terminal.TerminalProactivityAdvisor
 import com.apex.agent.core.engine.thinking.ThinkingModeController
 import com.apex.agent.core.llm.*
@@ -200,6 +198,15 @@ class ApexAgentEngine(
 
     /** diag-20261011：配对类 400 自愈重试已用次数（每任务至多 1 次）。 */
     private var pairingRepairAttempts = 0
+
+    /**
+     * #826 — 上一轮请求固定开销（system prompt + tools 数组载荷）的 token
+     * 估算，组装点缓存（见 executeBuildLoop）；压缩门按组装态口径消费
+     *（estimateHistory + 本值）。首轮组装前为 0（首轮历史本来就小）。
+     */
+    @Volatile
+    internal var lastRequestOverheadTokens = 0
+        private set
 
     /** T76 — TaskRuntime 设置当前任务/步骤诊断标签（null = 清理）。 */
     fun setLlmExecutionTags(taskId: String?, stepId: String?) {
@@ -752,110 +759,10 @@ class ApexAgentEngine(
         }
     }
 
-    // ═══════════════════════════════════════════════════════
-    // PLAN mode
-    // ═══════════════════════════════════════════════════════
-
-    private suspend fun executePlanMode(
-        input: String,
-        emit: suspend (AgentEvent) -> Unit
-    ): Int {
-        // Phase 1: think + generate plan (streamed as ThinkingChunk).
-        // 规划期只读显式化（#169）：planningPhase=true 注入「仅产出计划 JSON、
-        // 不执行任何工具/写操作」约束段；本阶段本就不携带 tools。
-        emit(AgentEvent.ThinkingStart(0, config.thinkingLevel))
-
-        val planResponseBuilder = StringBuilder()
-        val planReasoningBuilder = StringBuilder()
-
-        // B1：不再显式传 temperature —— 哨兵（-1）回退到 Profile 值，
-        // 设置页/小大脑菜单改参数对下一次请求真实生效。
-        runtime.chatStream(
-            context = tagged(LlmRequestContext.reasoning("plan_generation")),
-            messages = listOf(LlmMessage.System(buildSystemPrompt(planningPhase = true))) +
-                LlmMessage.User(EnginePrompts.buildPlanPrompt(input, toolRegistry.getAllTools()))
-        ).collect { chunk ->
-            chunk.content?.let {
-                planResponseBuilder.append(it)
-                emit(AgentEvent.ThinkingChunk(it))
-            }
-            chunk.reasoningContent?.takeIf { it.isNotEmpty() }?.let {
-                planReasoningBuilder.append(it)
-                emit(AgentEvent.ThinkingChunk(it))
-            }
-            // 真实用量：规划期请求只进会话累计，不发射 UsageUpdated（其 prompt
-            // 是计划提示词而非会话上下文，发射会污染上下文圆环分子）。
-            trackUsageSilently(chunk.usage)
-        }
-
-        // reasoning-only 兜底（EngineReasoningFallback 同族）：思考型模型把计划
-        // 整体写进 reasoning_content、正文恒空 → 旧实现退化为单步 fallback 计划。
-        val planResponse = reasoningOnlyPlanText("计划流", planResponseBuilder.toString(), planReasoningBuilder.toString())
-            ?: planResponseBuilder.toString()
-        emit(AgentEvent.ThinkingComplete(planResponse))
-
-        // Phase 2: parse plan
-        val plan = EngineResponseParsers.parseExecutionPlan(planResponse, input)
-        emit(AgentEvent.PlanGenerated(plan))
-
-        // Phase 3: await user confirmation（#169：Boolean → PlanDecision，
-        // 可携带步骤勾选 enabledSteps 与重排 order，见 plan/PlanConfirmationRequest）。
-        // #340：注册先行——emit 必须发生在 deferred 注册之后，否则 submit 在
-        // 注册前到达（tap 快速消费使 emit 立即返回）→ complete 落空 → 引擎挂满
-        // 5 分钟。改走 beforeWait 回调（注册 → emit → 等待）。
-        val decision = awaitPlanConfirmationDecision(
-            beforeWait = { emit(AgentEvent.PlanAwaitingConfirmation(plan)) }
-        )
-        if (!decision.confirmed) {
-            emit(AgentEvent.Aborted)
-            return 0
-        }
-
-        // Phase 3.5 (#169)：应用用户勾选/重排 + dependsOn 拓扑排序 → 锁定计划。
-        // locked 为局部 val，执行期间不可变（“计划锁定”语义）；锁定播报经
-        // addMessage 写入历史（自动持久化 ConversationMemory），后续每轮 LLM
-        // 请求都能看到这份不可变契约。
-        val locked = PlanGraph.lock(plan, decision.enabledSteps, decision.order)
-        addMessage(LlmMessage.System(locked.lockMessage))
-        emit(AgentEvent.PlanConfirmed(locked.plan))
-
-        // Phase 4: execute each step in locked order.
-        // Each step is a single iteration of the Build loop with a step-scoped user message.
-        var iterations = 0
-        for ((index, step) in locked.plan.steps.withIndex()) {
-            if (!isRunning) break
-            emit(AgentEvent.StepStart(index, step.description))
-
-            addMessage(LlmMessage.User(EnginePrompts.buildStepExecutionPrompt(locked.plan, step, index)))
-
-            val stepIters = executeBuildLoop { event -> emit(event) }
-            iterations += stepIters
-        }
-
-        // Phase 5: reflection（只读总结，同样生效 planningPhase 约束）
-        val reflectionBuilder = StringBuilder()
-        val reflectionReasoningBuilder = StringBuilder()
-        runtime.chatStream(
-            context = tagged(LlmRequestContext.primary("plan_reflection")),
-            messages = listOf(LlmMessage.System(buildSystemPrompt(planningPhase = true))) +
-                LlmMessage.User(EnginePrompts.buildReflectionPrompt(locked.plan))
-        ).collect { chunk ->
-            chunk.content?.let {
-                reflectionBuilder.append(it)
-                emit(AgentEvent.ResponseChunk(it))
-            }
-            chunk.reasoningContent?.takeIf { it.isNotEmpty() }?.let { reflectionReasoningBuilder.append(it) }
-            // 同规划期：反思流不是会话上下文请求，静默记账不发射。
-            trackUsageSilently(chunk.usage)
-        }
-        val reflectionContent = reflectionBuilder.toString()
-        // reasoning-only 反思兜底：先补 chunk 再 complete（无 chunk 就没有气泡）。
-        val reflectionText = reasoningOnlyPlanText("反思流", reflectionContent, reflectionReasoningBuilder.toString()) ?: reflectionContent
-        if (reflectionText != reflectionContent) emit(AgentEvent.ResponseChunk(reflectionText))
-        emit(AgentEvent.ResponseComplete(reflectionText))
-
-        return iterations
-    }
+    // ═════════════════════════════════════════════════════════
+    // PLAN mode —— executePlanMode 已迁至 EnginePlanFlow.kt（God-file 预算
+    // 拆分，同包扩展直调 —— 与 EngineAskUserFlow / EngineToolExecution 同一模式）。
+    // ═════════════════════════════════════════════════════════
 
     // awaitPlanConfirmation 已迁至 plan/PlanExecutionSupport.kt（#169：Boolean → PlanDecision）。
     // （Agent 模式移除 PR 3/6：SPEC 模式整域（executeSpecMode / awaitSpecConfirmation /
@@ -895,11 +802,12 @@ class ApexAgentEngine(
             // 本轮 LLM；不匹配/失败照常走 LLM。
             when (val bypass = memoryObserver?.tryBypass()) {
                 is BypassOutcome.Executed -> {
-                    emit(
-                        AgentEvent.ResponseChunk(
-                            "⚡ 肌肉记忆旁路执行完成（${bypass.actionCount} 步，已跳过 LLM 推理）。"
-                        )
-                    )
+                    val bypassNote =
+                        "⚡ 肌肉记忆旁路执行完成（${bypass.actionCount} 步，已跳过 LLM 推理）。"
+                    emit(AgentEvent.ResponseChunk(bypassNote))
+                    // #820：chunk 流必有 Complete —— 否则 UI 气泡永久流式，
+                    // 下一轮首个 ResponseChunk 会把两轮文本粘连成一条消息。
+                    emit(AgentEvent.ResponseComplete(bypassNote))
                     continue
                 }
                 is BypassOutcome.Failed -> {
@@ -921,8 +829,13 @@ class ApexAgentEngine(
                 serviceToolIds = connectedServicesProvider?.connectedToolIds() ?: emptySet()
             )
             currentToolPlan = plan
+            EnginePlanDiagnostics.reportDropped(plan)
 
             val messages = buildMessages()
+            // #826：组装态计量 —— 本轮请求固定开销（system prompt + tools
+            // 数组）缓存给压缩门（下一轮判定用），避免门内重复整段估算。
+            lastRequestOverheadTokens =
+                estimateRequestOverhead(messages, plan.tools)
             // P97：AFTER_SEND fire-and-forget（无钩子零开销，不阻塞回包）
             promptPipeline.dispatchAfterSend()
 
@@ -1093,6 +1006,9 @@ class ApexAgentEngine(
                     ) {
                         promiseNudged = true
                         addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                        // #820：本轮已发 ResponseChunk，continue 前必须 Complete
+                        // 收口（否则催促后的修正输出拼进旧气泡尾部）。
+                        emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
                         addMessage(
                             LlmMessage.System(com.apex.agent.core.engine.assist.PromiseDetector.NUDGE_MESSAGE)
                         )
@@ -1106,6 +1022,8 @@ class ApexAgentEngine(
                         when (decision) {
                             is GoalDecision.Continue -> {
                                 addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                                // #820：同型 —— 本轮 chunk 流在 continue 前收口。
+                                emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
                                 addMessage(LlmMessage.System(decision.continuationNote))
                                 emit(AgentEvent.ThinkingChunk(decision.userNotice))
                                 continue
