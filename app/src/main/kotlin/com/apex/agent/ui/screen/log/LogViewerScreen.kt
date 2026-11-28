@@ -579,9 +579,7 @@ private fun formatTime(ts: Long): String {
 // 把 Activity + 8MB 日志字符串钉在内存里直到写盘完成。现改为：
 // 其一、文件级单例导出作用域，点击多次仅复用，新任务取消旧任务；
 // 其二、提前解包 applicationContext，协程内不再持有 Activity。
-private val exportScope = kotlinx.coroutines.CoroutineScope(
-    kotlinx.coroutines.SupervisorJob() + Dispatchers.IO
-)
+private val exportScope = com.apex.agent.di.AppScopes.io("LogExport")
 private var exportJob: kotlinx.coroutines.Job? = null
 
 private fun exportAndShare(context: android.content.Context, content: String, chooserTitle: String) {
