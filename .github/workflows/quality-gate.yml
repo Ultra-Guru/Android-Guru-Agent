@@ -85,8 +85,20 @@ jobs:
         run: |
           set -euo pipefail
           DESC_FILE=/tmp/repo_description.txt
-          curl -sf --retry 3 --retry-delay 3 --max-time 20             -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/${{ github.repository }}"             | python3 -c 'import json,sys; print(json.load(sys.stdin).get("description") or "")'             > "$DESC_FILE" 2>/dev/null || : > "$DESC_FILE"
-          python3 scripts/check_spec_canon.py             --root . --canon .spec/spec_canon.json             --description-file "$DESC_FILE" --warn-description
+          # 用 workflow 自带 GITHUB_TOKEN 认证（只读）：runner 匿名调用
+          # api.github.com 常被共享 IP 限流 → 描述空 → C15 被跳过，About
+          # 门禁形同虚设。token 走 env 而非参数，避免进 shell 历史与日志。
+          curl -sf --retry 3 --retry-delay 3 --max-time 20 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("description") or "")' \
+            > "$DESC_FILE" 2>/dev/null || : > "$DESC_FILE"
+          python3 scripts/check_spec_canon.py \
+            --root . --canon .spec/spec_canon.json \
+            --description-file "$DESC_FILE" --warn-description
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Kotlin source inventory
         run: |
