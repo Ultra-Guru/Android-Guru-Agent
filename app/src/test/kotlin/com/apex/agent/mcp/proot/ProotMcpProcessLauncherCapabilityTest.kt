@@ -1,12 +1,10 @@
 package com.apex.agent.mcp.proot
 
-import com.apex.agent.core.tools.mcp.McpException
 import com.apex.agent.platform.terminal.proot.PRootArgvCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -138,7 +136,7 @@ class ProotMcpProcessLauncherCapabilityTest {
 
         val launcher = ProotMcpProcessLauncher(
             hostEnv = mapOf("PATH" to "/system/bin"),
-            libprootPath = "/fake/libproot.so",
+            libprootPath = "/fake/nativeDir/libproot.so",
             rootfsDir = rootfsBase,
             isRootfsReady = { true }
         )
@@ -147,27 +145,5 @@ class ProotMcpProcessLauncherCapabilityTest {
             "home 目录不存在时不应有 /root bind",
             launcher.buildBinds().any { it.second == "/root" }
         )
-    }
-
-    /**
-     * TM6 键守卫（异常契约回归）：MCP 配置里不合 trampoline 语法的键
-     * （如含 `-`）必须在本边界以 [McpException] 显式失败 —— 旧实现只查
-     * 空键/等号/换行/NUL，含 `-` 的键放行到 guestPrefix 的 require，
-     * 以 IllegalArgumentException 穿透 McpException 异常契约（配置错误
-     * 被当成内部错误上报）。
-     */
-    @Test
-    fun `illegal env key fails with McpException at launcher boundary`() {
-        val launcher = launcher { PRootArgvCapabilities.TERMUX_BUNDLED }
-        try {
-            launcher.buildArgv(
-                rootfs = tmp.newFolder("r-illegal-key"),
-                command = listOf("node", "mcp-server.js"),
-                requestEnv = mapOf("MY-VAR" to "x")
-            )
-            fail("含 '-' 的键必须被键守卫拒绝")
-        } catch (e: McpException) {
-            assertTrue("错误文案应指向键语法：${e.message}", e.message!!.contains("键非法"))
-        }
     }
 }

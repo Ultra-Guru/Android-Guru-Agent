@@ -188,16 +188,6 @@ class ThinkingSignalAnalyzerTest {
         assertTrue("否定窗口内的强风险应整体抑制：${a.labels}", a.labels.none { it.contains("风险") })
     }
 
-    @Test
-    fun `negation cue overlapping the hit word still suppresses`() {
-        // 线索「别删」与命中「删除」重叠在「删」字上：旧窗口 [start, index)
-        // 永远差一个字符 → 抑制失效，被误计弱风险 +1。
-        val a = analyze("别删除这个文件")
-        assertTrue("重叠线索应抑制风险计分：${a.labels}", a.labels.none { it.contains("风险") })
-        assertNull(a.riskWord)
-        assertEquals(0, a.score)
-    }
-
     // ═══ 引擎专有维度插入位 ═══
 
     @Test

@@ -212,11 +212,7 @@ object ThinkingSignalAnalyzer {
     private fun isNegatedAt(text: String, index: Int): Boolean {
         if (index <= 0) return false
         val windowStart = (index - NEGATION_WINDOW_CHARS).coerceAtLeast(0)
-        // 窗口末端纳入命中词首字符：否定线索与风险词共用字的形态
-        //（「别删除这个文件」——线索「别删」与命中「删除」重叠在「删」字上）
-        // 旧窗口 [windowStart, index) 永远差一个字符 → 抑制失效，被误计分。
-        val windowEnd = (index + 1).coerceAtMost(text.length)
-        val window = text.substring(windowStart, windowEnd)
+        val window = text.substring(windowStart, index)
         return NEGATION_CUES.any { window.contains(it, ignoreCase = true) }
     }
 

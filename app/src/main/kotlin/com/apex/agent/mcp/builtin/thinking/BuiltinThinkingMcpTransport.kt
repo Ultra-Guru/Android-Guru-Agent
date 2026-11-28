@@ -154,11 +154,7 @@ class BuiltinThinkingMcpTransport : McpTransportHandle {
             } else {
                 append("\n\n完整思考链:\n")
                 append(chain.summary())
-                // 收束计数用链上**实际条数**（与上方编号列表同源）：模型被允许
-                // 中途调整 totalThoughts（先多后少/先少后多都可能），最后一次
-                // 调用声明的 totalThoughts 只是计划 —— 用它收束会出现「共 3 步」
-                // 却列出 5 条的自相矛盾摘要；[ThoughtChain.size] 才是真值。
-                append("\n思考链完成，共 ${chain.size()} 步。")
+                append("\n思考链完成，共 ${recorded.totalThoughts} 步。")
             }
         }
     }
