@@ -171,8 +171,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object ToolModule {
 
-    // T92（#255 权限链审计）：shellExecResult 的两个非执行器 via 语义标记 ——
-    // 前置门禁拒绝 / 执行器抛异常。formatShellResult 对它们直接透传既有文案。
+    // T92（#255 权限链审计）：shellExecResult 的两个非执行器 via 语义标记 ——前置门禁拒绝 / 执行器抛异常。formatShellResult 对它们直接透传既有文案。
     private const val VIA_GATE_DENIED = "gate-denied"
     private const val VIA_EXCEPTION = "exception"
 
@@ -291,7 +290,7 @@ object ToolModule {
     fun provideHookRegistry(@ApplicationContext context: Context): HookRegistry =
         HookRegistry(
             configDir = File(context.filesDir, "hooks"),
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            scope = com.apex.agent.di.AppScopes.io("ToolModule"),
             errorLog = { message ->
                 AppLogger.instance.warn(LogCategory.PLUGIN, "HookRegistry", message)
             }
@@ -307,7 +306,7 @@ object ToolModule {
     fun provideHookRunner(hookRegistry: HookRegistry): HookRunner =
         HookRegistryHookRunner(
             registry = hookRegistry,
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            scope = com.apex.agent.di.AppScopes.io("ToolModule")
         )
 
     // ═══ 工具使用统计 / v3 环境态 / 追踪 / 熔断 / 组合动作 / v4 会话激活
@@ -351,8 +350,7 @@ object ToolModule {
         // Phase 6 收尾：工具事件总线生产者（插件钩子订阅的事件源）
         pluginEventBus: com.apex.agent.core.tools.pluginhost.bridge.PluginEventBus? = null
     ): com.apex.agent.core.tools.ToolExecutor = ToolExecutorBuilder(registry)
-        // v1.0 #55 门控链：环境门 →（权限门 → 风险门）—— PermissionAwareToolGate
-        // 把权限模式与风险确认合成一门：权限门显式放行/会话记忆命中时跳过
+        // v1.0 #55 门控链：环境门 →（权限门 → 风险门）—— PermissionAwareToolGate把权限模式与风险确认合成一门：权限门显式放行/会话记忆命中时跳过
         // 风险门（防双弹窗），仅默认放行才落风险门继续把关。
         .gate(CompositeToolGate(
             ToolEnvironmentGate(environmentState),
@@ -462,8 +460,7 @@ object ToolModule {
         // Coding 模式：工作区根解析（code_* 工具的动态沙箱根）+ 共享 todo 单例
         codeWorkspaceRoots: CodeWorkspaceRoots,
         codeTodoTool: CodeTodoTool,
-        // v0.2 #147：子代理引擎工厂的共享单例集（每次 CodeTask 构造全新
-        // ApexAgentEngine 实例，隔离上下文；依赖均为无环叶子见各 Module）
+        // v0.2 #147：子代理引擎工厂的共享单例集（每次 CodeTask 构造全新ApexAgentEngine 实例，隔离上下文；依赖均为无环叶子见各 Module）
         llmClient: LlmClient,
         modelRuntime: ModelRuntime,
         contextCompressor: ContextCompressor,
@@ -476,8 +473,7 @@ object ToolModule {
         contextArchive: FileContextArchive,
         // 技能渐进披露：SkillActivate 工具 + 子代理引擎工厂共享的激活存储。
         skillActivation: com.apex.agent.core.tools.skill.SkillActivationStore,
-        // 能力自省：官方市场源（MarketplaceModule 单例）—— MarketSearch
-        // 工具检索技能+MCP 双 hub 目录。
+        // 能力自省：官方市场源（MarketplaceModule 单例）—— MarketSearch工具检索技能+MCP 双 hub 目录。
         hubSource: HubSource,
         // v3 子代理预算接线（设置 → 子代理）：SubAgentRunner 每次运行读快照。
         // 全自动模式（BYPASS）短路命令级确认门的设置源（实时读取，改设置即生效）。
@@ -501,8 +497,7 @@ object ToolModule {
     ): ToolRegistry {
         val registry = DefaultToolRegistry()
 
-        // P83 (T5) Workspace 统一：文件沙箱根迁移到 LinuxWorkspaceManager 的 default
-        // workspace（bind Ubuntu guest /workspace）—— Read/Write 与 terminal 看到同一份
+        // P83 (T5) Workspace 统一：文件沙箱根迁移到 LinuxWorkspaceManager 的 defaultworkspace（bind Ubuntu guest /workspace）—— Read/Write 与 terminal 看到同一份
         // 文件；旧目录内容一次性搬入，解析失败诚实降级旧路径（工具仍可用，只是未统一）。
         val flatLegacyDir = File(context.filesDir, "workspace")
         val workspaceDir = runCatching {
@@ -783,7 +778,12 @@ object ToolModule {
             shellExec = shellExec,
             privilegeUiProvider = privilegeUiProvider,
             privilegeManager = privilegeManager,
-            context = context
+            context = context,
+            // #854：剪贴板桥门禁（默认关）—— 与 apexctl 桥同一开关，
+            // 实时读设置（非构造期快照），切设置即生效。
+            clipboardBridgeEnabled = {
+                settingsRepository.agentSettings.value.clipboardBridgeEnabled
+            }
         )
 
         // ═══ 9. 实用工具 (2 v1 + 15 v2) —— 注册体拆至 ToolModuleJvmToolsRegistration.kt
