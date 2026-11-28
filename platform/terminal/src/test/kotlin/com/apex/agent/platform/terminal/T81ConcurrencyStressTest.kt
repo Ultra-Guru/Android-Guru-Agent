@@ -9,6 +9,7 @@ import com.apex.agent.platform.terminal.runtime.FixtureLinuxBackend
 import com.apex.agent.platform.terminal.runtime.LocalShellBackend
 import com.apex.agent.platform.terminal.runtime.TerminalRuntimeImpl
 import com.apex.agent.platform.terminal.screen.RealVirtualTerminal
+import com.apex.agent.platform.terminal.session.SessionManagerImpl
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelChildren
@@ -36,10 +37,14 @@ class T81ConcurrencyStressTest {
         virtualTerminalFactory = { r, c -> RealVirtualTerminal(r, c) }
     )
 
-    @Test fun `20 concurrent sessions with parallel writes and observations`() = runBlocking<Unit> {
+    @Test fun `16 concurrent sessions with parallel writes and observations`() = runBlocking<Unit> {
         val rt = newRuntime()
-        val sessions = (1..20).map { rt.create().getOrThrow() }
-        assertEquals(20, sessions.size)
+        // #839 会话容量上限 16 —— 并发压力规模对齐上限内（不触发驱逐路径；
+        // 满额驱逐/结构化拒绝由 SessionCapacityTest 在测试调度器上确定性覆盖。
+        // 此处若超限快发 create，异步驱逐在真实 IO 池上未腾位即触发
+        // SessionLimitReached，压力测试语义失真）
+        val sessions = (1..SessionManagerImpl.MAX_SESSIONS).map { rt.create().getOrThrow() }
+        assertEquals(SessionManagerImpl.MAX_SESSIONS, sessions.size)
         delay(200)
         // 每个会话并发 run + observe —— 无死锁、无异常
         val results = sessions.map { s ->
