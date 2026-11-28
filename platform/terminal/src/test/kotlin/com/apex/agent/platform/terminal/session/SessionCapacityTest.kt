@@ -59,6 +59,11 @@ class SessionCapacityTest {
         )
         assertTrue("新会话在册", sessionCount(rt) in 1..SessionManagerImpl.MAX_SESSIONS)
         assertNotNull(s17)
+        // 泵域收敛：pump 协程跑在注入的测试调度器上，runTest 收尾的
+        // advanceUntilIdle 会与 pump 循环互相喂任务永不收敛（CI 任务 30m
+        // 超时挂死的根因）。shutdown 关闭全部会话（pump.stop）并取消
+        // pumpScope，调度器队列清空后 runTest 才能正常结束。
+        rt.shutdown()
     }
 
     @Test
@@ -75,6 +80,8 @@ class SessionCapacityTest {
         assertFalse("低于 RUNNING_LOW 不应调度驱逐", scheduled)
         advanceUntilIdle()
         assertEquals("无驱逐发生", 3, sessionCount(rt))
+        // 泵域收敛（同上：测试调度器上的 pump 必须随 shutdown 取消）
+        rt.shutdown()
     }
 
     @Test
@@ -102,5 +109,7 @@ class SessionCapacityTest {
         assertFalse(ids[1] in survivors)
         assertTrue(ids[2] in survivors)
         assertTrue(ids[5] in survivors)
+        // 泵域收敛（同上：测试调度器上的 pump 必须随 shutdown 取消）
+        rt.shutdown()
     }
 }
