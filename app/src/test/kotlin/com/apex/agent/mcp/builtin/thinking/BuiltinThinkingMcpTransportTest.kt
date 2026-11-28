@@ -1,6 +1,6 @@
 package com.apex.agent.mcp.builtin.thinking
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
@@ -29,7 +29,7 @@ class BuiltinThinkingMcpTransportTest {
         response["result"]!!.jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
 
     @Test
-    fun `final summary counts recorded thoughts not declared total`() = runBlocking {
+    fun `final summary counts recorded thoughts not declared total`() = runTest {
         val transport = BuiltinThinkingMcpTransport()
         val first = transport.send(1, callArgs("step one", 1, 5, true))
         val second = transport.send(2, callArgs("step two", 2, 5, true))
@@ -43,7 +43,7 @@ class BuiltinThinkingMcpTransportTest {
     }
 
     @Test
-    fun `revised entry is replaced in place and counted once`() = runBlocking {
+    fun `revised entry is replaced in place and counted once`() = runTest {
         val transport = BuiltinThinkingMcpTransport()
         transport.send(1, callArgs("draft", 1, 2, true))
         val revised = transport.send(2, callArgs("revised", 1, 2, false))
@@ -54,7 +54,7 @@ class BuiltinThinkingMcpTransportTest {
     }
 
     @Test
-    fun `invalid arguments surface as isError text result`() = runBlocking {
+    fun `invalid arguments surface as isError text result`() = runTest {
         val transport = BuiltinThinkingMcpTransport()
         val response = transport.send(
             1,

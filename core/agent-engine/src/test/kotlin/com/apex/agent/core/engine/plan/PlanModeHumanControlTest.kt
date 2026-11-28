@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -198,7 +199,7 @@ class PlanModeHumanControlTest {
     }
 
     @Test
-    fun `reasoning only plan stream falls back to thinking channel text`() = runBlocking<Unit> {
+    fun `reasoning only plan stream falls back to thinking channel text`() = runTest {
         // 思考型模型（弱蒸馏 R1 类）把计划 JSON 整体写进 reasoning_content、
         // 正文一字不发：旧实现 planResponse 恒空 → 计划解析退化为单步 fallback、
         // 思考卡空壳。兜底后以思考通道文本作为计划响应（EngineReasoningFallback

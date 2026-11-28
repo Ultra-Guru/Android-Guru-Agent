@@ -41,11 +41,9 @@ data class AdaptiveDecision(val level: ThinkingLevel, val reason: String)
  * | 维度 | 条件 | 加分 | 出处 |
  * |------|------|------|------|
  * | 文本长度 | > 500 字 +2；> 1500 字 +3（替换不叠加） | 长需求含隐式多步 | 共享 |
- * | 多步指示词 | 然后/接着/步骤/多任务 与词边界 first/then/step/plan（单字「先」误报已移除） | +2 | 共享 |
+ * | 多步指示词 | 先/然后/接着/步骤/first/then/step/plan 等 | +2 | 共享 |
  * | 代码/命令含量 | ``` 代码块 / `$ ` 提示符 / git·npm·apt·gradle 等命令词 | +2 | 共享 |
- * | 强风险词 | rm -rf / 格式化 / 刷机 / factory reset / wipe | +3，**硬保底 DEEP** | 共享 |
- * | 弱风险词 | 删除 / 卸载 / uninstall | +1（不保底） | 共享 |
- * | 语境风险词 | 动作动词 +「权限」搭配 | +1（不保底） | 共享 |
+ * | 风险词 | 删除/uninstall/rm -rf/格式化/刷机/权限 等 | +3，**硬保底 DEEP** | 共享 |
  * | 错误恢复 | recentErrors > 0 | +2 且**显式升一档**（MAXIMUM 封顶） | 本类 |
  *
  * ## 总分 → 档位阈值

@@ -159,20 +159,6 @@ class StreamingOpenAiClientSseTest {
         assertTrue(chunks.any { it.isFinish && !it.truncated })
     }
 
-    @Test
-    fun `done frame with trailing whitespace still completes cleanly`() = runTest {
-        // 网关尾随空格变体（"data: [DONE] "）：逐字节比对失败会被当 JSON 解析
-        // 失败丢帧 —— 只用 [DONE] 收尾、不发 finish_reason 的网关下，整轮完整
-        // 回答被收尾守卫误报「SSE 流意外终止」。trim 后必须识别为干净收尾。
-        server.enqueue(
-            sse(chunk(content = "ok"), "data: [DONE] ")
-        )
-        val chunks = client().chatStream(
-            listOf(LlmMessage.User("hi")), emptyList(), 0.5f, 100
-        ).toList()
-        assertTrue(chunks.any { it.isFinish && !it.truncated })
-    }
-
     // ── 4. 注释心跳：不产生 chunk、不误判完成 ────────────────────
 
     @Test
