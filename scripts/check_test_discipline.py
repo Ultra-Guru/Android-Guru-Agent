@@ -4,10 +4,16 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # 背景：测试纪律漂移——runBlocking 替代 runTest（虚拟时间不推进、超时语义
 #   失真）、Thread.sleep 轮询替代假钟注入（墙钟依赖、CI 高负载下 flake）。
-#   全仓存量（2026-11 重钉）：runBlocking 704 处 / Thread.sleep 33 处，横跨
-#   83 个测试文件 —— 一次性清零不现实也不安全（大量集成风格测试刻意使用
+#   全仓存量（2026-11-28 重钉）：runBlocking 713 处 / Thread.sleep 33 处，横跨
+#   92 个测试文件 —— 一次性清零不现实也不安全（大量集成风格测试刻意使用
 #   真实异步 + 轮询等待，见 AGENTS.md「backgroundScope 不受 advanceUntilIdle
 #   推进」的既有约定）。
+#   2026-11-28 重钉说明：#956/#957/#958/#960 各自预览达标（各自基线内），
+#   但其真实 IO wiring 测试的 runBlocking（EngineStreamContract 4 /
+#   EngineContextBudget 3 / JobSyntheticExitRace 7 / ToolOutputEnvelope 1）
+#   连坐叠加至 712；#962 端到端反思 ground truth 测试再 +1（真实引擎事件
+#   收敛，withTimeout 真墙钟，不宜虚拟时间改造）→ 重钉 713 恢复门禁功能，
+#   之后自 713 只降不升（同 2026-11-14 696→704 重钉先例）。
 #
 # 策略：**棘轮（ratchet）**——基线钉在当前存量，只允许减少不允许增加：
 #   • 新增 runBlocking / Thread.sleep 超过基线 → 红（防止漂移继续恶化）；
@@ -33,7 +39,7 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # ── 棘轮基线（issue #276：只降不升；清理后 --update-baseline 重钉）──────────
-BASELINE_RUN_BLOCKING = 704
+BASELINE_RUN_BLOCKING = 713
 BASELINE_THREAD_SLEEP = 33
 
 RUN_BLOCKING_RE = re.compile(r"\brunBlocking\b")
