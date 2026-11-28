@@ -105,6 +105,22 @@ class SseFrameReaderTest {
     }
 
     @Test
+    fun `leading utf8 bom is stripped from first line`() {
+        // 规范要求忽略流首 U+FEFF：不剥的话首行不被识别为 data 字段，
+        // 第一个事件整帧静默丢失（部分网关在 200 响应体开头带 BOM）。
+        val r = readerOf("\uFEFFdata: {\"x\":1}", "")
+        assertEquals("{\"x\":1}", r.nextFrame())
+    }
+
+    @Test
+    fun `bare data field without colon is an empty data line`() {
+        // 规范形态：无冒号 `data` 字段 = 空值 data 行（旧实现当未知行丢弃，
+        // 事件内唯一 data 行时整个事件被静默作废）。
+        val r = readerOf("data", "")
+        assertEquals("", r.nextFrame())
+    }
+
+    @Test
     fun `oversized lines are skipped and counted`() {
         val huge = "x".repeat(64)
         val r = SseFrameReader(

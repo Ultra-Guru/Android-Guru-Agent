@@ -190,7 +190,9 @@ class ProotMcpProcessLauncher(
     /**
      * PRootHostEnvironment.prepare() 的幂等子集 —— 容错「DI 构造时未先 prepare」
      * 的接线方式：proot 二进制存在性、PROOT_TMP_DIR 目录、libtalloc 的 SONAME
-     * 链接。除二进制缺失（致命）外，其余步骤失败不在这里炸（后续 proot 自会
+     * 链接。注意：本方法只补**已声明键**的目录（hostEnv 含 PROOT_TMP_DIR 键但
+     * 目录缺失时 mkdirs）；键整体缺失时无法代选路径，仍由 DI 的 hostEnv() 负责。
+     * 除二进制缺失（致命）外，其余步骤失败不在这里炸（后续 proot 自会
      * 给出真实错误）。
      */
     private fun ensureProotPrerequisites() {

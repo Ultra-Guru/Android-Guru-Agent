@@ -11,6 +11,7 @@ import com.apex.agent.core.engine.orchestrator.FakeLlmClient
 import com.apex.agent.core.engine.orchestrator.FakeToolExecutor
 import com.apex.agent.core.engine.orchestrator.FakeToolRegistry
 import com.apex.agent.core.llm.LlmMessage
+import com.apex.agent.core.llm.LlmStreamChunk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -194,5 +195,64 @@ class PlanModeHumanControlTest {
         assertTrue(events.contains(AgentEvent.Aborted))
         assertTrue(events.filterIsInstance<AgentEvent.StepStart>().isEmpty())
         assertTrue(events.filterIsInstance<AgentEvent.PlanConfirmed>().isEmpty())
+    }
+
+    @Test
+    fun `reasoning only plan stream falls back to thinking channel text`() = runBlocking<Unit> {
+        // 思考型模型（弱蒸馏 R1 类）把计划 JSON 整体写进 reasoning_content、
+        // 正文一字不发：旧实现 planResponse 恒空 → 计划解析退化为单步 fallback、
+        // 思考卡空壳。兜底后以思考通道文本作为计划响应（EngineReasoningFallback
+        // 同族语义），且思考 chunk 流式透传（流水式输出可见）。
+        val memory = FakeConversationMemory()
+        val fake = FakeLlmClient(
+            listOf(
+                // Phase 1：计划生成 —— reasoning-only（正文恒空）
+                FakeLlmClient.ScriptedResponse.Stream(
+                    listOf(
+                        LlmStreamChunk(reasoningContent = "分析任务……"),
+                        LlmStreamChunk(reasoningContent = planJson)
+                    )
+                ),
+                // Phase 4：三步各一轮
+                FakeLlmClient.ScriptedResponse.Ok(content = "done 0"),
+                FakeLlmClient.ScriptedResponse.Ok(content = "done 1"),
+                FakeLlmClient.ScriptedResponse.Ok(content = "done 2"),
+                // Phase 5：反思
+                FakeLlmClient.ScriptedResponse.Ok(content = "reflection")
+            )
+        )
+        val engine = ApexAgentEngine(
+            llmClient = fake,
+            toolRegistry = FakeToolRegistry(emptyList()),
+            toolExecutor = FakeToolExecutor(),
+            config = AgentConfig(mode = AgentMode.PLAN, thinkingLevel = ThinkingLevel.NONE),
+            memory = memory
+        )
+        val events = mutableListOf<AgentEvent>()
+        val job = launch(Dispatchers.Unconfined) {
+            engine.execute(UserInput.text("计划任务")).collect { event ->
+                events.add(event)
+                if (event is AgentEvent.PlanAwaitingConfirmation) {
+                    launch(Dispatchers.Default) {
+                        awaitPlanConfirmationReady(engine)
+                        engine.submitPlanConfirmation(true)
+                    }
+                }
+            }
+        }
+        awaitCondition { events.any { it is AgentEvent.Complete } }
+        job.cancel()
+
+        // ── 计划从思考通道兜底解析（3 步而非单步 fallback）──
+        val confirmed = events.filterIsInstance<AgentEvent.PlanConfirmed>().single()
+        assertEquals(listOf("s0", "s1", "s2"), confirmed.plan.steps.map { it.description })
+
+        // ── 思考 chunk 流式透传（思考卡不再空壳）──
+        assertTrue(
+            "reasoning chunk 应透传 ThinkingChunk：${events.filterIsInstance<AgentEvent.ThinkingChunk>().size}",
+            events.filterIsInstance<AgentEvent.ThinkingChunk>().isNotEmpty()
+        )
+        // ── 三步全部执行 ──
+        assertEquals(listOf("s0", "s1", "s2"), events.filterIsInstance<AgentEvent.StepStart>().map { it.description })
     }
 }

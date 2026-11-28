@@ -766,6 +766,7 @@ class ApexAgentEngine(
         emit(AgentEvent.ThinkingStart(0, config.thinkingLevel))
 
         val planResponseBuilder = StringBuilder()
+        val planReasoningBuilder = StringBuilder()
 
         // B1：不再显式传 temperature —— 哨兵（-1）回退到 Profile 值，
         // 设置页/小大脑菜单改参数对下一次请求真实生效。
@@ -778,12 +779,19 @@ class ApexAgentEngine(
                 planResponseBuilder.append(it)
                 emit(AgentEvent.ThinkingChunk(it))
             }
+            chunk.reasoningContent?.takeIf { it.isNotEmpty() }?.let {
+                planReasoningBuilder.append(it)
+                emit(AgentEvent.ThinkingChunk(it))
+            }
             // 真实用量：规划期请求只进会话累计，不发射 UsageUpdated（其 prompt
             // 是计划提示词而非会话上下文，发射会污染上下文圆环分子）。
             trackUsageSilently(chunk.usage)
         }
 
-        val planResponse = planResponseBuilder.toString()
+        // reasoning-only 兜底（EngineReasoningFallback 同族）：思考型模型把计划
+        // 整体写进 reasoning_content、正文恒空 → 旧实现退化为单步 fallback 计划。
+        val planResponse = reasoningOnlyPlanText("计划流", planResponseBuilder.toString(), planReasoningBuilder.toString())
+            ?: planResponseBuilder.toString()
         emit(AgentEvent.ThinkingComplete(planResponse))
 
         // Phase 2: parse plan
@@ -826,6 +834,7 @@ class ApexAgentEngine(
 
         // Phase 5: reflection（只读总结，同样生效 planningPhase 约束）
         val reflectionBuilder = StringBuilder()
+        val reflectionReasoningBuilder = StringBuilder()
         runtime.chatStream(
             context = tagged(LlmRequestContext.primary("plan_reflection")),
             messages = listOf(LlmMessage.System(buildSystemPrompt(planningPhase = true))) +
@@ -835,10 +844,15 @@ class ApexAgentEngine(
                 reflectionBuilder.append(it)
                 emit(AgentEvent.ResponseChunk(it))
             }
+            chunk.reasoningContent?.takeIf { it.isNotEmpty() }?.let { reflectionReasoningBuilder.append(it) }
             // 同规划期：反思流不是会话上下文请求，静默记账不发射。
             trackUsageSilently(chunk.usage)
         }
-        emit(AgentEvent.ResponseComplete(reflectionBuilder.toString()))
+        val reflectionContent = reflectionBuilder.toString()
+        // reasoning-only 反思兜底：先补 chunk 再 complete（无 chunk 就没有气泡）。
+        val reflectionText = reasoningOnlyPlanText("反思流", reflectionContent, reflectionReasoningBuilder.toString()) ?: reflectionContent
+        if (reflectionText != reflectionContent) emit(AgentEvent.ResponseChunk(reflectionText))
+        emit(AgentEvent.ResponseComplete(reflectionText))
 
         return iterations
     }
