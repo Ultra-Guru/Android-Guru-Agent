@@ -44,7 +44,7 @@ class SessionCapacityTest {
     /** 有界真实时间收敛等待（runTest 内轮询真实 IO 域完成的异步驱逐）。
      *  截止判定用 System.nanoTime 真实墙钟 —— withTimeout 的计时器挂在
      *  runTest 虚拟时钟上，与真实 IO 收敛赛跑，CI 高负载下会假超时。 */
-    private suspend fun awaitUntil(desc: String, timeoutMs: Long = 30_000, cond: () -> Boolean) {
+    private suspend fun awaitUntil(desc: String, timeoutMs: Long = 30_000, cond: suspend () -> Boolean) {
         val deadlineNanos = System.nanoTime() + timeoutMs * 1_000_000L
         while (!cond()) {
             if (System.nanoTime() > deadlineNanos) {
