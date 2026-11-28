@@ -121,6 +121,8 @@ class BrowserAgentTools @Inject constructor(
         override suspend fun execute(arguments: String): String {
             guard(engine)?.let { return it }
             val url = argStr(arguments, "url") ?: return "Error: 缺少 url 参数"
+            // #833：scheme 白名单（javascript:/file:/content:/intent:/data: 拒绝）
+            navigateUrlGuard(url)?.let { return it }
             val newTab = argBool(arguments, "new_tab")
             val waitFor = argStr(arguments, "wait_for")
             val timeout = argInt(arguments, "timeout_ms", 15000)
@@ -141,6 +143,10 @@ class BrowserAgentTools @Inject constructor(
             if (guardMsg != null) { send(ToolStreamEvent.Error(guardMsg)); close(); return@callbackFlow }
             val url = argStr(arguments, "url")
             if (url == null) { send(ToolStreamEvent.Error("Error: 缺少 url 参数")); close(); return@callbackFlow }
+            // #833：scheme 白名单（与 execute 同一口径，流式路径不旁路）
+            navigateUrlGuard(url)?.let { blocked ->
+                send(ToolStreamEvent.Error(blocked)); close(); return@callbackFlow
+            }
             val newTab = argBool(arguments, "new_tab")
             val waitFor = argStr(arguments, "wait_for")
             val timeout = argInt(arguments, "timeout_ms", 15000)
@@ -586,6 +592,38 @@ class BrowserAgentTools @Inject constructor(
         private fun sanitizeResult(toolId: String, result: String): String = when (toolId) {
             "BrowserGetCookies" -> "(${result.length} 字符 Cookie，已屏蔽)"
             else -> result.take(200)
+        }
+
+        /**
+         * #833：BrowserNavigate URL 危险 scheme 拦截 —— 与 IntentTools 的
+         * DeepLinkSchemeGuard（#460，DANGEROUS_URI_SCHEMES）同一名单同一纪律
+         * 的工具边界防线。
+         *
+         * 采用危险名单而非白名单：host:port 形态（`example.com:8080/x`，冒号前
+         * 是域名）与 mailto: 类链接型 scheme 交由引擎层判定，guard 不越权；
+         * 浏览器加载语义下的真实威胁 —— 代码执行（javascript:/vbscript:，
+         * WebView loadUrl 直达 evaluateJavascript 语义）、本地文件触达
+         * （file:/content:）、组件穿透（intent:）、内嵌数据（data:）—— 在
+         * 工具边界结构化拒绝，提示模型改用完整 https:// 链接（可修复拒绝）。
+         */
+        private val BROWSER_DANGEROUS_URL_SCHEMES = setOf(
+            "javascript", "vbscript", "data", "file", "content", "intent"
+        )
+
+        /** 纯函数（JVM 可测）：危险 scheme 时返回结构化错误文案，否则 null。 */
+        fun navigateUrlGuard(rawUrl: String): String? {
+            val trimmed = rawUrl.trim()
+            val colon = trimmed.indexOf(':')
+            if (colon <= 0) return null // 无 scheme（裸域名 / host:port 首冒号前有域名形态后验）
+            val scheme = trimmed.take(colon).lowercase()
+            if (!scheme.first().isLetter()) return null // 数字开头（如 "8080:...") 非 scheme
+            if (scheme in BROWSER_DANGEROUS_URL_SCHEMES) {
+                return "Error: URL scheme '$scheme' is blocked — this tool loads web pages only " +
+                    "(http/https). Executable (javascript:/vbscript:), local-file (file:/content:), " +
+                    "component-piercing (intent:) and embedded (data:) URIs are rejected at the tool " +
+                    "boundary, same policy as DeepLinkTool. Use a full https:// URL."
+            }
+            return null
         }
     }
 

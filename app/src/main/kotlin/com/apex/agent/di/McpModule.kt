@@ -48,10 +48,8 @@ object McpModule {
     /**
      * MCP 连接监督器 scope：看门狗循环 + 退避重连全在此（进程生命周期）。
      */
-    private val supervisorScope =
-        kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
-        )
+    // #834：统一 scope 工厂（看门狗/退避重连循环未捕获异常留痕不杀进程）。
+    private val supervisorScope = AppScopes.io("McpSupervisor")
 
     @Provides
     @Singleton

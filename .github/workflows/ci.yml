@@ -1088,7 +1088,11 @@ jobs:
             if grep -qE "Could not (resolve|find|GET)|Received status code (429|5[0-9][0-9])|Connection (timed out|reset)" /tmp/foundry-build.log; then
               echo "::warning::依赖解析疑似网络瞬态失败（Maven Central 429 限流?）—— 退避 60s 重试一次"
               sleep 60
-              gradle :app:assembleDebug --no-daemon --stacktrace
+              # --refresh-dependencies：首跑失败的 run 会把「构件缺失」负缓存
+              # （modules-2/artifact-missing.bin）写进 setup-gradle 缓存，同 SHA
+              # 重跑恢复该缓存后重试必然复现失败（2026-11-29 netty 实录）——
+              # 刷新依赖绕过缺失标记，让重试真正生效。
+              gradle :app:assembleDebug --no-daemon --stacktrace --refresh-dependencies
             else
               echo "::error::ComposeFoundry 构建失败（非网络原因，不重试）"
               exit 1
