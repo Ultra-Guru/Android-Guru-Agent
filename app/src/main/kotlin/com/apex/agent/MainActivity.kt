@@ -364,3 +364,4 @@ class MainActivity : ComponentActivity() {
         // singleTop 已存在实例时通知点击走此路（任务栈顶直达，无重建）
         handleNavRouteExtra(intent)
     }
+}
