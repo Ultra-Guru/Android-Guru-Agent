@@ -72,6 +72,22 @@ jobs:
       - name: Test-discipline ratchet (runBlocking / Thread.sleep baseline)
         run: python3 scripts/check_test_discipline.py
 
+      # ── 口径单一真源（Spec Canon）───────────────────────────────────────
+      # 历史事故：同一份 README 里 230+ 与 238 并存、发布线 v1.5.59 与
+      # .changelog/released/ 实际 v1.5.9x 相差 30+ 版本位、About 109 tools、
+      # workflow 写 18 实际 19（gate0.yml 漏表）。任何写死在 README / 徽章 /
+      # About 的数字从落笔起就开始漂移——本门禁让漂移当场红灯，数字唯一
+      # 出处见 .spec/spec_canon.json，规则见 docs/spec-canon.md。
+      # C15（About 描述）迁移期按 P0 方案带 --warn-description 只告警不
+      # 红灯（跑一周确认无误伤后移除）；API 拉取失败时描述为空 → 跳过
+      # C15，绝不因网络抖动误伤门禁。
+      - name: Spec canon gate (口径单一真源 / 漂移红灯)
+        run: |
+          set -euo pipefail
+          DESC_FILE=/tmp/repo_description.txt
+          curl -sf --retry 3 --retry-delay 3 --max-time 20             -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/${{ github.repository }}"             | python3 -c 'import json,sys; print(json.load(sys.stdin).get("description") or "")'             > "$DESC_FILE" 2>/dev/null || : > "$DESC_FILE"
+          python3 scripts/check_spec_canon.py             --root . --canon .spec/spec_canon.json             --description-file "$DESC_FILE" --warn-description
+
       - name: Kotlin source inventory
         run: |
           MAIN=$(find . -name "*.kt" -path "*/src/main/*" -not -path "./.git/*" -not -path "*/build/*" | wc -l)
