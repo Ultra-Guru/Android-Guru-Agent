@@ -294,13 +294,20 @@ class ProotMcpProcessLauncher(
         return env
     }
 
-    /** TM6 参数注入守卫（与 PRootEnvTrampoline 的 key 校验同语义，键更严）。 */
+    /**
+     * TM6 参数注入守卫（与 [PRootEnvTrampoline.guestPrefix] 的校验同语义）。
+     *
+     * 键守卫用 trampoline 的同一语法判定（[PRootEnvTrampoline.isLegalKey]）：
+     * 旧实现只查空键/等号/换行/NUL，含 `-` 的键会放行到 guestPrefix 的
+     * `require` —— 以 [IllegalArgumentException] 穿透 McpException 异常契约
+     * （MCP 配置错误被当成内部错误上报）。现在配置错误在本边界显式失败。
+     */
     private fun validateGuestEnvEntry(key: String, value: String) {
-        val badKey = key.isEmpty() || key.contains('=') ||
-            key.contains('\n') || key.contains('\u0000')
-        if (badKey) {
+        if (!PRootEnvTrampoline.isLegalKey(key)) {
             throw McpException(
-                "沙箱环境变量键非法：\"$key\"（键不能为空，也不能包含等号、换行或 NUL）"
+                "沙箱环境变量键非法：\"$key\"（键必须匹配 [A-Za-z_][A-Za-z0-9_]*，" +
+                    "不能为空，也不能含等号/连字符/换行/NUL —— 否则 /usr/bin/env 会把它" +
+                    "误解析为自身选项或破坏 KEY=VALUE 边界）"
             )
         }
         if (value.contains('\n') || value.contains('\u0000')) {
