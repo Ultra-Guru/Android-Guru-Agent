@@ -13,6 +13,7 @@ import com.apex.agent.core.engine.orchestrator.RecoveryPlanner
 import com.apex.agent.core.engine.task.DanglingToolCallRepair
 import com.apex.agent.core.engine.plan.PLAN_CONFIRMATION_TIMEOUT_MS
 import com.apex.agent.core.engine.plan.PlanDecision
+import com.apex.agent.core.engine.plan.PlanExecutionDigest
 import com.apex.agent.core.engine.plan.PlanGraph
 import com.apex.agent.core.engine.plan.awaitPlanConfirmationDecision
 import com.apex.agent.core.engine.terminal.TerminalProactivityAdvisor
@@ -67,14 +68,12 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 class ApexAgentEngine(
     private val llmClient: LlmClient,
-    // internal —— 同包扩展（EngineToolExecution / EngineSkillPromptResolver 等）
-    // 需要工具清单桥接。（EnginePromptDelegates.kt 已随 SPEC/Reflection 模式删除。）
+    // internal —— 同包扩展（EngineToolExecution / EngineSkillPromptResolver 等）需要工具清单桥接。（EnginePromptDelegates.kt 已随 SPEC/Reflection 模式删除。）
     internal val toolRegistry: ToolRegistry,
     // internal —— EngineToolExecution.kt 同包扩展直调（工具执行流）。
     internal val toolExecutor: ToolExecutor,
     // internal —— EngineCompressionGate.kt 读取 maxContextTokens/preserveRecentTurns。
-    // @Volatile：updateConfig/patchConfig 由 UI 线程调用，引擎循环在 IO 协程读
-    // —— 引用替换的可见性与 isRunning 同一顾虑（P2-7）。AgentConfig 本身是
+    // @Volatile：updateConfig/patchConfig 由 UI 线程调用，引擎循环在 IO 协程读—— 引用替换的可见性与 isRunning 同一顾虑（P2-7）。AgentConfig 本身是
     // 不可变 data class，@Volatile 保证的是「换成哪份快照」跨线程一致可见。
     @Volatile
     internal var config: AgentConfig = AgentConfig.STANDARD,
@@ -201,6 +200,15 @@ class ApexAgentEngine(
     /** diag-20261011：配对类 400 自愈重试已用次数（每任务至多 1 次）。 */
     private var pairingRepairAttempts = 0
 
+    /**
+     * #826 — 上一轮请求固定开销（system prompt + tools 数组载荷）的 token
+     * 估算，组装点缓存（见 executeBuildLoop）；压缩门按组装态口径消费
+     *（estimateHistory + 本值）。首轮组装前为 0（首轮历史本来就小）。
+     */
+    @Volatile
+    internal var lastRequestOverheadTokens = 0
+        private set
+
     /** T76 — TaskRuntime 设置当前任务/步骤诊断标签（null = 清理）。 */
     fun setLlmExecutionTags(taskId: String?, stepId: String?) {
         executionTags = taskId?.let { it to stepId }
@@ -208,10 +216,8 @@ class ApexAgentEngine(
 
     /** 工具输出截断器（始终生效，不依赖 contextCompressor 是否注入） */
     // internal —— EngineToolExecution.kt 同包扩展直调（输出截断）。
-    // #825：var + @Volatile —— 预算热更新（updateConfig / patchConfig 的
-    // syncTruncatorBudget）会整体换实例；旧实现冻结于构造期的
-    // maxToolOutputLength，设置页 patchConfig 热更新后截断阈值静默失效。
-    // 换实例而非改字段：ToolOutputTruncator 的 head/tail 收敛（CR #D1）
+    // #825：var + @Volatile —— 预算热更新（updateConfig / patchConfig 的syncTruncatorBudget）会整体换实例；旧实现冻结于构造期的
+    // maxToolOutputLength，设置页 patchConfig 热更新后截断阈值静默失效。换实例而非改字段：ToolOutputTruncator 的 head/tail 收敛（CR #D1）
     // 全在构造期完成，中途改 maxChars 会破坏预算一致性。
     @Volatile
     internal var toolTruncator = ToolOutputTruncator(
@@ -305,12 +311,9 @@ class ApexAgentEngine(
     }
 
     // internal —— EngineCompressionGate.kt 传入压缩器/持久化。
-    // #809：本列表跨协程并发读写（引擎循环 append/压缩/修复 vs UI 线程
-    // clearHistory/restoreHistory、TaskRuntime 重注入）—— 改用
-    // CopyOnWriteArrayList：单操作原子 + 迭代永远基于内部快照，
-    // 消除并发迭代时的 ConcurrentModificationException 与「清了一半」
-    // 的撕裂读（memory.save 持久化到的必是某一致快照）。写频远低于读
-    // （每轮工具调用数次 append），COW 写放大可忽略。复合替换
+    // #809：本列表跨协程并发读写（引擎循环 append/压缩/修复 vs UI 线程clearHistory/restoreHistory、TaskRuntime 重注入）—— 改用
+    // CopyOnWriteArrayList：单操作原子 + 迭代永远基于内部快照，消除并发迭代时的 ConcurrentModificationException 与「清了一半」
+    // 的撕裂读（memory.save 持久化到的必是某一致快照）。写频远低于读（每轮工具调用数次 append），COW 写放大可忽略。复合替换
     // （restoreHistory / repairDanglingToolCalls 的 clear+addAll）另经
     // [historyLock] 串行化，对读者呈现为单次原子替换。
     internal val conversationHistory: MutableList<LlmMessage> =
@@ -318,8 +321,7 @@ class ApexAgentEngine(
             memory?.load()?.let { addAll(it) }
         }
     internal val historyLock = Any()
-    // P2-10：isRunning 跨线程读写需 volatile（abort 在引擎循环外调用）。
-    // TODO(结构化改造): conversationHistory 的跨协程写入（contextInjector）应
+    // P2-10：isRunning 跨线程读写需 volatile（abort 在引擎循环外调用）。TODO(结构化改造): conversationHistory 的跨协程写入（contextInjector）应
     // 收敛为显式队列（diag-20261011 已消主要并发源：compressNow 运行期拒绝）。
     @Volatile
     internal var isRunning = false
@@ -395,8 +397,7 @@ class ApexAgentEngine(
      * 读-改-写式更新配置：保留未触及字段，避免 [updateConfig] 全量替换时
      * 把 maxIterations / maxContextTokens / temperature 等字段重置回默认值。
      */
-    // perf P0-2:发送路径 prepareForTask 已迁 IO 调度器(线程归属由调用方
-    // 决定),与主线程设置变更路径的 patchConfig 可能跨线程并发 —— 读-改-写
+    // perf P0-2:发送路径 prepareForTask 已迁 IO 调度器(线程归属由调用方决定),与主线程设置变更路径的 patchConfig 可能跨线程并发 —— 读-改-写
     // 统一互斥(丢更新防线),单写者调用点零竞争代价。
     @Synchronized
     fun patchConfig(transform: (AgentConfig) -> AgentConfig) {
@@ -435,16 +436,14 @@ class ApexAgentEngine(
         conversationHistory.clear()
         memory?.clear()
         contextArchive?.clear()
-        // 圆环口径修复（2026-11）：旧会话的 lastRealUsage 会泄漏到新会话 ——
-        // 清史后圆环仍显上一会话的 token 占用（首个 usage 帧到达前全部失真）。
+        // 圆环口径修复（2026-11）：旧会话的 lastRealUsage 会泄漏到新会话 ——清史后圆环仍显上一会话的 token 占用（首个 usage 帧到达前全部失真）。
         usageTracker.reset()
     }
 
     /** 恢复会话：内存历史与持久化记忆同步替换；归档随会话边界重置。 */
     fun restoreHistory(messages: List<LlmMessage>) {
         // #809：clear+addAll 复合替换经 historyLock 串行化（历史本体为 COW
-        // 列表，单操作已原子；此处保证并发的引擎 append 与本替换不交错，
-        // 读者看到的要么是完整旧史、要么是完整新史）。
+        // 列表，单操作已原子；此处保证并发的引擎 append 与本替换不交错，读者看到的要么是完整旧史、要么是完整新史）。
         synchronized(historyLock) {
             conversationHistory.clear()
             conversationHistory.addAll(messages)
@@ -499,8 +498,7 @@ class ApexAgentEngine(
      */
     suspend fun compressNow(): CompressionReport? {
         val compressor = contextCompressor ?: return null
-        // diag-20261011：任务运行中禁止手动压缩 —— 压缩器原地改写共享
-        // conversationHistory，与引擎循环的 append 并发交错会撕裂
+        // diag-20261011：任务运行中禁止手动压缩 —— 压缩器原地改写共享conversationHistory，与引擎循环的 append 并发交错会撕裂
         // tool_calls 配对（同样的 400 根因，chaos-audit D-05）。改为拒绝。
         if (isRunning) {
             AppLogger.instance.warn(
@@ -581,8 +579,7 @@ class ApexAgentEngine(
         var totalToolCalls = 0
         var totalIterations = 0
         var taskHadFailure = false
-        // 本轮历史起点（记忆沉淀用）：finally 里从该下标之后找最终助手回复；
-        // 异常路径下未进入 try 体则为 -1（跳过沉淀）。
+        // 本轮历史起点（记忆沉淀用）：finally 里从该下标之后找最终助手回复；异常路径下未进入 try 体则为 -1（跳过沉淀）。
         var turnHistoryStart = -1
 
         try {
@@ -596,11 +593,9 @@ class ApexAgentEngine(
                 )
             }
 
-            // ═══ 日志会话分段（日志增强接线）═══
-            // 打通 AppLogger.beginSession/endSession 的「死代码」：每个 Agent
+            // ═══ 日志会话分段（日志增强接线）═══打通 AppLogger.beginSession/endSession 的「死代码」：每个 Agent
             // 回合 = 一个会话段（label 带用户任务摘要），日志查看器的「会话段」
-            // 下拉从此有内容，支持按单次任务浏览/导出全过程。begin 放在回合
-            // 尽头（finally 尾 endSession），覆盖思考/规划/工具调用/压缩/错误
+            // 下拉从此有内容，支持按单次任务浏览/导出全过程。begin 放在回合尽头（finally 尾 endSession），覆盖思考/规划/工具调用/压缩/错误
             // 全部事件流；endSession 若无活跃会话则安全 no-op。
             runCatching {
                 AppLogger.instance.beginSession("任务: ${input.text.trim().take(48)}")
@@ -752,23 +747,20 @@ class ApexAgentEngine(
         }
     }
 
-    // ═══════════════════════════════════════════════════════
-    // PLAN mode
+    // ═══════════════════════════════════════════════════════PLAN mode
     // ═══════════════════════════════════════════════════════
 
     private suspend fun executePlanMode(
         input: String,
         emit: suspend (AgentEvent) -> Unit
     ): Int {
-        // Phase 1: think + generate plan (streamed as ThinkingChunk).
-        // 规划期只读显式化（#169）：planningPhase=true 注入「仅产出计划 JSON、
+        // Phase 1: think + generate plan (streamed as ThinkingChunk).规划期只读显式化（#169）：planningPhase=true 注入「仅产出计划 JSON、
         // 不执行任何工具/写操作」约束段；本阶段本就不携带 tools。
         emit(AgentEvent.ThinkingStart(0, config.thinkingLevel))
 
         val planResponseBuilder = StringBuilder()
 
-        // B1：不再显式传 temperature —— 哨兵（-1）回退到 Profile 值，
-        // 设置页/小大脑菜单改参数对下一次请求真实生效。
+        // B1：不再显式传 temperature —— 哨兵（-1）回退到 Profile 值，设置页/小大脑菜单改参数对下一次请求真实生效。
         runtime.chatStream(
             context = tagged(LlmRequestContext.reasoning("plan_generation")),
             messages = listOf(LlmMessage.System(buildSystemPrompt(planningPhase = true))) +
@@ -778,8 +770,7 @@ class ApexAgentEngine(
                 planResponseBuilder.append(it)
                 emit(AgentEvent.ThinkingChunk(it))
             }
-            // 真实用量：规划期请求只进会话累计，不发射 UsageUpdated（其 prompt
-            // 是计划提示词而非会话上下文，发射会污染上下文圆环分子）。
+            // 真实用量：规划期请求只进会话累计，不发射 UsageUpdated（其 prompt是计划提示词而非会话上下文，发射会污染上下文圆环分子）。
             trackUsageSilently(chunk.usage)
         }
 
@@ -790,10 +781,8 @@ class ApexAgentEngine(
         val plan = EngineResponseParsers.parseExecutionPlan(planResponse, input)
         emit(AgentEvent.PlanGenerated(plan))
 
-        // Phase 3: await user confirmation（#169：Boolean → PlanDecision，
-        // 可携带步骤勾选 enabledSteps 与重排 order，见 plan/PlanConfirmationRequest）。
-        // #340：注册先行——emit 必须发生在 deferred 注册之后，否则 submit 在
-        // 注册前到达（tap 快速消费使 emit 立即返回）→ complete 落空 → 引擎挂满
+        // Phase 3: await user confirmation（#169：Boolean → PlanDecision，可携带步骤勾选 enabledSteps 与重排 order，见 plan/PlanConfirmationRequest）。
+        // #340：注册先行——emit 必须发生在 deferred 注册之后，否则 submit 在注册前到达（tap 快速消费使 emit 立即返回）→ complete 落空 → 引擎挂满
         // 5 分钟。改走 beforeWait 回调（注册 → emit → 等待）。
         val decision = awaitPlanConfirmationDecision(
             beforeWait = { emit(AgentEvent.PlanAwaitingConfirmation(plan)) }
@@ -803,9 +792,7 @@ class ApexAgentEngine(
             return 0
         }
 
-        // Phase 3.5 (#169)：应用用户勾选/重排 + dependsOn 拓扑排序 → 锁定计划。
-        // locked 为局部 val，执行期间不可变（“计划锁定”语义）；锁定播报经
-        // addMessage 写入历史（自动持久化 ConversationMemory），后续每轮 LLM
+        // Phase 3.5 (#169)：应用用户勾选/重排 + dependsOn 拓扑排序 → 锁定计划。locked 为局部 val，执行期间不可变（“计划锁定”语义）；锁定播报经addMessage 写入历史（自动持久化 ConversationMemory），后续每轮 LLM
         // 请求都能看到这份不可变契约。
         val locked = PlanGraph.lock(plan, decision.enabledSteps, decision.order)
         addMessage(LlmMessage.System(locked.lockMessage))
@@ -814,22 +801,46 @@ class ApexAgentEngine(
         // Phase 4: execute each step in locked order.
         // Each step is a single iteration of the Build loop with a step-scoped user message.
         var iterations = 0
+        // #828（#962）：步骤结果采集 —— Phase 5 反思的 ground truth（旧反思请求不含任何执行结果，模型被要求汇报交付物却只能凭计划文本编造）。
+        val stepOutcomes = mutableListOf<String>()
+        // #828（#960）：逐步骤收集执行记录切片（步骤 User 消息落盘后取起点），Phase 5反思经 PlanExecutionDigest 蒸煮成有界摘要 —— 反思有真实产出可依据。
+        val stepRecordLines = mutableListOf<String>()
         for ((index, step) in locked.plan.steps.withIndex()) {
-            if (!isRunning) break
+            if (!isRunning) {
+                stepOutcomes += EnginePrompts.renderStepOutcome(index, step.description, null, null, true)
+                continue
+            }
             emit(AgentEvent.StepStart(index, step.description))
 
             addMessage(LlmMessage.User(EnginePrompts.buildStepExecutionPrompt(locked.plan, step, index)))
+            val stepHistoryStart = conversationHistory.size
 
-            val stepIters = executeBuildLoop { event -> emit(event) }
+            var stepFinalText: String? = null
+            var stepError: String? = null
+            val stepIters = executeBuildLoop { event ->
+                if (event is AgentEvent.ResponseComplete) stepFinalText = event.fullText
+                if (event is AgentEvent.Error) stepError = event.message
+                emit(event)
+            }
             iterations += stepIters
+            stepOutcomes += EnginePrompts.renderStepOutcome(index, step.description, stepFinalText, stepError, false)
+            stepRecordLines += PlanExecutionDigest.stepRecords(
+                index + 1, conversationHistory.drop(stepHistoryStart)
+            )
         }
 
-        // Phase 5: reflection（只读总结，同样生效 planningPhase 约束）
+        // Phase 5: reflection（只读总结，同样生效 planningPhase 约束）#828：反思请求携带 Phase 4 执行记录摘要（总量 8KB 封顶）—— 旧版
+        // 只发 System + User(goal/步骤描述)，模型被迫凭空编造交付结果。
+        val executionDigest = PlanExecutionDigest.boundedDigest(stepRecordLines)
         val reflectionBuilder = StringBuilder()
         runtime.chatStream(
             context = tagged(LlmRequestContext.primary("plan_reflection")),
             messages = listOf(LlmMessage.System(buildSystemPrompt(planningPhase = true))) +
-                LlmMessage.User(EnginePrompts.buildReflectionPrompt(locked.plan))
+                LlmMessage.User(
+                    EnginePrompts.buildReflectionPrompt(
+                        locked.plan, executionDigest, stepOutcomes
+                    )
+                )
         ).collect { chunk ->
             chunk.content?.let {
                 reflectionBuilder.append(it)
@@ -881,11 +892,12 @@ class ApexAgentEngine(
             // 本轮 LLM；不匹配/失败照常走 LLM。
             when (val bypass = memoryObserver?.tryBypass()) {
                 is BypassOutcome.Executed -> {
-                    emit(
-                        AgentEvent.ResponseChunk(
-                            "⚡ 肌肉记忆旁路执行完成（${bypass.actionCount} 步，已跳过 LLM 推理）。"
-                        )
-                    )
+                    val bypassNote =
+                        "⚡ 肌肉记忆旁路执行完成（${bypass.actionCount} 步，已跳过 LLM 推理）。"
+                    emit(AgentEvent.ResponseChunk(bypassNote))
+                    // #820：chunk 流必有 Complete —— 否则 UI 气泡永久流式，
+                    // 下一轮首个 ResponseChunk 会把两轮文本粘连成一条消息。
+                    emit(AgentEvent.ResponseComplete(bypassNote))
                     continue
                 }
                 is BypassOutcome.Failed -> {
@@ -899,16 +911,19 @@ class ApexAgentEngine(
             }
 
             // ═══ Tool System v4：先建工具计划，再建消息 ═══
-            // 计划决定请求 tools 数组与 system prompt 工具清单（同一份
-            // plan.visibleRegistryIds）——两侧永远一致；已连接服务的工具 id
+            // 计划决定请求 tools 数组与 system prompt 工具清单（同一份plan.visibleRegistryIds）——两侧永远一致；已连接服务的工具 id
             // 并入计划（P0：否则宣称可用而 tools 数组里没有，provider 拒绝）。
             val plan = EngineToolPlanner.buildToolPlan(
                 config, toolRegistry, toolActivation, toolDegradationLevel,
                 serviceToolIds = connectedServicesProvider?.connectedToolIds() ?: emptySet()
             )
             currentToolPlan = plan
+            EnginePlanDiagnostics.reportDropped(plan)
 
             val messages = buildMessages()
+            // #826：组装态计量 —— 本轮请求固定开销（system prompt + tools数组）缓存给压缩门（下一轮判定用），避免门内重复整段估算。
+            lastRequestOverheadTokens =
+                estimateRequestOverhead(messages, plan.tools)
             // P97：AFTER_SEND fire-and-forget（无钩子零开销，不阻塞回包）
             promptPipeline.dispatchAfterSend()
 
@@ -954,8 +969,7 @@ class ApexAgentEngine(
                     contentBuilder.append(mediaMd)
                     emit(AgentEvent.ResponseChunk(mediaMd))
                 }
-                // 原生思考内容（DeepSeek-R1 / Qwen3-thinking / OpenAI o-series 等）：
-                // 透传为 ThinkingChunk，让 UI 显示思维链。
+                // 原生思考内容（DeepSeek-R1 / Qwen3-thinking / OpenAI o-series 等）：透传为 ThinkingChunk，让 UI 显示思维链。
                 // 空串帧过滤（2026-10 用户反馈）：网关对不思考模型也发 reasoning_content:""，
                 // 空串进管道会建出永不收尾的空思考卡 —— 不进。
                 chunk.reasoningContent?.takeIf { it.isNotEmpty() }?.let {
@@ -976,8 +990,7 @@ class ApexAgentEngine(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // ═══ diag-20261011：配对类 400 自愈（每任务至多一次）═══
-                // 历史里存在修复器来不及归位的配对破坏（遗留会话/极端 provider
+                // ═══ diag-20261011：配对类 400 自愈（每任务至多一次）═══历史里存在修复器来不及归位的配对破坏（遗留会话/极端 provider
                 // 分片）时，就地归一化后重试本轮，而不是直接报废任务。
                 if (pairingRepairAttempts < 1 && EngineToolPlanner.isDanglingPairRejection(e)) {
                     pairingRepairAttempts++
@@ -990,8 +1003,7 @@ class ApexAgentEngine(
                         continue
                     }
                 }
-                // ═══ Tool System v4：工具请求降级重试 ═══
-                // Provider 拒带 tools 请求时逐级降级（1=纯 CORE；2=无工具）重试
+                // ═══ Tool System v4：工具请求降级重试 ═══Provider 拒带 tools 请求时逐级降级（1=纯 CORE；2=无工具）重试
                 // 同一轮（仅本轮零输出时防重复拼接）；#242 同时发可见提示。
                 if (contentBuilder.isEmpty() && reasoningBuilder.isEmpty() &&
                     toolCallsAccumulator.isEmpty() && toolDegradationLevel < 2 &&
@@ -1067,10 +1079,8 @@ class ApexAgentEngine(
                     // Reflection「生成 → 评审 → 修正」流已随档位删除 —— 决策点
                     // 交互统一收敛到 AskUser/AskUserChoice 工具通道。）
 
-                    // ═══ P0 修复（承诺未执行催促，BUILD 模式）═══
-                    // 纯文本轮是 BUILD 循环的终止条件 —— 弱模型常只叙述计划不调
-                    // tool_calls。后置检测（assist/PromiseDetector，保守）：检出强
-                    // 承诺且未催促过 → System 催促并 continue（每任务至多一次，
+                    // ═══ P0 修复（承诺未执行催促，BUILD 模式）═══纯文本轮是 BUILD 循环的终止条件 —— 弱模型常只叙述计划不调
+                    // tool_calls。后置检测（assist/PromiseDetector，保守）：检出强承诺且未催促过 → System 催促并 continue（每任务至多一次，
                     // 催促后仍不行动 = 合法收尾）；否则照常 ResponseComplete。
                     if (config.mode == AgentMode.BUILD && !promiseNudged &&
                         iteration < thinkingController.effectiveMaxIterations(config.maxIterations) - 1 &&
@@ -1079,6 +1089,8 @@ class ApexAgentEngine(
                     ) {
                         promiseNudged = true
                         addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                        // #820：本轮已发 ResponseChunk，continue 前必须 Complete收口（否则催促后的修正输出拼进旧气泡尾部）。
+                        emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
                         addMessage(
                             LlmMessage.System(com.apex.agent.core.engine.assist.PromiseDetector.NUDGE_MESSAGE)
                         )
@@ -1092,6 +1104,8 @@ class ApexAgentEngine(
                         when (decision) {
                             is GoalDecision.Continue -> {
                                 addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                                // #820：同型 —— 本轮 chunk 流在 continue 前收口。
+                                emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
                                 addMessage(LlmMessage.System(decision.continuationNote))
                                 emit(AgentEvent.ThinkingChunk(decision.userNotice))
                                 continue
@@ -1108,10 +1122,8 @@ class ApexAgentEngine(
                 }
 
                 else -> {
-                    // ═══ P0 修复（reasoning-only 兜底）+ 空响应退避重试 ═══
-                    // 正文恒空但思考通道有完整回答（弱蒸馏 R1 / 网关把正文挂
-                    // 末帧 message）→ 以 reasoning 兜底为回答收尾，不再盲目
-                    // 重试。逻辑迁至 EngineReasoningFallback（God-file 预算
+                    // ═══ P0 修复（reasoning-only 兜底）+ 空响应退避重试 ═══正文恒空但思考通道有完整回答（弱蒸馏 R1 / 网关把正文挂
+                    // 末帧 message）→ 以 reasoning 兜底为回答收尾，不再盲目重试。逻辑迁至 EngineReasoningFallback（God-file 预算
                     // 拆分，同包扩展直调 —— 与 EngineAskUserFlow 同一模式）。
                     when (finishEmptyTurn(reasoningBuilder.toString(), emit)) {
                         EmptyTurnOutcome.FINISHED -> return iteration
@@ -1139,16 +1151,12 @@ class ApexAgentEngine(
         return iteration
     }
 
-    // ═══════════════════════════════════════════════════════
-    // Prompt builders —— buildMessages / repairDanglingToolCalls /
-    // buildSystemPrompt 已迁至 EnginePromptAssembly.kt（SRP 预算腾挪，
-    // P97 段级管道接线见该文件）。
+    // ═══════════════════════════════════════════════════════Prompt builders —— buildMessages / repairDanglingToolCalls /
+    // buildSystemPrompt 已迁至 EnginePromptAssembly.kt（SRP 预算腾挪，P97 段级管道接线见该文件）。
     // ═══════════════════════════════════════════════════════
 
-    // （Agent 模式移除 PR 3/6：SPEC / Reflection 模式 prompt 包装器
-    // （原 EnginePromptDelegates.kt）已随档位删除。）
-    // ═══════════════════════════════════════════════════════
-    // Plan parsing — delegated to [EngineResponseParsers]
+    // （Agent 模式移除 PR 3/6：SPEC / Reflection 模式 prompt 包装器（原 EnginePromptDelegates.kt）已随档位删除。）
+    // ═══════════════════════════════════════════════════════Plan parsing — delegated to [EngineResponseParsers]
     // ═══════════════════════════════════════════════════════
 
     override suspend fun abort() {
@@ -1175,9 +1183,7 @@ class ApexAgentEngine(
         userInputDeferred?.complete("")
     }
 
-    // maybeCompressContext 迁至 EngineCompressionGate.kt（同包顶层扩展，
-    // 调用点零改动 —— 模式与 EngineAskUserFlow 一致）。
-    // awaitUserInput / abortConfirmationChannels 迁至 ConfirmationChannels.kt
-    //（同包顶层扩展，#340 确认通道治理 + God-file 预算）；
+    // maybeCompressContext 迁至 EngineCompressionGate.kt（同包顶层扩展，调用点零改动 —— 模式与 EngineAskUserFlow 一致）。
+    // awaitUserInput / abortConfirmationChannels 迁至 ConfirmationChannels.kt（同包顶层扩展，#340 确认通道治理 + God-file 预算）；
     // awaitPlanConfirmationDecision 留在 plan/PlanExecutionSupport.kt（同步治理）。
 }

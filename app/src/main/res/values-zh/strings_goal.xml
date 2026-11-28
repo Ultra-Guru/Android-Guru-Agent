@@ -107,6 +107,10 @@
     <string name="settings_summary_device_control">经 Shizuku 的结构化设备操作（实验）</string>
     <string name="settings_dcp_label">设备控制面（DCP）</string>
     <string name="settings_dcp_desc">结构化设备操作（卸载/停用应用、/sdcard 文件操作）走 Shizuku 通道，带预演、确认令牌与审计；关闭时保持旧工具行为不变</string>
+    <!-- #854 剪贴板桥安全开关（设置 → 代理与安全 → 权限） -->
+    <string name="settings_clipboard_bridge_section">剪贴板桥</string>
+    <string name="settings_clipboard_bridge_label">允许剪贴板桥访问</string>
+    <string name="settings_clipboard_bridge_desc">默认关闭（安全默认）：Agent 工具与 guest 内任意进程（apexctl clipboard）一律收到 CLIPBOARD_ACCESS_DISABLED，而非剪贴板内容。开启后恢复 get/set；密钥类内容建议走金库 VaultSave / VaultPaste。</string>
     <string name="settings_quick_title">常用与最近</string>
     <string name="settings_quick_onboarding">建议配置</string>
     <string name="settings_group_page_count_fmt">%1$d 个页面</string>

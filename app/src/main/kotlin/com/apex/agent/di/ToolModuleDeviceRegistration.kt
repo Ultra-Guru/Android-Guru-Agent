@@ -53,7 +53,9 @@ internal fun registerDeviceTools(
     privilegeUiProvider: PrivilegeUiProvider,
     privilegeManager: PrivilegeManager,
     context: Context,
-    deviceOpsPort: DeviceOpsPort? = null
+    deviceOpsPort: DeviceOpsPort? = null,
+    // #854：剪贴板桥门禁（实时读设置 —— 与 apexctl 桥同一开关，切设置即生效）。
+    clipboardBridgeEnabled: () -> Boolean = { false }
 ) {
     // ═══ 5. 应用管理 (6) ═══
     registry.register(SafeAgentTool(AppListTool(shellExec)))
@@ -67,7 +69,9 @@ internal fun registerDeviceTools(
     registry.register(SafeAgentTool(DeviceInfoTool(shellExec)))
     registry.register(SafeAgentTool(SettingsTool(shellExec)))
     registry.register(SafeAgentTool(MediaControlTool(shellExec)))
-    registry.register(SafeAgentTool(ClipboardTool(shellExec)))
+    // #854：剪贴板工具接门禁（默认关 → 结构化拒绝 CLIPBOARD_ACCESS_DISABLED；
+    // 与 apexctl 桥 / TerminalBridge call clipboard 同一道门）。
+    registry.register(SafeAgentTool(ClipboardTool(shellExec, gate = clipboardBridgeEnabled)))
     registry.register(SafeAgentTool(GetTimeTool()))
     registry.register(SafeAgentTool(LogcatTool(shellExec)))
 
@@ -100,7 +104,8 @@ internal fun registerDeviceTools(
             }
         }
     )))
-    registry.register(SafeAgentTool(InputTextTool(shellExec)))
+    // 真机 P0：接入无障碍通路（ACTION_SET_TEXT 支持中文；无障碍不可用自动回落 shell）。
+    registry.register(SafeAgentTool(InputTextTool(shellExec, privilegeUiProvider)))
 
     // ═══ 8. 传感器 (2) ═══
     registry.register(SafeAgentTool(GetLocationTool(shellExec)))

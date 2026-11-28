@@ -16,6 +16,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -33,6 +35,9 @@ import javax.inject.Singleton
  *
  * 首次启动注入内置 Provider + 默认 Profile，并把旧版散装 Key（llm_base_url 等）
  * 迁移为一个 Custom Profile，保证老用户配置不丢。
+ *
+ * #853：内存态不再只在进程启动时加载一次 —— [reloadFromDisk] 供备份导入
+ * 完成后热回灌（同一加载路径），防止陈旧快照覆写刚导入的配置。
  */
 @Singleton
 class SettingsRepository @Inject constructor(
@@ -116,25 +121,38 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * 本轮解析成功的域从损坏登记表摘除（#853：导入备份把损坏域修复后，
+     * 首页损坏横幅即时消退、该域写回重新可用）。键从未登记过则为纯空操作。
+     */
+    private fun onDomainRecovered(key: String) {
+        if (corruptKeys.remove(key)) {
+            _dataCorruption.value = corruptKeys.toList()
+            AppLogger.instance.info(
+                LogCategory.SYSTEM, "SettingsRepository",
+                "配置域已恢复，撤销损坏横幅并重新启用写回：$key"
+            )
+        }
+    }
+
     init {
         // 所有状态流声明完成后，统一执行加载 / 种子 / 迁移。
         // B0-BUG-01/06 写盘纪律：只在「首次种子（键不存在）」或「迁移发生」
         // 时落盘，解析失败的损坏域一律禁写（旧实现无条件四连写 —— 解析失败
         // → 回退默认值 → 写回 = 一次文件损坏把用户配置永久重置）。
+        //
+        // #861：本 init 只做**廉价**加载（四个 JSON 键读取 + 守卫迁移），
+        // 绝不触碰 securePrefs —— 旧实现两处 migrateAndHydrateApiKeys 会在
+        // Application.onCreate 主线程强制初始化 EncryptedSharedPreferences
+        // （MasterKey Keystore 密码学 + 首次落盘），冷启动被钉死 + StrictMode
+        // 磁盘违例。密钥迁移/回填改经 [ensureHydrated]：ApexApp 启动后台预热
+        // + defaultLlmConfig / getProviderApiKey 首次访问兜底（幂等）。
         val freshProviders = !prefs.contains(KEY_PROVIDERS)
         val freshProfiles = !prefs.contains(KEY_PROFILES)
         val freshRoles = !prefs.contains(KEY_ROLES)
         val freshAgent = !prefs.contains(KEY_AGENT)
 
-        var provs = readProviders() ?: ModelProfileDefaults.builtInProviders
-        var profs = (readProfiles(provs) ?: ModelProfileDefaults.defaultProfiles(provs)).toMutableList()
-        provs = migrateAndHydrateApiKeys(provs)
-        val legacyMigrated = migrateLegacyConfig(profs, provs) { newProvs -> provs = newProvs }
-        provs = migrateAndHydrateApiKeys(provs)
-        _providers.value = provs
-        _profiles.value = profs
-        _roles.value = readRoles(profs) ?: ModelProfileDefaults.defaultRoles(profs)
-        _agentSettings.value = readAgentSettings()
+        val legacyMigrated = loadFromDisk()
 
         // B0-BUG-02:迁移完成的旧版本用户补一次旧散装键清扫(旧实现迁移后
         // 只置标记不删键,明文 Key 永久留在 apex_settings)。
@@ -144,6 +162,102 @@ class SettingsRepository @Inject constructor(
         if (freshProfiles || legacyMigrated) persistProfiles()
         if (freshRoles || legacyMigrated) persistRoles()
         if (freshAgent || legacyMigrated) persistAgentSettings()
+    }
+
+    // ── #861：密钥迁移/回填的懒触发（幂等）──────────────────────
+
+    /** 幂等标记：ensureHydrated 已完成（读写都在 [hydrationLock] 内）。 */
+    @Volatile
+    private var hydrated = false
+
+    private val hydrationLock = Any()
+
+    /**
+     * #861：密钥迁移 + 回填的懒触发点（旧行为 = init 主线程强制执行）。
+     *
+     * 触发面（三层，首层命中后其余为纯 no-op）：
+     *  1. ApexApp 启动即后台预热（appScope + Dispatchers.IO）—— 常规路径
+     *     下 MainActivity 首帧前已完成，主线程冷启动零 Keystore 开销；
+     *  2. [defaultLlmConfig] 首次调用（LlmModule 构建客户端的入口）——
+     *     预热未完而用户已发消息的极端窗口下兜底；
+     *  3. [getProviderApiKey] 首次调用（设置页密钥状态展示）。
+     *
+     * 语义保持：与旧 init 内联版完全同源（[migrateAndHydrateApiKeys]），
+     * 幂等且线程安全（双重检查 + [hydrationLock]）。
+     */
+    fun ensureHydrated() {
+        if (hydrated) return
+        synchronized(hydrationLock) {
+            if (hydrated) return
+            // 先置位再迁移 —— migrateAndHydrateApiKeys 内部经 getProviderApiKey
+            //（#861 兜底触发面）重入本函数；hydrated 已置位时重入即短路，
+            // 否则 ensureHydrated → migrate → getProviderApiKey → ensureHydrated
+            // 无限递归（StackOverflowError，合并验证实测）。
+            hydrated = true
+            _providers.value = migrateAndHydrateApiKeys(_providers.value)
+        }
+    }
+
+    /** #853：串行化并发的 [reloadFromDisk]（连续导入 / 重入保护）。 */
+    private val reloadMutex = Mutex()
+
+    /**
+     * #853 备份恢复热回灌：重读磁盘上同一份 4 键并整体刷新内存 StateFlow。
+     *
+     * 背景：BackupManager.import 只写 SharedPreferences —— 本仓库内存态
+     * 原先只在进程启动时加载一次，恢复后用户**编辑任意一项设置**都会触发
+     * persist* 系列把陈旧内存快照整体写回（persistProviders 尤其会抹掉刚
+     * 导入的 Provider 列表）。导入完成后立即调用本方法回灌内存态，恢复
+     * 即时生效，无需重启、也不再需要「重启才完全生效」的用户提示。
+     *
+     * 与 init 的对齐与差异：
+     *  - 与 init 共用 [loadFromDisk] 同一加载路径（含守卫迁移，见其 KDoc）；
+     *  - **不落盘**：reload 的前置契约是 4 键刚被导入写入（键必然存在），
+     *    init 的「首次种子补写四键」不适用，写盘纪律（见 init）禁止无谓回写；
+     *  - 本轮解析成功的域会从损坏登记表（B0-BUG-01 横幅数据源）中摘除 ——
+     *    「导入备份修复损坏域」后横幅即时消退。
+     *
+     * 线程模型：suspend 但内部不切调度器（SP 读为同进程内存一致；首次触达
+     * securePrefs 时 EncryptedSharedPreferences 初始化较慢，调用方
+     * BackupManager.import 已在 Dispatchers.IO 上）；[reloadMutex] 串行化
+     * 并发 reload。常规增改（upsert / delete / persist）保持既有约定
+     * （UI 主线程调用），不纳入本锁 —— reload 与用户编辑的交错窗口由导入
+     * 流程的 importing 态（按钮全禁用）挡住。
+     */
+    suspend fun reloadFromDisk() {
+        reloadMutex.withLock {
+            loadFromDisk()
+        }
+        AppLogger.instance.info(
+            LogCategory.SYSTEM, "SettingsRepository",
+            "备份恢复热回灌：设置内存态已从磁盘重读" +
+                "（providers=${_providers.value.size}, profiles=${_profiles.value.size}）"
+        )
+    }
+
+    /**
+     * 从 SharedPreferences 重读 4 个持久化键 → 守卫迁移 → 回灌全部内存
+     * StateFlow。init（首启加载）与 [reloadFromDisk]（备份恢复回灌）共用
+     * 同一加载路径，行为完全一致。
+     *
+     * 迁移全部幂等 / 键存在性守卫，二次调用零副作用（reload 可安全复用）：
+     *  - [migrateLegacyConfig]：llm_api_key 旧散装键不存在或 legacy_migrated_v2
+     *    标记已置位即短路（备份文件不含旧散装键，导入后必走短路分支）；
+     *  - 密钥迁移/回填（migrateAndHydrateApiKeys）**不在本路径** —— #861 将
+     *    其延迟到 [ensureHydrated] 懒触发（init/reload 零 Keystore 触碰，
+     *    冷启动主线程不再被 EncryptedSharedPreferences 初始化钉死）。
+     *
+     * @return 旧散装配置本轮是否发生迁移（init 依此决定是否补写四键种子）。
+     */
+    private fun loadFromDisk(): Boolean {
+        var provs = readProviders() ?: ModelProfileDefaults.builtInProviders
+        val profs = (readProfiles(provs) ?: ModelProfileDefaults.defaultProfiles(provs)).toMutableList()
+        val legacyMigrated = migrateLegacyConfig(profs, provs) { newProvs -> provs = newProvs }
+        _providers.value = provs
+        _profiles.value = profs
+        _roles.value = readRoles(profs) ?: ModelProfileDefaults.defaultRoles(profs)
+        _agentSettings.value = readAgentSettings()
+        return legacyMigrated
     }
 
     // ── 查询辅助 ───────────────────────────────────────────────
@@ -163,6 +277,7 @@ class SettingsRepository @Inject constructor(
     /** 读取某个 Provider 的 API Key（密文；无则返回空串而非 null，便于直接判空）。 */
     fun getProviderApiKey(providerId: String): String {
         if (providerId.isBlank()) return ""
+        ensureHydrated()
         // B0-BUG-02:明文旧键回退已随迁移清扫移除 —— Key 只在加密区
         // (Keystore 降级设备上 securePrefs 为 fallback SP,仍由此单点读取)。
         return securePrefs.getString(KEY_PROVIDER_KEY + providerId, null).orEmpty()
@@ -213,6 +328,8 @@ class SettingsRepository @Inject constructor(
 
     /** 由「默认模型 Profile + 其 Provider」派生运行时 [LlmConfig]，供引擎 / 测试连接使用。 */
     fun defaultLlmConfig(): LlmConfig {
+        // #861：密钥回填懒触发兜底（预热未完的极端窗口下，发消息前必须完成）。
+        ensureHydrated()
         val profile = defaultProfile()
         val provider = getProvider(profile.providerId)
         return LlmConfig.fromProfile(profile, provider)
@@ -264,6 +381,49 @@ class SettingsRepository @Inject constructor(
     fun setDefaultProfile(id: String) {
         _profiles.value = _profiles.value.map { it.copy(isDefault = it.id == id) }
         persistProfiles()
+    }
+
+    /**
+     * #853 — 从 SharedPreferences 重读四域并回灌内存 StateFlow。
+     *
+     * 恢复/导入路径（BackupManager.import）直写 SP；而本仓库全部持久化都
+     * 源自内存快照整体写回（persist*，无任何 reload 通道）——不回灌时，
+     * 恢复后任意一次设置编辑（upsertProvider / updateRoles /
+     * updateAgentSettings…）会把**恢复前的陈旧快照**写回对应键，刚导入的
+     * providers / profiles / roles / agent 设置（含 permissionMode 等安全
+     * 相关配置）被静默回滚。导入方在写盘成功后立即调用本方法。
+     *
+     * 语义（逻辑核 [parseReloadDomains]，可纯 JVM 单测）：
+     * - 键存在且解析成功 → 回灌该域；
+     * - 键缺失（导入 bundle 未携带）→ 维持当前内存值；
+     * - 解析失败 → 经 [onCorrupt] 留痕（保留原始串 + 本进程禁写）并维持
+     *   当前内存值 —— 不把用户带回默认态，与 init 的损坏纪律一致；
+     * - 不做种子/迁移写盘（键已由导入方写入；legacy 迁移已在 init 完成）；
+     * - providers 走 [migrateAndHydrateApiKeys]（导入侧落盘的是脱敏副本，
+     *   内存副本从加密区补 Key —— 与 init 同一条水合管线）。
+     */
+    fun reload() {
+        val reload = parseReloadDomains(
+            rawProviders = prefs.getString(KEY_PROVIDERS, null),
+            rawProfiles = prefs.getString(KEY_PROFILES, null),
+            rawRoles = prefs.getString(KEY_ROLES, null),
+            rawAgent = prefs.getString(KEY_AGENT, null),
+            current = SettingsDomains(
+                providers = _providers.value,
+                profiles = _profiles.value,
+                roles = _roles.value,
+                agentSettings = _agentSettings.value
+            ),
+            json = json
+        )
+        reload.corruptKeys.forEach { key ->
+            val raw = prefs.getString(key, null) ?: return@forEach
+            onCorrupt(key, raw)
+        }
+        _providers.value = migrateAndHydrateApiKeys(reload.domains.providers)
+        _profiles.value = reload.domains.profiles
+        _roles.value = reload.domains.roles
+        _agentSettings.value = reload.domains.agentSettings
     }
 
     // ── Provider 增改 ──────────────────────────────────────────
@@ -328,29 +488,30 @@ class SettingsRepository @Inject constructor(
     // ── 加载 / 种子 / 迁移 ──────────────────────────────────────
     private fun readProviders(): List<ProviderConfig>? {
         val raw = prefs.getString(KEY_PROVIDERS, null) ?: return null
-        return runCatching { json.decodeFromString<List<ProviderConfig>>(raw) }.getOrNull()
-            .also { if (it == null) onCorrupt(KEY_PROVIDERS, raw) }
+        val parsed = runCatching { json.decodeFromString<List<ProviderConfig>>(raw) }.getOrNull()
+        if (parsed == null) onCorrupt(KEY_PROVIDERS, raw) else onDomainRecovered(KEY_PROVIDERS)
+        return parsed
     }
 
     private fun readProfiles(providers: List<ProviderConfig>): List<ModelProfile>? {
         val raw = prefs.getString(KEY_PROFILES, null) ?: return null
         val parsed = runCatching { json.decodeFromString<List<ModelProfile>>(raw) }.getOrNull()
-        if (parsed == null) onCorrupt(KEY_PROFILES, raw)
-        return parsed ?: ModelProfileDefaults.defaultProfiles(providers)
+        if (parsed == null) onCorrupt(KEY_PROFILES, raw) else onDomainRecovered(KEY_PROFILES)
+        return parsed
     }
 
     private fun readRoles(profiles: List<ModelProfile>): ModelRoleConfig? {
         val raw = prefs.getString(KEY_ROLES, null) ?: return null
         val parsed = runCatching { json.decodeFromString<ModelRoleConfig>(raw) }.getOrNull()
-        if (parsed == null) onCorrupt(KEY_ROLES, raw)
-        return parsed ?: ModelProfileDefaults.defaultRoles(profiles)
+        if (parsed == null) onCorrupt(KEY_ROLES, raw) else onDomainRecovered(KEY_ROLES)
+        return parsed
     }
 
     private fun readAgentSettings(): AgentSettings {
         val raw = prefs.getString(KEY_AGENT, null)
         if (raw != null) {
             val parsed = runCatching { json.decodeFromString<AgentSettings>(raw) }.getOrNull()
-            if (parsed == null) onCorrupt(KEY_AGENT, raw)
+            if (parsed == null) onCorrupt(KEY_AGENT, raw) else onDomainRecovered(KEY_AGENT)
             parsed?.let { return migratePermissionDefaultBypass(it) }
         }
         // 兼容旧版散装 Key（仅保留仍在消费的 keepAlive；Agent 模式散装键
@@ -465,6 +626,62 @@ internal fun migratePermissionDefaultBypass(settings: AgentSettings): AgentSetti
     if (settings.permissionBypassMigrated) return settings
     return settings.copy(permissionBypassMigrated = true)
 }
+
+/**
+ * #853 — 四域内存快照（[parseReloadDomains] 的进出参数）。
+ *
+ * internal：同包纯 JVM 单测（SettingsReloadTest）直接构造。
+ */
+internal data class SettingsDomains(
+    val providers: List<ProviderConfig>,
+    val profiles: List<ModelProfile>,
+    val roles: ModelRoleConfig,
+    val agentSettings: AgentSettings,
+)
+
+/**
+ * #853 — [SettingsRepository.reload] 的纯逻辑核（可单测）。
+ *
+ * 逐域规则：键 null（bundle 未携带）或解析失败 → **维持当前内存值**
+ * （返回原引用；损坏键名收进 [SettingsReload.corruptKeys] 供调用方
+ * onCorrupt 留痕）；解析成功 → 回灌解析值（agent 域顺手走
+ * [migratePermissionDefaultBypass]，与 init 读侧同一条迁移）。
+ */
+internal fun parseReloadDomains(
+    rawProviders: String?,
+    rawProfiles: String?,
+    rawRoles: String?,
+    rawAgent: String?,
+    current: SettingsDomains,
+    json: Json
+): SettingsReload {
+    val corrupt = mutableListOf<String>()
+
+    val providers = rawProviders?.let { raw ->
+        runCatching { json.decodeFromString<List<ProviderConfig>>(raw) }.getOrNull()
+    } ?: current.providers.also { if (rawProviders != null) corrupt += "model_providers_v2" }
+
+    val profiles = rawProfiles?.let { raw ->
+        runCatching { json.decodeFromString<List<ModelProfile>>(raw) }.getOrNull()
+    } ?: current.profiles.also { if (rawProfiles != null) corrupt += "model_profiles_v2" }
+
+    val roles = rawRoles?.let { raw ->
+        runCatching { json.decodeFromString<ModelRoleConfig>(raw) }.getOrNull()
+    } ?: current.roles.also { if (rawRoles != null) corrupt += "model_roles_v2" }
+
+    val agent = rawAgent?.let { raw ->
+        runCatching { json.decodeFromString<AgentSettings>(raw) }.getOrNull()
+            ?.let { migratePermissionDefaultBypass(it) }
+    } ?: current.agentSettings.also { if (rawAgent != null) corrupt += "agent_settings_v2" }
+
+    return SettingsReload(SettingsDomains(providers, profiles, roles, agent), corrupt)
+}
+
+/** [parseReloadDomains] 的结果：回灌后的四域 + 解析失败的键名。 */
+internal data class SettingsReload(
+    val domains: SettingsDomains,
+    val corruptKeys: List<String>,
+)
 
 /**
  * 运行参数（Agent 模式移除后的收敛版：只保留 Coding 工位与通用层仍在
@@ -737,6 +954,16 @@ data class AgentSettings(
     // 零迁移。任务进行中（H-6）任何模式都冻结到收束后的第一个 idle 点。
     val skinApplyMode: String = "auto",
 
+    /**
+     * 屏幕安全防护（#857）：FLAG_SECURE 默认开 —— 窗口内容不进最近任务
+     * 缩略图、系统截屏与录屏（终端输出 / 金库密钥页 / 聊天记录等敏感面
+     * 均受保护）。代价是用户自己也无法截屏/录屏本应用（需截取终端或聊天
+     * 内容时在设置 → 权限页「屏幕安全」临时关闭，关闭即时生效无需重启）。
+     * 接线：MainActivity.onCreate 按当前值置位 window flag，并 collect 本
+     * 流做运行期热切换。旧 JSON 缺省 true（升级即默认受保护）。
+     */
+    val secureScreen: Boolean = true,
+
     // ═══ v2.1.0 浏览器角色门禁（评审 B2）═══
     // browserRoleRestrictionEnabled：默认开 = 严格——普通会话不授予
     // browser-automation，browser_* 工具不可见不可调（计划层+RoleGate 三处强制）；
@@ -745,6 +972,16 @@ data class AgentSettings(
     // clear_data 四件套）的用户显式授权——即使专家角色已授，未开此开关仍不可调。
     val browserRoleRestrictionEnabled: Boolean = true,
     val browserSensitiveAllowed: Boolean = false,
+
+    // ═══ #854 剪贴板桥门禁（安全默认：默认关）═══
+    // clipboardBridgeEnabled：默认 false = 拒绝 —— LLM 工具（TerminalBridge
+    // call clipboard / legacy Clipboard）与 PRoot guest 内任意进程（apexctl
+    // clipboard，含 npm/pip 钩子）共用同一道门：get/set 一律结构化拒绝
+    // （CLIPBOARD_ACCESS_DISABLED + 引导文案），密码管理器 OTP/收码不再零门槛
+    // 直入模型上下文，set 静默投毒通道同步关闭。开启后 get/set 恢复（get 返回
+    // 逐字剪贴板内容）；设置页开关（设置→代理与安全→权限），桥侧实时读取
+    // （切开关即生效，无需重启）。
+    val clipboardBridgeEnabled: Boolean = false,
 
     // ═══ 模型限速友好（只针对某些用户：有 RPM/TPM/日次数配额的厂商）═══
     // 默认全关 = 历史行为零变化。开启后的三根支柱：

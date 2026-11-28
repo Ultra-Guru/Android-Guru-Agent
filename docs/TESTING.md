@@ -299,7 +299,7 @@ src/androidTest/kotlin/com/apex/agent/platform/terminal/   （5，真机）
 </details>
 
 <details>
-<summary><b>app / platform:privilege / terminal-emulator（17）</b></summary>
+<summary><b>app / platform:privilege / terminal-emulator（19）</b></summary>
 
 ```
 app/src/test/kotlin/com/apex/agent/
@@ -314,6 +314,8 @@ app/src/test/kotlin/com/apex/agent/
 │   ├── DevicePathPolicyTest.kt         （路径白名单 / 穿越 / 保护区 / 回收区）
 │   ├── ToolAuditLoggerCompatTest.kt    （旧 jsonl 兼容 + 新字段解析）
 │   └── AndroidOnlyCommandsConsistencyTest.kt（manifest 派生 vs 历史底线只增不减）
+├── ui/screen/code/fleet/AgentFleetStoreTest.kt （子 Agent/命令仪表盘归约器：
+│                                        幂等合并/会话隔离/迟到丢弃/上限/中止收口）
 └── ui/screen/terminal/            （T96 终端大重构：真实执行管线）
     ├── RawStreamSanitizerTest.kt
     ├── RealCommandExecutorTest.kt （手写 FakeRuntime）

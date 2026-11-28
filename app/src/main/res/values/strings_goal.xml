@@ -108,6 +108,10 @@
     <string name="settings_summary_device_control">Structured device ops via Shizuku (experimental)</string>
     <string name="settings_dcp_label">Device Control Plane (DCP)</string>
     <string name="settings_dcp_desc">Structured device operations (uninstall/disable apps, /sdcard file ops) over the Shizuku channel with dry-run, confirm tokens and audit; off keeps legacy tool behavior unchanged</string>
+    <!-- #854 clipboard bridge gate (Settings, agent permissions page) -->
+    <string name="settings_clipboard_bridge_section">Clipboard bridge</string>
+    <string name="settings_clipboard_bridge_label">Allow clipboard bridge access</string>
+    <string name="settings_clipboard_bridge_desc">OFF by default (security): agent tools and any guest process (apexctl clipboard) get CLIPBOARD_ACCESS_DISABLED instead of clipboard content. Turn on to restore get/set; for secrets prefer the vault (VaultSave / VaultPaste).</string>
     <string name="settings_quick_title">Quick &amp; Recent</string>
     <string name="settings_quick_onboarding">Suggested</string>
     <string name="settings_group_page_count_fmt">%1$d pages</string>
