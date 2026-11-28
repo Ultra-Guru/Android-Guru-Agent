@@ -184,16 +184,18 @@ class CodeViewModel @Inject constructor(
     private val gitRunner: com.apex.agent.core.codetools.git.GitCommandRunner,
     // v1.3 设备分级采样（PartSkin spec §7.9.2）：冷启动/会话边界采样一次
     internal val deviceTierProvider: com.apex.agent.ui.screen.settings.DeviceTierProvider,
-    // SPE-08 P1-1：流式回合诊断存储（诊断页「最近 N 次流式回合」；
-    // 收束入口见 CodeStreamDiagnosticsOps.kt）
+    // SPE-08 P1-1：流式回合诊断存储（诊断页「最近 N 次流式回合」；收束入口见 CodeStreamDiagnosticsOps.kt）
     internal val streamTurnStore: com.apex.agent.diagnostics.StreamTurnDiagnosticsStore,
+    // task-playbooks：剧本注册表（识别/挂载/幕推进接线见 CodePlaybookController）
+    internal val playbookRegistry: com.apex.agent.core.engine.templates.playbook.PlaybookRegistry,
+    internal val playbookHandoffStore: PlaybookHandoffStore,
+    internal val playbookSessionStore: PlaybookSessionStore, // PR-C 工具通道桥
     // 子 Agent/命令仪表盘只读观察层（fleet 包；VM 接线见 CodeFleetOps.kt）。
     internal val fleetStore: com.apex.agent.ui.screen.code.fleet.AgentFleetStore
 ) : ViewModel() {
 
     // ═══ v1.6 工作区浏览器（全屏页，apex-kit-workspace）═══
-    // 适配层薄包装（git 通道/工作区根/日志/引擎事件映射）住 WorkspaceKitHolder.kt；
-    // 控制器随 VM 生命周期，导航往返保持状态。
+    // 适配层薄包装（git 通道/工作区根/日志/引擎事件映射）住 WorkspaceKitHolder.kt；控制器随 VM 生命周期，导航往返保持状态。
     internal val workspaceKit by lazy {
         WorkspaceKitHolder(gitRunner, workspaceRoots, viewModelScope)
     }
@@ -295,6 +297,15 @@ class CodeViewModel @Inject constructor(
         CodeRoleController(settingsRepository, { codeEngineImpl }, knowledgeBaseService, viewModelScope)
     }
 
+    // task-playbooks：任务剧本控制器（识别/挂载/幕推进单点）。
+    internal val playbookController: CodePlaybookController by lazy {
+        CodePlaybookController({ settingsRepository.agentSettings.value.playbookAutoMount }, playbookRegistry, playbookSessionStore).also {
+            it.onMountRecorded = { id ->
+                viewModelScope.launch { runCatching { playbookRegistry.incrementUsage(id) } }
+            }
+        }
+    }
+
     /** 角色经验卡（沉淀/注入/强化三通道；经验域逻辑全在控制器内）。 */
     internal val roleExperience: RoleExperienceController by lazy {
         RoleExperienceController(
@@ -306,14 +317,14 @@ class CodeViewModel @Inject constructor(
     }
 
     init {
+        collectPlaybookCommands() // task-playbooks PR-C：advance 命令常驻收集
         // 工作区清单 + 激活恢复（manager init 已恢复 activeId）
         refreshWorkspaces()
         val active = workspaceManager.activeWorkspace()
         if (active != null) {
             bindWorkspace(active)
         }
-        // v1.2 七档思考系统：恢复持久化档位（本字段独立记忆，
-        // 不随任何复制/模板选项覆盖 —— 档位覆盖位已随任务模板功能移除）
+        // v1.2 七档思考系统：恢复持久化档位（本字段独立记忆，不随任何复制/模板选项覆盖 —— 档位覆盖位已随任务模板功能移除）
         restoreThinkingLevel()
         // v1.5 双思考逻辑：恢复档位（空/未知 → 深潜）；先于 setMode（GOAL 恒深潜）
         restoreLogicMode()
@@ -575,8 +586,7 @@ class CodeViewModel @Inject constructor(
             return
         }
 
-        // #154：@file:line 选区引用——引用块只进引擎输入，UI 消息保持原文；
-        // 首个引用立即设为当前文件并打开编辑器面板（选区即上下文）。
+        // #154：@file:line 选区引用——引用块只进引擎输入，UI 消息保持原文；首个引用立即设为当前文件并打开编辑器面板（选区即上下文）。
         val refs = AtRefParser.parse(trimmed)
         val engineInput = AtRefParser.buildContextBlock(refs)?.let { trimmed + it } ?: trimmed
         refs.firstOrNull()?.let { openEditorFile(it.path) }
@@ -601,8 +611,7 @@ class CodeViewModel @Inject constructor(
     private fun runEngine(engineInput: String, displayGoal: String? = null) {
         val goal = displayGoal ?: engineInput
 
-        // 在同步模型预检/工作区准备之前先把用户消息与助手等待位一起入轴；
-        // 直接发布快照，不等 25ms ticker，更不能等服务端首个 token。
+        // 在同步模型预检/工作区准备之前先把用户消息与助手等待位一起入轴；直接发布快照，不等 25ms ticker，更不能等服务端首个 token。
         streamSession.beginRun(goal)
         _uiState.update { it.copy(stream = streamSession.snapshot(), isRunning = true, error = null, errorRetriable = false) }
         // #209：记录本次运行输入 —— 失败后错误条「重试」按原样重放
@@ -642,8 +651,7 @@ class CodeViewModel @Inject constructor(
             val turnJob = coroutineContext[Job]
             _uiState.update { it.copy(isRunning = true, error = null, errorRetriable = false) }
             // perf P0-2:全局规则同步 / 画像·聚合·经验段组装 / AUTO 预检 /
-            // prepareForTask(同步磁盘 IO)整体迁出 UI 线程,点击发送不再冻结;
-            // 顺序契约与引擎就绪时点不变(见 CodeEngineContextPrep.kt)。
+            // prepareForTask(同步磁盘 IO)整体迁出 UI 线程,点击发送不再冻结;顺序契约与引擎就绪时点不变(见 CodeEngineContextPrep.kt)。
             prepareEngineContext(goal)
             var aborted = false
             try {
@@ -651,6 +659,7 @@ class CodeViewModel @Inject constructor(
                     longTaskTracker.onEvent(event)
                     roleExperience.onEvent(event)
                     maybeEscalateOnDeepWater(event)
+                    maybeAdvancePlaybook(event) // task-playbooks 幕推进
                     // Fleet 仪表盘：主代理命令旁路（只读；见 CodeFleetOps.kt）。
                     onFleetEngineEvent(event)
                     // SPE-07 P1-1：事件到达即唤醒渲染拍（空闲巡逻期间首
@@ -658,8 +667,7 @@ class CodeViewModel @Inject constructor(
                     renderTickerPolicy.wakeUp()
                     renderWakeSignal.trySend(Unit)
                     if (event is AgentEvent.ThinkingChunk && event.text.contains(GOAL_NOTICE_MARKER)) {
-                        // v3 GOAL：验收结论不走思考卡（默认折叠只有 80 字预览，
-                        // 且下一轮 ThinkingComplete 会整体覆写文本吞掉通知）
+                        // v3 GOAL：验收结论不走思考卡（默认折叠只有 80 字预览，且下一轮 ThinkingComplete 会整体覆写文本吞掉通知）
                         // → 注入系统行，时间轴常驻可见并随会话落盘。
                         // 系统行插队前先冲分片/回复缓冲（边界强制刷新，保顺序）。
                         flushToolChunks()
@@ -732,8 +740,7 @@ class CodeViewModel @Inject constructor(
                 longTaskTracker.endRun(taskStatus, errorMessage = finalError)
                 // v1.9 角色经验卡：确定性提炼 + 落卷（纯聊天轮内部静默丢弃）。
                 roleExperience.endRun(taskStatus.name, errorMessage = finalError)
-                // 任务完成通知（设置 → 通知 真接线：后台时跑完发系统通知，
-                // 前台静音；中止不发 —— 用户自己按的停）。
+                // 任务完成通知（设置 → 通知 真接线：后台时跑完发系统通知，前台静音；中止不发 —— 用户自己按的停）。
                 notifyRunCompletion(taskStatus, lastRunDisplayGoal)
                 if (_uiState.value.longTaskSheetVisible) refreshLongTasks()
                 scheduleSessionPersist()
