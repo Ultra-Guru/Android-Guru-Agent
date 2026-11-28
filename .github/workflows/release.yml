@@ -1358,7 +1358,10 @@ jobs:
       # 重复聚合（v1 缺陷）。target 面向未来的片段不在清单（跨版本滞留）。
       # 提交带 [skip ci]；且 GITHUB_TOKEN 产生的 push 事件本就不触发工作流
       # （GitHub 反递归保护）—— 双保险防自触发。
-      - name: "Consume changelog fragments (archive → .changelog/released/)"
+      # spec-canon：同一提交顺带把 README「发布线已滚动至 **…**」槽位渲染为本版
+      # tag —— 版本口径的唯一真源就是 .changelog/released/ 的 max(semver)，
+      # 消费目录在本提交里诞生，README 槽位同步渲染，两处永远一致（AC-04）。
+      - name: "Consume changelog fragments + render README release slot"
         if: needs.resolve.outputs.publishing == 'true'
         env:
           TAG: ${{ needs.resolve.outputs.tag }}
@@ -1395,6 +1398,16 @@ jobs:
               fi
             done < dist/consumed-fragments.txt
             git -C devrepo add ".changelog/released/${TAG}"
+
+            # ── spec-canon：渲染 README 发布线槽位（best-effort，绝不阻断发布）──
+            # 槽位两种合规形态都接受：{{LATEST_RELEASE}} 占位符 或 上一次渲染的
+            # 字面 tag —— sed 把它改写为本版 ${TAG}。渲染失败（README 改名/
+            # 槽位被删）只意味着 README 漂移，由 quality-gate 的
+            # check_spec_canon.py 在下个 PR 红灯兜底，发布列车绝不断。
+            sed -i "s|发布线已滚动至 \*\*[^*]*\*\*|发布线已滚动至 **${TAG}**|" \
+              devrepo/README.md || true
+            git -C devrepo add README.md || true
+
             if git -C devrepo diff --cached --quiet; then
               echo "ℹ️ 片段无变更（幂等重跑 —— 已消费）"
               pushed=1
@@ -1404,7 +1417,7 @@ jobs:
               cd devrepo
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git commit -m "chore(changelog): 消费本版片段 → .changelog/released/${TAG} [skip ci]"
+              git commit -m "chore(changelog): 消费本版片段 + 渲染 README 版本槽位 → .changelog/released/${TAG} [skip ci]"
               git push origin main
             ); then
               pushed=1

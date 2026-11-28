@@ -13,7 +13,7 @@
 **看代码 · 写代码 · 跑终端 · 开浏览器 · 记经验 —— 一部 Android 手机全部做完。**
 
 一个开源的 Android 端 AI 编码工作台：OpenAI 兼容流式 LLM 接入、四条思考逻辑线
-（深潜七档 / 标准 / 织造 / 信使，运行时可切）、**230+ 个静态注册工具**（八层执行
+（深潜七档 / 标准 / 织造 / 信使，运行时可切）、**238 个静态注册工具**（八层执行
 硬化 + v4 渐进披露）、PRoot 沙箱化 **Ubuntu 24.04** 终端（真 `apt`、C++ PTY）、
 **41 个浏览器自动化工具**、apex-kit-memory 认知记忆（差分摄取 → 轨迹蒸馏 →
 FSM 旁路回放 → 梦境巩固）、Root → Shizuku → Shell 三级权限执行链、
@@ -32,7 +32,7 @@ MCP × 技能 × 市场 × 插件四层扩展 —— 全部跑在一台手机上
 <a href="https://github.com/Ultra-Guru/Android-Guru-Agent-Release/releases/latest"><img src="https://img.shields.io/badge/📦_下载_APK-发布仓库-2EA44F?logo=github" alt="Download APK"/></a>
 <img src="https://img.shields.io/badge/Kotlin-2.3.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.3.21"/>
 <img src="https://img.shields.io/badge/Android-8.0%2B_(API_26)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+"/>
-<a href="#tools"><img src="https://img.shields.io/badge/🧰_内置工具-230%2B-00C2D1" alt="230+ Tools"/></a>
+<a href="#tools"><img src="https://img.shields.io/badge/🧰_内置工具-238-00C2D1" alt="238 Tools"/></a>
 <a href="#testing"><img src="https://img.shields.io/badge/🧪_测试-383_文件_·_5,434_用例-2EA44F" alt="Tests"/></a>
 <a href="#architecture"><img src="https://img.shields.io/badge/📦_Gradle_模块-22-8A2BE2" alt="22 Modules"/></a>
 <a href="#license"><img src="https://img.shields.io/badge/🪶_license-UGRL_v1.0·受限使用-red" alt="License: UGRL v1.0 restricted"/></a>
@@ -82,9 +82,9 @@ MCP × 技能 × 市场 × 插件四层扩展 —— 全部跑在一台手机上
 
 **工程**
 - [⚡ 权限执行链](#privilege) · [🧩 扩展生态](#ecosystem)
-- [🏗️ 架构总览](#architecture) · [🔧 工具全景（230+）](#tools)
+- [🏗️ 架构总览](#architecture) · [🔧 工具全景（238）](#tools)
 - [🚀 快速开始](#quickstart) · [🆚 横向对比](#comparison)
-- [🧪 测试与质量](#testing) · [📊 CI/CD（18 流水线）](#cicd)
+- [🧪 测试与质量](#testing) · [📊 CI/CD（19 流水线）](#cicd)
 - [📁 仓库结构与规模](#structure) · [🗺️ 路线图](#roadmap)
 - [🎮 周边与彩蛋](#playground) · [📄 文档索引](#docs-index)
 - [❓ FAQ](#faq) · [🧭 术语速查](#glossary) · [🤝 贡献](#contributing) · [⚖️ 许可证](#license)
@@ -105,8 +105,9 @@ MCP × 技能 × 市场 × 插件四层扩展 —— 全部跑在一台手机上
 | 🧪 [CI debug 工件](https://github.com/Ultra-Guru/Android-Guru-Agent/actions/workflows/ci.yml) | `app-debug-apk`（debug 构建，保留 14 天） |
 | 💬 聊天版？ | 纯聊天模式在 [Theocracy](https://github.com/Ultra-Guru/Theocracy/releases) —— 两个项目下载入口不要混淆 |
 
-> 版本口径：源码基线 `1.5`（versionCode 179），发布线已滚动至 **v1.5.59**；
-> 以发布仓库 Releases 实际列表为准。
+> 版本口径：源码基线 `1.5`（versionCode 179），发布线已滚动至 **{{LATEST_RELEASE}}**；
+> 以发布仓库 Releases 实际列表为准。`{{LATEST_RELEASE}}` 槽位由发版流水线渲染并受
+> [spec-canon 门禁](docs/spec-canon.md)约束（真源 `.changelog/released/` max），不要再手写版本号。
 
 <p align="right"><a href="#readme-top" title="返回顶部">⬆️ 返回顶部</a></p>
 
@@ -126,7 +127,7 @@ MCP × 技能 × 市场 × 插件四层扩展 —— 全部跑在一台手机上
 
 | 你的设备 | 解锁的能力 |
 |----------|-----------|
-| 普通 Android 8.0+（API 26） | ✅ 全功能基线：PRoot Ubuntu 沙箱终端 + 应用沙箱 shell + 230+ 工具 + 浏览器 + 记忆 |
+| 普通 Android 8.0+（API 26） | ✅ 全功能基线：PRoot Ubuntu 沙箱终端 + 应用沙箱 shell + 238 工具 + 浏览器 + 记忆 |
 | + [Shizuku](https://shizuku.rikka.app/) | ➕ ADB 级权限（uid=2000）：pm install / settings / input / dumpsys |
 | + Root | ➕ chroot Ubuntu 后端（T98）+ `su` 特权链全系统操作 |
 | + 无障碍授权 | ➕ UI 语义交互（UiTap/UiDump）+ 屏幕感知（记忆采集）+ a11y 截图 |
@@ -149,7 +150,7 @@ MCP × 技能 × 市场 × 插件四层扩展 —— 全部跑在一台手机上
 | 🧠 | **仿生认知记忆** | 差分摄取（SceneDiffer，压缩 95%+）→ ReAct 轨迹蒸馏（MacroDistiller）→ FSM 宏 **0 token 旁路回放** → 梦境巩固（充电+空闲维护窗）；能量遗忘与晶化、记忆免疫隔离、跨版本拓扑迁移 |
 | 💭 | **四条思考逻辑线** | 深潜（七档 NONE→ULTRACODE→APEXCODE + AUTO 预检）/ 标准（五画像·权限三态门·task 子代理）/ 织造（apex-kit-loom 经纬交织）/ 信使（apex-kit-courier 驿传并行），运行时可切 |
 | 🛰️ | **BYO-LLM** | OpenAI 兼容协议 + 多模型角色路由（含图片自动走 VISION）+ Key 池四轮换模式 + `reasoning_content` 原生思维链透传（R1 / Qwen3-thinking / o 系列） |
-| 🖐️ | **工具系统 V5** | **230+ 个静态注册工具**（v4 渐进披露：77 个 CORE 常驻，按需展开）+ 八层执行硬化（超时/重试/限流/熔断/追踪/批量/组合动作/环境门控）+ MCP/技能/插件动态扩展 |
+| 🖐️ | **工具系统 V5** | **238 个静态注册工具**（v4 渐进披露：77 个 CORE 常驻，按需展开）+ 八层执行硬化（超时/重试/限流/熔断/追踪/批量/组合动作/环境门控）+ MCP/技能/插件动态扩展 |
 | 🗜️ | **上下文工程** | 三级压缩：工具输出智能截断 → 滑动窗口 → LLM 摘要；双引擎统一水位检查，长任务不爆窗口 |
 | ⚡ | **三级权限执行链** | Root → Shizuku → 普通沙箱 shell 自动降级（30s 缓存 + 审计日志），无 Root 设备也能执行 ADB 级命令；无障碍服务作为独立 UI 能力层 |
 | 🧩 | **四层扩展生态** | MCP（7 台内置服务器 + stdio/http 双传输 + `run_in_sandbox` 路由进 PRoot）× 技能（热重载装卸）× 市场（8 个源）× 插件（声明式功能性 + APK AIDL 双形态） |
@@ -404,7 +405,7 @@ ComposeFoundry 独立工程：
 ```text
 Android-Guru-Agent/
 ├── app/                       # 主 APK（applicationId com.apex.agent）：
-│                              #   Agent UI + 编排接入 + 230+ 个工具注册点(di/ 10 文件)
+│                              #   Agent UI + 编排接入 + 238 个工具注册点(di/ 10 文件)
 ├── core/
 │   ├── agent-engine/          # 编排内核：状态机 / Plan 图 / AskUser / 压缩门 / 思考控制
 │   ├── llm-adapter/           # OpenAI 兼容流式客户端 / 多模型路由 / Key 池 / reasoning 透传
@@ -489,7 +490,7 @@ flowchart TB
 </details>
 
 **渐进披露（v4）**：`CORE_TOOL_IDS` 只常驻 **77 个**高频核心，其余按需经
-`ToolSearch` / `ToolOpen` 展开 —— 230+ 个工具不挤爆系统提示词。
+`ToolSearch` / `ToolOpen` 展开 —— 238 个工具不挤爆系统提示词。
 **执行硬化八层**：超时 → 重试阶梯 → 限流 → 熔断 → 追踪 → 批量 → 组合动作 →
 环境门控（详见 [docs/tool-retry-ladder.md](docs/tool-retry-ladder.md)）。
 
@@ -620,12 +621,13 @@ cd Android-Guru-Agent
 ---
 
 <a id="cicd"></a>
-## 📊 CI/CD 流水线（18 条 workflow）
+## 📊 CI/CD 流水线（19 条 workflow）
 
 | 工作流 | 职责 |
 |--------|------|
 | **ci.yml** | 静态分析（kotlinc 编译 + 工具 ID 唯一性 + 括号平衡 + PRoot sha256 校验）→ app 编译 → 四模块单测 → debug APK + PR 尺寸评论 |
-| **quality-gate.yml** | 文件行数预算（main≤1200 / test≤1600 行，反 God 文件）、反模式（反射分发 / printStackTrace）、空 catch + TODO 普查 |
+| **quality-gate.yml** | 文件行数预算（main≤1200 / test≤1600 行，反 God 文件）、反模式（反射分发 / printStackTrace）、空 catch + TODO 普查 + **spec-canon 口径门禁**（README / 徽章 / released / workflows / SDK 数字与 [.spec/spec_canon.json](.spec/spec_canon.json) 单一真源对齐，漂移当场红灯） |
+| **gate0.yml** | 玻璃实验室 Gate-0 独立红绿信号：同批测试 kotlinc 裸编译双跑（约 2 分钟，不受重型构建失败干扰）—— P-1 同源 / D-10 路径一致 / P-5 数值金样 / D-2/D-3 槽位数学 |
 | **release.yml** | **双仓库发布**：PR 合并 main → 全自动构建发布（版本冲突自动追加序号）→ version.json + changelog 三落点 + **xdelta3 增量补丁** 双落点 |
 | **rootfs.yml** | Ubuntu 全量 rootfs 构建（T84，tag `ubuntu-rootfs-24.04.4-full`） |
 | **apk.yml** | 手动触发的 debug / release APK 构建 |
@@ -645,7 +647,7 @@ cd Android-Guru-Agent
 | Kotlin 主源码 | **1,076 文件 / 257,743 行** |
 | Kotlin 测试 | **383 文件 / 87,269 行**（+ 8 仪器测试文件） |
 | C / C++ | **11,316 行**（PTY + JNI + apex-native-vt 引擎） |
-| CI workflow | 18 条 |
+| CI workflow | 19 条 |
 | 技术栈 | Kotlin 2.3.21 · AGP 8.13.2 · Gradle 8.14 · Compose BOM 2026.02.00 · Hilt 2.58 · Room 2.8.5 · OkHttp 4.12.0 · JDK 17 |
 
 **周边目录**：`docs/`（90+ 篇深潜文档）· `scripts/`（rootfs 构建 / 质量检查 /
@@ -767,6 +769,7 @@ vendored [kyant backdrop](https://github.com/kyant0/AndroidLiquidGlass) 引擎
 | [TESTING.md](docs/TESTING.md) · [PERF.md](docs/PERF.md) | 测试总指南 · 性能笔记 |
 | [benchmark.md](docs/benchmark.md) | 基准测试协议 |
 | [user-profile.md](docs/user-profile.md) · [onboarding-permissions.md](docs/onboarding-permissions.md) | 用户画像 · 权限引导设计 |
+| [spec-canon.md](docs/spec-canon.md) | **口径单一真源**：数字唯一出处 / 漂移红灯 / 发版自动渲染 |
 
 > 90+ 篇全量文档直接浏览 [docs/](docs/) 目录。
 
