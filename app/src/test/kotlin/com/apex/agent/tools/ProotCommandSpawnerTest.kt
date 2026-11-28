@@ -269,4 +269,41 @@ class ProotCommandSpawnerTest {
         assertNotNull(route)
         assertEquals(rootfsDir.absolutePath, route!!.rootfs.absolutePath)
     }
+
+    // ── ④ 请求 env 键/值双守卫（TM6，与值的诚实过滤语义对齐）─────────
+
+    @Test
+    fun `filterGuestEnvEntries drops illegal keys and bad values honestly`() {
+        val spawner = newSpawner()
+        val (accepted, dropped) = spawner.filterGuestEnvEntries(
+            linkedMapOf(
+                "LEGAL_A" to "ok",
+                "MY-VAR" to "ok",
+                "BAD.VALUE" to "ok",
+                "GOOD_KEY" to "line1\nline2",
+                "" to "x",
+                "ORDER" to "keep"
+            )
+        )
+        assertEquals("合法键全保留且保持调用方顺序", listOf("LEGAL_A", "ORDER"), accepted.keys.toList())
+        assertEquals(
+            "非法键（'-'/'.'/空）与坏值键（换行）一律过滤",
+            setOf("MY-VAR", "BAD.VALUE", "GOOD_KEY", ""),
+            dropped.toSet()
+        )
+    }
+
+    @Test
+    fun `filterGuestEnvEntries keeps trampoline baseline keys untouched`() {
+        val spawner = newSpawner()
+        val (accepted, dropped) = spawner.filterGuestEnvEntries(
+            linkedMapOf(
+                "npm_config_registry" to "https://registry.npmmirror.com",
+                "GIT_ASKPASS" to "/tmp/askpass.sh",
+                "_UNDERSCORE_LEAD" to "v"
+            )
+        )
+        assertEquals(3, accepted.size)
+        assertTrue("过滤集应为空", dropped.isEmpty())
+    }
 }

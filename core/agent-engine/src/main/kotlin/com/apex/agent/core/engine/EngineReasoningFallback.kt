@@ -39,6 +39,25 @@ internal enum class EmptyTurnOutcome {
  * 2. reasoning 也为空 → 维持既有空响应退避重试（弱网抖动不立即报错，
  *    预算用尽才 FAILED —— 行为与迁出前逐字节一致）。
  */
+
+/**
+ * PLAN 阶段（计划生成 / 反思流）的 reasoning-only 兜底判定（与
+ * [finishEmptyTurn] 同族——同一根因在 PLAN 模式的残留通道）：部分思考型
+ * 模型把计划/反思整体写进 reasoning_content、正文一字不发，旧实现
+ * planResponse / reflection 恒空 → 计划解析退化为单步 fallback、反思丢失。
+ *
+ * @return 兜底文本（正文恒空且思考通道非空 → 返回 reasoning 并 warn 留痕）；
+ *   null = 正文非空或思考通道也空（后者走既有空响应重试路径），不兜底。
+ */
+internal fun reasoningOnlyPlanText(phase: String, content: String, reasoning: String): String? {
+    if (content.isNotBlank() || reasoning.isBlank()) return null
+    AppLogger.instance.warn(
+        LogCategory.LLM, "ApexAgentEngine",
+        "reasoning-only $phase：正文恒空，思考通道文本兜底（${reasoning.length} chars）"
+    )
+    return reasoning
+}
+
 internal suspend fun ApexAgentEngine.finishEmptyTurn(
     reasoning: String,
     emit: suspend (AgentEvent) -> Unit

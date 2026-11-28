@@ -57,8 +57,8 @@ class ThinkingModeController(
      * @param recentErrors 显式覆盖最近错误数（语义同上）
      * @param userText 本轮用户输入（AUTO 复杂度分类的文本信号；null 时
      *   AUTO 退化为无文本信号的纯计数决策）
-     * @param planMode 是否规划期（默认按 config.mode 推断：PLAN/SPEC 视为
-     *   规划执行期，探索期保底 STANDARD）
+     * @param planMode 是否规划期（默认按 config.mode 推断：PLAN 视为
+     *   规划执行期，探索期保底 STANDARD；SPEC 档已随 Agent 模式移除）
      */
     fun onIterationStart(
         config: AgentConfig,
