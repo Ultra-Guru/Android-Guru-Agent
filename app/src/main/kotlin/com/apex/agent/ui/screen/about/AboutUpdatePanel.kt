@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.apex.agent.BuildConfig
+import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.R
 import com.apex.agent.update.DownloadMirror
 import com.apex.agent.update.HotAsset
@@ -110,6 +110,8 @@ private sealed interface UpdateUiState {
 @Composable
 internal fun UpdatePanel() {
     val context = LocalContext.current
+    // #780：反馈收敛 —— 下载开始/失败提示走统一 Snackbar 通道
+    val feedback = LocalFeedbackController.current
     val scope = rememberCoroutineScope()
     // #265：下载进度轮询的生命周期宿主（repeatOnLifecycle 门控）
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -375,11 +377,9 @@ internal fun UpdatePanel() {
                 downloadPercent = 0
                 downloadedBytes = 0
                 activeDownload = enqueued
-                Toast.makeText(
-                    context, startedHintFmt.format(fileName), Toast.LENGTH_SHORT
-                ).show()
+                feedback.show(startedHintFmt.format(fileName))
             } else {
-                Toast.makeText(context, enqueueFailedHint, Toast.LENGTH_SHORT).show()
+                feedback.show(enqueueFailedHint, severity = com.apex.agent.ui.component.FeedbackSeverity.ERROR)
             }
         }
     }
@@ -1046,7 +1046,7 @@ internal fun UpdatePanel() {
                                         stringResource(R.string.settings_about_no_browser)
                                     manifest.releasePage?.let { page ->
                                         Button(
-                                            onClick = { openUrl(context, page, noBrowserHint) },
+                                            onClick = { openUrl(context, page, noBrowserHint, feedback) },
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(

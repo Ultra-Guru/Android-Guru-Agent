@@ -1,6 +1,5 @@
 package com.apex.agent.ui.screen.code
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.R
 import com.apex.agent.core.code.CodeContextRole
 import com.apex.agent.core.code.CodeContextSnapshot
@@ -58,6 +58,8 @@ internal fun CodeContextSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    // #780：反馈收敛 —— 复制提示走统一 Snackbar 通道
+    val feedback = LocalFeedbackController.current
     val clipboard = LocalClipboardManager.current
     // i18n：Toast / 角色名在组合内预取（onClick 非组合上下文）
     val copiedToast = stringResource(R.string.code_context_copied)
@@ -100,7 +102,7 @@ internal fun CodeContextSheet(
                 IconButton(
                     onClick = {
                         clipboard.setText(AnnotatedString(copyText))
-                        Toast.makeText(context, copiedToast, Toast.LENGTH_SHORT).show()
+                        feedback.show(copiedToast)
                     },
                     enabled = copyText.isNotBlank(),
                     modifier = Modifier.size(40.dp)

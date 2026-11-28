@@ -93,6 +93,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.apex.agent.BuildConfig
+import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.R
 import com.apex.agent.changelog.ChangelogHistoryDialog
 import com.apex.agent.ui.glass.GlassStyle
@@ -145,8 +146,10 @@ private val StarAmber = Color(0xFFF59E0B)
 @Composable
 fun AboutScreen() {
     val context = LocalContext.current
+    // #780：反馈收敛 —— 彩蛋提示/无浏览器提示走统一 Snackbar 通道
+    val feedback = LocalFeedbackController.current
     val noBrowserHint = stringResource(R.string.settings_about_no_browser)
-    val open: (String) -> Unit = { url -> openUrl(context, url, noBrowserHint) }
+    val open: (String) -> Unit = { url -> openUrl(context, url, noBrowserHint, feedback) }
 
     // ═══ 彩蛋（v1.4.8 美化）：连点页脚机器人 5 次 → 粒子烟花 ═══
     // 触发键每次自增（同键多次触发也能重放）；toast 与烟花同发。
@@ -158,7 +161,7 @@ fun AboutScreen() {
         if (logoTaps >= 5) {
             logoTaps = 0
             fireworksTrigger++
-            Toast.makeText(context, eggToast, Toast.LENGTH_SHORT).show()
+            feedback.show(eggToast)
         }
     }
 
@@ -1052,7 +1055,12 @@ private fun StarCard(onOpen: () -> Unit) {
  * 非 Activity（如 Application），不加 flag 会抛 AndroidRuntimeException 被
  * runCatching 吞掉——不崩溃但外链静默打不开。
  */
-internal fun openUrl(context: android.content.Context, url: String, noBrowserHint: String) {
+internal fun openUrl(
+    context: android.content.Context,
+    url: String,
+    noBrowserHint: String,
+    feedback: com.apex.agent.ui.component.FeedbackController? = null
+) {
     // #565：scheme 白名单 —— 本页 url 多为硬编码 https，但 LinkRow 的 url 形参
     // 面向未来任意来源；出口统一拦截非 http(s) scheme 防 intent 重定向。
     val scheme = Uri.parse(url).scheme?.lowercase()
@@ -1062,7 +1070,10 @@ internal fun openUrl(context: android.content.Context, url: String, noBrowserHin
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }.onFailure {
-        Toast.makeText(context, noBrowserHint, Toast.LENGTH_SHORT).show()
+        // #780：反馈收敛 —— 调用方在 FeedbackHost 子树时走统一 Snackbar；
+        // 未传（孤立复用场景）回退 Toast，不静默。
+        feedback?.show(noBrowserHint)
+            ?: Toast.makeText(context, noBrowserHint, Toast.LENGTH_SHORT).show()
     }
 }
 

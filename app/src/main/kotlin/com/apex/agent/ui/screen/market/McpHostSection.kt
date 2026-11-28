@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.R
 import com.apex.agent.mcphost.McpHostManager
 import com.apex.agent.ui.theme.LocalExtendedColors
@@ -67,7 +68,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
-import android.widget.Toast
 
 /**
  * # 逆向 MCP Host 设置区（#173）
@@ -127,6 +127,8 @@ internal fun McpHostSection(viewModel: McpHostViewModel = hiltViewModel()) {
     val lastError by viewModel.lastError.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
+    // #780：反馈收敛 —— Token 复制提示走统一 Snackbar 通道
+    val feedback = LocalFeedbackController.current
     val clipboard = LocalClipboardManager.current
     val ip = remember { localSiteLocalAddress() }
 
@@ -293,9 +295,7 @@ internal fun McpHostSection(viewModel: McpHostViewModel = hiltViewModel()) {
                 }
                 IconButton(onClick = {
                     clipboard.setText(AnnotatedString(config.token))
-                    Toast.makeText(
-                        context, context.getString(R.string.mcphost_token_copied), Toast.LENGTH_SHORT
-                    ).show()
+                    feedback.show(context.getString(R.string.mcphost_token_copied))
                 }) {
                     Icon(
                         Icons.Default.ContentCopy,

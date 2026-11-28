@@ -1,6 +1,5 @@
 package com.apex.agent.ui.chatkit
 
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -48,13 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.apex.agent.core.llm.ModelProfile
 import com.apex.agent.ui.component.BrandLogo
+import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.ui.component.ModelBrands
 import com.apex.agent.R
 import kotlin.math.roundToInt
@@ -84,7 +83,8 @@ fun BrainMenuButton(
     onConfigure: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
+    // #780：反馈收敛 —— 单模型提示走统一 Snackbar 通道（Toast 旁路移除）
+    val feedback = LocalFeedbackController.current
     var menuOpen by remember { mutableStateOf(false) }
     var modelListOpen by remember { mutableStateOf(false) }
     // i18n：Toast 文案在组合内预取（onClick 非组合上下文）
@@ -158,7 +158,7 @@ fun BrainMenuButton(
                                 .weight(1f)
                                 .clickable {
                                     if (profiles.size <= 1) {
-                                        Toast.makeText(context, onlyOneModelToast, Toast.LENGTH_SHORT).show()
+                                        feedback.show(onlyOneModelToast)
                                     } else {
                                         modelListOpen = !modelListOpen
                                     }
