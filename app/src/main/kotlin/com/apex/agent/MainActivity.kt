@@ -58,6 +58,10 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var terminalRuntime: com.apex.agent.platform.terminal.runtime.TerminalRuntime
 
+    // #779：通知点击直达路由的入队通道（handleNavRouteExtra）
+    @Inject
+    lateinit var navBridge: com.apex.agent.tools.AppNavigationBridge
+
     /** attachBaseContext 时静态读出的已应用语言（system/zh/en）；供语言变化 recreate 判定。 */
     private var appliedLanguage: String? = null
 
@@ -122,6 +126,10 @@ class MainActivity : ComponentActivity() {
         if (s.onboardingCompleted && s.onboardingVersion >= OnboardingFlow.CURRENT_VERSION) {
             maybeRequestBatteryOptimizationExemption()
         }
+
+        // #779：通知点击直达（冷启动路径——进程死亡后通知点击；后台存活路径
+        // 走 onNewIntent）。extras 解析 → 导航桥入队，ApexRoot 组合后补导航。
+        handleNavRouteExtra(intent)
 
         // ═══ v1.4.9：启动看门狗 —— 主路径连续崩溃自愈 ═══
         // 秒闪退锁死场景：onboardingCompleted 已落盘，主路径（ApexRoot 首帧 /
@@ -330,5 +338,29 @@ class MainActivity : ComponentActivity() {
         /** v1.4.4 #4：电池优化引导一次性标记（拒绝过不再问）。 */
         private const val BATTERY_ASK_PREFS = "apex_one_shot_flags"
         private const val KEY_ASKED = "battery_optim_asked"
+
+        /**
+         * #779：通知点击直达路由 extras 键（ApexNotifications 填入）。
+         * 值为 DrawerDestination.route 白名单串（如 "code"）。
+         */
+        const val EXTRA_NAV_ROUTE = "com.apex.agent.extra.NAV_ROUTE"
     }
-}
+
+    /**
+     * #779：通知路由 extras 解析 → 导航桥入队。
+     *
+     * 两路汇合：冷启动（onCreate 后 intent）与后台存活（singleTop →
+     * onNewIntent）。经 AppNavigationBridge 入队（与 AppScreenOpen 工具
+     * 同一条通道）：StateFlow 持留最新未消费请求，ApexRoot 恢复组合即补导航；
+     * requestOpen 自带 KNOWN_ROUTES 白名单（未知路由拒绝，无任意路由注入）。
+     */
+    private fun handleNavRouteExtra(intent: Intent?) {
+        val route = intent?.getStringExtra(EXTRA_NAV_ROUTE) ?: return
+        navBridge.requestOpen(route)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // singleTop 已存在实例时通知点击走此路（任务栈顶直达，无重建）
+        handleNavRouteExtra(intent)
+    }
