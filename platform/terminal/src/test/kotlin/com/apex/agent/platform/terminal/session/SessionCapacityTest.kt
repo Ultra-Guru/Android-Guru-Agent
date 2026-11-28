@@ -42,8 +42,17 @@ class SessionCapacityTest {
     private suspend fun sessionCount(rt: TerminalRuntimeImpl): Int =
         rt.snapshot(TerminalRuntime.SnapshotMode.SESSIONS).getOrThrow().sessions.size
 
-    /** 有界真实时间收敛等待（runTest 内轮询真实 IO 域完成的异步驱逐）。 */
-    private suspend fun awaitUntil(desc: String, timeoutMs: Long = 15_000, cond: () -> Boolean) {
+    /**
+     * 有界真实时间收敛等待（runTest 内轮询真实 IO 域完成的异步驱逐）。
+     *
+     * cond 必须是 suspend —— 唯一谓词（会话计数）本身要挂起取 snapshot；
+     * 非挂起 lambda 里调 suspend 会编译失败（CI 实证：109 行）。
+     */
+    private suspend fun awaitUntil(
+        desc: String,
+        timeoutMs: Long = 15_000,
+        cond: suspend () -> Boolean
+    ) {
         withTimeout(timeoutMs) {
             while (!cond()) {
                 withContext(Dispatchers.IO) { delay(25) }
