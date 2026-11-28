@@ -735,19 +735,20 @@ internal object EnginePrompts {
     }
 
     /**
-     * Phase 5 反思提示词（#828 修复：携带执行记录摘要）。
+     * #828 — Phase 5 反思提示词：注入执行期采集的两类 ground truth。
      *
-     * 旧版只带 goal + 步骤描述就要求「State the final outcome and key
-     * deliverables」—— 模型拿不到任何真实产出，只能凭空编造。现把 Phase 4
-     * 每步的执行记录有界摘要（[PlanExecutionDigest] 产物：每条工具结果/
-     * 助手文本 200 字、总量 8KB 封顶）注入计划之后，反思基于真实记录。
-     *
-     * @param executionRecords 执行记录摘要（空串 = 无记录，段落省略，与
-     *   旧行为一致——如计划被中止、零步执行）
+     * 旧实现反思请求只携带计划文本（System + 本 prompt）—— 模型被要求
+     * 汇报交付物却看不到一个工具输出/错误/部分完成状态，只能把「计划要做的」
+     * 编造成「做了的」。两个注入源（#960 与 #962 互补）：
+     * - executionRecords：[PlanExecutionDigest] 蒸煮的执行记录有界摘要
+     *   （每条工具结果/助手文本 200 字、总量 8KB 封顶）；空串 = 段落省略
+     * - stepOutcomes：步骤级结果清单（[renderStepOutcome] 产物）；空 = 段落省略
+     * 两者皆空（旧调用方/空计划）时输出与旧版逐字节一致。
      */
     fun buildReflectionPrompt(
         plan: ExecutionPlan,
-        executionRecords: String = ""
+        executionRecords: String = "",
+        stepOutcomes: List<String> = emptyList()
     ): String = buildString {
         appendLine("The following plan has been executed:")
         appendLine("Goal: ${plan.goal}")
@@ -762,12 +763,41 @@ internal object EnginePrompts {
             appendLine(executionRecords.trim())
             appendLine()
         }
+        if (stepOutcomes.isNotEmpty()) {
+            appendLine("Actual step outcomes from execution (ground truth — report THESE, not the plan):")
+            stepOutcomes.forEach { appendLine(it) }
+            appendLine()
+        }
         appendLine(
             "State the final outcome and key deliverables directly in 2-4 sentences, based on " +
-                "the execution records above. " +
+                "the execution records and actual step outcomes above when present; " +
+                "failures and partial completions must be stated, never glossed over. " +
                 "Do NOT announce completion (no phrases like 'task complete', '任务已完成', " +
                 "'all done'), and no closing pleasantries. Note any issues, partial " +
                 "completions, or follow-ups the user should know about."
         )
+    }
+
+    /**
+     * #828 — 单步骤执行结果行（[buildReflectionPrompt] 的 ground truth 材料）。
+     *
+     * 优先级：notRun > error > 收尾摘要；摘要换行折叠 + take(200) 防反射放大。
+     * 「final model summary」措辞刻意中性 —— 步骤模型的收尾陈述是**声明**
+     * 而非完成证据，反思模型需自行甄别。
+     */
+    fun renderStepOutcome(
+        index: Int,
+        description: String,
+        finalText: String?,
+        error: String?,
+        notRun: Boolean
+    ): String {
+        val head = "- Step ${index + 1} (${description.take(80)}): "
+        return when {
+            notRun -> head + "NOT RUN — task was aborted before this step started"
+            error != null -> head + "ERROR — " + error.replace('\n', ' ').take(200)
+            finalText == null -> head + "ended without a final text summary (tool-only loop or iteration cap)"
+            else -> head + "final model summary — " + finalText.replace('\n', ' ').take(200)
+        }
     }
 }
