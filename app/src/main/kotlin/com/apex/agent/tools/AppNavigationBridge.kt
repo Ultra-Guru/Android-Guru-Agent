@@ -59,11 +59,14 @@ class AppNavigationBridge @Inject constructor() {
     companion object {
         /**
          * 路由白名单 —— 与 ui/DrawerDestination.route 一一镜像。
-         * 刻意不含 agent（当前页）与 workspace-browser（Coding 上下文专属，
-         * 需携带工作区参数，不适合工具盲开）。
+         * 含 code（#779：Coding 任务完成通知点击直达工位 —— 用户发起、
+         * 语义正当；AppScreenOpen 工具仍不建议盲开当前页，但通知场景
+         * 落点是"回到结果上下文"而非空导航）。
+         * 刻意不含 agent（历史路由，即 code）与 workspace-browser（Coding
+         * 上下文专属，需携带工作区参数，不适合盲开）。
          */
         val KNOWN_ROUTES: Set<String> = setOf(
-            "settings", "diagnostics", "market", "terminal", "browser",
+            "code", "settings", "diagnostics", "market", "terminal", "browser",
             "storage", "usage", "vault", "log", "tasks", "memory",
             "permissions", "templates", "about", "playground", "glasslab"
         )

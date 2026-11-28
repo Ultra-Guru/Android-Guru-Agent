@@ -101,8 +101,12 @@ class ApexNotifications @Inject constructor(
      *
      * @param title 通知标题（一般是触发任务的用户消息摘要或任务名）
      * @param preview 结果预览（截 60 字符；空则显示通用完成文案）
+     * @param route 点击直达路由（#779）：DrawerDestination.route 白名单值
+     *   （如 "code"）。null = 旧行为（仅打开主界面）；非法路由（不在
+     *   AppNavigationBridge.KNOWN_ROUTES）降级为无 extras 主界面意图 ——
+     *   PendingIntent 侧不做白名单判定（发不出未知路由：调用方传 null 或合法值）
      */
-    fun notifyTaskDone(context: Context, title: String, preview: String) {
+    fun notifyTaskDone(context: Context, title: String, preview: String, route: String? = null) {
         if (!canPost(context)) return
         runCatching {
             val notification = NotificationCompat.Builder(context, CHANNEL_TASK_DONE)
@@ -118,7 +122,7 @@ class ApexNotifications @Inject constructor(
                 )
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                .setContentIntent(mainIntent(context))
+                .setContentIntent(mainIntent(context, route))
                 .setAutoCancel(true)
                 .setTimeoutAfter(AUTO_DISMISS_MS)
                 .build()
@@ -149,15 +153,28 @@ class ApexNotifications @Inject constructor(
     /** 通知 id：基址 + 递增序号（堆叠而非覆盖）。 */
     private fun nextId(): Int = NOTIFICATION_ID_BASE + idCounter.incrementAndGet()
 
-    private fun mainIntent(context: Context): PendingIntent = PendingIntent.getActivity(
-        context,
-        MAIN_INTENT_REQUEST_CODE,
-        Intent(context, MainActivity::class.java).apply {
-            // 单实例语境内已是 clear-top；显式 flag 保证叠栈场景也回到既有实例
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        },
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
+    /**
+     * #779：通知点击主意图（可选路由 extras）。
+     *
+     * route 非空时：Intent 携带 [MainActivity.EXTRA_NAV_ROUTE]，MainActivity
+     * 在 onCreate / onNewIntent 解析并经 AppNavigationBridge 入队真实导航
+     * （复用工具→UI 导航桥；StateFlow 持留保证 UI 尚未组合时也不丢）。
+     * requestCode 按 route 区分：同一基底不同路由的 PendingIntent 不因
+     * FLAG_UPDATE_CURRENT 互相覆盖 extras（连续两个不同页面任务完成时各自直达）。
+     */
+    private fun mainIntent(context: Context, route: String? = null): PendingIntent {
+        val base = MAIN_INTENT_REQUEST_CODE + (route?.hashCode()?.mod(1_000) ?: 0)
+        return PendingIntent.getActivity(
+            context,
+            base,
+            Intent(context, MainActivity::class.java).apply {
+                // 单实例语境内已是 clear-top；显式 flag 保证叠栈场景也回到既有实例
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (route != null) putExtra(MainActivity.EXTRA_NAV_ROUTE, route)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
 
     companion object {
         const val CHANNEL_TASK_DONE = "apex_task_done"

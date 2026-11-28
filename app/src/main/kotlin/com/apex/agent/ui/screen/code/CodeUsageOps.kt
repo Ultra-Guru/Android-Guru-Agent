@@ -115,5 +115,7 @@ internal fun CodeViewModel.notifyRunCompletion(status: LongTaskStatus, goal: Str
     // 预览取末条助手消息（无则通用完成文案由通知层兜底）
     val preview = _uiState.value.messages
         .lastOrNull { it.role == CodeChatMessage.Role.ASSISTANT }?.text.orEmpty()
-    apexNotifications.notifyTaskDone(appContext, goal ?: "", preview)
+    // #779：点击直达 Coding 工位（drawer route "code"）—— 不再只落主界面，
+    // 用户回到 App 即见任务结果上下文
+    apexNotifications.notifyTaskDone(appContext, goal ?: "", preview, route = "code")
 }

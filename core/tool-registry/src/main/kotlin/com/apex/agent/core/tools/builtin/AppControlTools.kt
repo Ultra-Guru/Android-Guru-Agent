@@ -112,7 +112,7 @@ class AppScreenOpenTool(
         The Settings screen lands on the Models tab by default, which is
         where model profiles are configured.
         Arguments:
-          - screen (required): settings|diagnostics|market|terminal|browser|
+          - screen (required): code|settings|diagnostics|market|terminal|browser|
             storage|usage|vault|log|tasks|memory|permissions|templates|about
           - section (optional): for screen=settings only — models|agent|interface
             (visual hint for the user; navigation is the same)
