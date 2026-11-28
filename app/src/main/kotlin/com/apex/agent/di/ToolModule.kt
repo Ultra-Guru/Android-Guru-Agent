@@ -322,9 +322,9 @@ object ToolModule {
     ): McpToolRegistrar = McpToolRegistrar(
         manager = mcpManager,
         registry = registry,
-        scope = kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
-        )
+        // #834：统一 scope 工厂（SupervisorJob 不吞 launch 未捕获异常，
+        // 裸 scope 异常直达线程 UEH 杀进程）。
+        scope = AppScopes.io("McpToolRegistrar")
     )
 
     /**
@@ -1075,9 +1075,8 @@ object ToolModule {
             skillRegistry = skillRegistry,
             toolRegistry = registry,
             toolExecutor = mainExecutor,
-            scope = kotlinx.coroutines.CoroutineScope(
-                kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
-            ),
+            // #834：统一 scope 工厂（热重载循环未捕获异常留痕不杀进程）。
+            scope = AppScopes.io("SkillHotReloader"),
             logger = { level, message ->
                 when (level) {
                     SkillHotReloadLogLevel.INFO -> AppLogger.instance.info(

@@ -45,4 +45,7 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // #785（零测试破冰）：navigateUrlGuard 等纯函数契约测试（#833）。
+    testImplementation(libs.junit)
 }

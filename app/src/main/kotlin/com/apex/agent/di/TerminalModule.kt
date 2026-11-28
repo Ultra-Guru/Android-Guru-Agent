@@ -863,8 +863,6 @@ object TerminalModule {
                 settingsRepository.agentSettings.value.clipboardBridgeEnabled
             }
         ),
-        scope = kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
-        )
+        scope = com.apex.agent.di.AppScopes.default("GuestBridgeService")
     )
 }
