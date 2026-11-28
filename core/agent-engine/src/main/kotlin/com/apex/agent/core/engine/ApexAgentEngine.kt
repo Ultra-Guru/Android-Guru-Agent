@@ -13,6 +13,7 @@ import com.apex.agent.core.engine.orchestrator.RecoveryPlanner
 import com.apex.agent.core.engine.task.DanglingToolCallRepair
 import com.apex.agent.core.engine.plan.PLAN_CONFIRMATION_TIMEOUT_MS
 import com.apex.agent.core.engine.plan.PlanDecision
+import com.apex.agent.core.engine.plan.PlanExecutionDigest
 import com.apex.agent.core.engine.plan.PlanGraph
 import com.apex.agent.core.engine.plan.awaitPlanConfirmationDecision
 import com.apex.agent.core.engine.terminal.TerminalProactivityAdvisor
@@ -200,6 +201,15 @@ class ApexAgentEngine(
 
     /** diag-20261011：配对类 400 自愈重试已用次数（每任务至多 1 次）。 */
     private var pairingRepairAttempts = 0
+
+    /**
+     * #826 — 上一轮请求固定开销（system prompt + tools 数组载荷）的 token
+     * 估算，组装点缓存（见 executeBuildLoop）；压缩门按组装态口径消费
+     *（estimateHistory + 本值）。首轮组装前为 0（首轮历史本来就小）。
+     */
+    @Volatile
+    internal var lastRequestOverheadTokens = 0
+        private set
 
     /** T76 — TaskRuntime 设置当前任务/步骤诊断标签（null = 清理）。 */
     fun setLlmExecutionTags(taskId: String?, stepId: String?) {
@@ -814,22 +824,32 @@ class ApexAgentEngine(
         // Phase 4: execute each step in locked order.
         // Each step is a single iteration of the Build loop with a step-scoped user message.
         var iterations = 0
+        // #828：逐步骤收集执行记录切片（步骤 User 消息落盘后取起点），Phase 5
+        // 反思经 PlanExecutionDigest 蒸煮成有界摘要 —— 反思有真实产出可依据。
+        val stepRecordLines = mutableListOf<String>()
         for ((index, step) in locked.plan.steps.withIndex()) {
             if (!isRunning) break
             emit(AgentEvent.StepStart(index, step.description))
 
             addMessage(LlmMessage.User(EnginePrompts.buildStepExecutionPrompt(locked.plan, step, index)))
+            val stepHistoryStart = conversationHistory.size
 
             val stepIters = executeBuildLoop { event -> emit(event) }
             iterations += stepIters
+            stepRecordLines += PlanExecutionDigest.stepRecords(
+                index + 1, conversationHistory.drop(stepHistoryStart)
+            )
         }
 
         // Phase 5: reflection（只读总结，同样生效 planningPhase 约束）
+        // #828：反思请求携带 Phase 4 执行记录摘要（总量 8KB 封顶）—— 旧版
+        // 只发 System + User(goal/步骤描述)，模型被迫凭空编造交付结果。
+        val executionDigest = PlanExecutionDigest.boundedDigest(stepRecordLines)
         val reflectionBuilder = StringBuilder()
         runtime.chatStream(
             context = tagged(LlmRequestContext.primary("plan_reflection")),
             messages = listOf(LlmMessage.System(buildSystemPrompt(planningPhase = true))) +
-                LlmMessage.User(EnginePrompts.buildReflectionPrompt(locked.plan))
+                LlmMessage.User(EnginePrompts.buildReflectionPrompt(locked.plan, executionDigest))
         ).collect { chunk ->
             chunk.content?.let {
                 reflectionBuilder.append(it)
@@ -881,11 +901,12 @@ class ApexAgentEngine(
             // 本轮 LLM；不匹配/失败照常走 LLM。
             when (val bypass = memoryObserver?.tryBypass()) {
                 is BypassOutcome.Executed -> {
-                    emit(
-                        AgentEvent.ResponseChunk(
-                            "⚡ 肌肉记忆旁路执行完成（${bypass.actionCount} 步，已跳过 LLM 推理）。"
-                        )
-                    )
+                    val bypassNote =
+                        "⚡ 肌肉记忆旁路执行完成（${bypass.actionCount} 步，已跳过 LLM 推理）。"
+                    emit(AgentEvent.ResponseChunk(bypassNote))
+                    // #820：chunk 流必有 Complete —— 否则 UI 气泡永久流式，
+                    // 下一轮首个 ResponseChunk 会把两轮文本粘连成一条消息。
+                    emit(AgentEvent.ResponseComplete(bypassNote))
                     continue
                 }
                 is BypassOutcome.Failed -> {
@@ -907,8 +928,13 @@ class ApexAgentEngine(
                 serviceToolIds = connectedServicesProvider?.connectedToolIds() ?: emptySet()
             )
             currentToolPlan = plan
+            EnginePlanDiagnostics.reportDropped(plan)
 
             val messages = buildMessages()
+            // #826：组装态计量 —— 本轮请求固定开销（system prompt + tools
+            // 数组）缓存给压缩门（下一轮判定用），避免门内重复整段估算。
+            lastRequestOverheadTokens =
+                estimateRequestOverhead(messages, plan.tools)
             // P97：AFTER_SEND fire-and-forget（无钩子零开销，不阻塞回包）
             promptPipeline.dispatchAfterSend()
 
@@ -1079,6 +1105,9 @@ class ApexAgentEngine(
                     ) {
                         promiseNudged = true
                         addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                        // #820：本轮已发 ResponseChunk，continue 前必须 Complete
+                        // 收口（否则催促后的修正输出拼进旧气泡尾部）。
+                        emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
                         addMessage(
                             LlmMessage.System(com.apex.agent.core.engine.assist.PromiseDetector.NUDGE_MESSAGE)
                         )
@@ -1092,6 +1121,8 @@ class ApexAgentEngine(
                         when (decision) {
                             is GoalDecision.Continue -> {
                                 addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                                // #820：同型 —— 本轮 chunk 流在 continue 前收口。
+                                emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
                                 addMessage(LlmMessage.System(decision.continuationNote))
                                 emit(AgentEvent.ThinkingChunk(decision.userNotice))
                                 continue
