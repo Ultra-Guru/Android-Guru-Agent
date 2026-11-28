@@ -192,6 +192,8 @@ private fun ChangelogEntryDialog(
     onGoToUpdate: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    // #780：反馈收敛 —— openInBrowser 无浏览器提示走统一 Snackbar 通道
+    val feedback = LocalFeedbackController.current
     val noBrowserHint = stringResource(R.string.settings_about_no_browser)
     // 一级日志存在性：要点或配图任一即算（纯图片段 —— 发布器只发了截图没写
     // 要点 —— 同样进第 1 步，图廊在弹窗置顶展示）
