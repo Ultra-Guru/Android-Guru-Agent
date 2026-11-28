@@ -58,6 +58,15 @@ object PRootEnvTrampoline {
     private val ENV_KEY_PATTERN = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
 
     /**
+     * 键是否满足 trampoline 语法（[ENV_KEY_PATTERN]）。
+     *
+     * 供 argv 构造点的**前置**守卫共用（MCP launcher / TerminalExec spawner）：
+     * 调用方先按本判定以各自的异常契约显式失败/过滤，不要等 [guestPrefix] 的
+     * `require` 抛 [IllegalArgumentException] 穿透调用方边界。
+     */
+    fun isLegalKey(key: String): Boolean = ENV_KEY_PATTERN.matches(key)
+
+    /**
      * 构造 guest 命令前缀：`[ENV_EXECUTABLE, CLEAN_ENV_FLAG, "K1=V1", …]`。
      *
      * 防御性保证：**永远注入 PATH**。`env` 用最终 PATH 解析相对可执行名

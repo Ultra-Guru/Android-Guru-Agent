@@ -31,6 +31,8 @@ import java.io.BufferedReader
  *   丢弃 EOF 截断的最后事件，但本客户端面向的网关良莠不齐，宁解析勿丢帧）；
  * - `event:` / `id:` / `retry:` 行被消费（OpenAI Chat Completions 流不用
  *   它们，识别仅为不再当作 data 误解析）；
+ * - 流首 UTF-8 BOM 剥离 + 无冒号裸 `data` 字段（空值 data 行）——规范
+ *   边缘形态，防第一个事件整帧丢失 / 被误作未知行丢弃；
  * - 注释行只累计 [commentLines]（心跳观测口径，见 SPE-08 流式诊断）；
  * - 单行长度护栏 [MAX_SSE_LINE_CHARS]：超长行（畸形 base64 帧 / 恶意
  *   长行）跳过并限次记日志，不再无界缓冲。
@@ -67,13 +69,23 @@ class SseFrameReader(
     /** 上一个数据行时刻（看门狗基准；首行前 = 构造时刻）。 */
     private var lastDataLineMs: Long = clock()
 
+    /** 流首 BOM 待剥离标记（仅首行生效一次；SSE 规范要求忽略 U+FEFF）。 */
+    private var firstLinePending = true
+
     /** 读下一帧的 data 负载：拼接多行 data；无 data 的事件跳过继续扫描。
      *  EOF → null。 */
     fun nextFrame(): String? {
         val data = StringBuilder()
         var hasData = false
         while (true) {
-            val line = reader.readLine() ?: break
+            var line = reader.readLine() ?: break
+            if (firstLinePending) {
+                // 规范：流首的 UTF-8 BOM（U+FEFF）必须忽略。不剥的话首行
+                // "BOMdata:…" 不被识别为 data 字段 → 第一个事件整帧静默
+                // 丢失（部分网关在 200 响应体开头带 BOM）。
+                firstLinePending = false
+                if (line.startsWith(BOM)) line = line.substring(1)
+            }
             when {
                 line.isEmpty() -> {
                     // 空行 = 事件边界。无 data（纯注释/纯 event 头）→ 事件作废继续扫。
@@ -96,6 +108,14 @@ class SseFrameReader(
                     }
                     if (hasData) data.append('\n')
                     data.append(stripped)
+                    hasData = true
+                    lastDataLineMs = clock()
+                }
+                // 规范形态：无冒号的 `data` 字段 = 空值 data 行（与 `data:` +
+                // 空 payload 同语义）。旧实现落入 else 分支整行忽略——若它
+                // 是事件内唯一的 data 行，该事件被静默作废。
+                line == "data" -> {
+                    if (hasData) data.append('\n')
                     hasData = true
                     lastDataLineMs = clock()
                 }
@@ -129,5 +149,8 @@ class SseFrameReader(
     companion object {
         /** 单行护栏默认值：1 MB（覆盖合法超长 base64 帧；Android 端防 OOM）。 */
         const val MAX_SSE_LINE_CHARS = 1_000_000
+
+        /** UTF-8 BOM（流首仅一个；SSE 规范要求在解析字段前剥离）。 */
+        private const val BOM = "\uFEFF"
     }
 }

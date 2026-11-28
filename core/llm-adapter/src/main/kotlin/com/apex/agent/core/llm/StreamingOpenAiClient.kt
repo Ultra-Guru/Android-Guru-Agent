@@ -195,7 +195,8 @@ class StreamingOpenAiClient(
                     // 调用任一）→ 首 token 超时（完全静默的连接由 OkHttp
                     // readTimeout 兜底，见常量 KDoc）。
                     checkFirstTokenWatchdog(stats)
-                    if (payload == "[DONE]") {
+                    // [DONE] 哨兵按 trim 后比对：网关尾随空格变体（"data: [DONE] "）不再被误判断流。
+                    if (payload.trim() == "[DONE]") {
                         sawDone = true
                         sawFinish = true
                         stats.onFrameParsed() // DONE = 成功处理的帧（dropped 账本口径）
@@ -1001,11 +1002,13 @@ class StreamingOpenAiClient(
             // 门控（防重复）：仅末帧（finishReason 非空）且本流此前从未见过
             // 增量正文（sawDeltaContent=false）且当前帧 delta 正文为空时，才
             // 用 message.content 补发；思考内容挂末帧 message 的网关同理兜底。
-            if (finishReason != null && !sawDeltaContent && content.isNullOrEmpty()) {
+            if (finishReason != null && !sawDeltaContent && baseText.isNullOrEmpty()) {
                 val message = choice["message"]?.let { m -> runCatching { m.jsonObject }.getOrNull() }
                 if (message != null) {
                     val msgText = MultimodalOutputExtractor.parseContent(message["content"]).text
-                    if (!msgText.isNullOrEmpty()) content = msgText
+                    // 门控用 baseText 而非 content —— citations 已拼进 content，
+                    // delta 只带引用、正文挂 message 的网关下旧门控会跳过兜底丢正文。
+                    if (!msgText.isNullOrEmpty()) content = if (citations == null) msgText else msgText + citations
                     if (reasoningOut.isNullOrEmpty()) {
                         reasoningOut = extractReasoning(message)
                     }
