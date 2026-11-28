@@ -146,7 +146,7 @@ private val StarAmber = Color(0xFFF59E0B)
 @Composable
 fun AboutScreen() {
     val context = LocalContext.current
-    // #780：反馈收敛 —— 彩蛋提示/无浏览器提示走统一 Snackbar 通道
+    // #780：反馈收敛 —— 彩蛋/无浏览器提示走统一 Snackbar 通道
     val feedback = LocalFeedbackController.current
     val noBrowserHint = stringResource(R.string.settings_about_no_browser)
     val open: (String) -> Unit = { url -> openUrl(context, url, noBrowserHint, feedback) }
@@ -428,7 +428,6 @@ fun AboutScreen() {
 //  ② 流光边框：绕心旋转的锥形渐变描边（Linear / Vercel 质感）
 //  ③ 镜面扫掠：斜向光带周期性掠过卡面
 //  ④ 呼吸光晕：Logo 后主色光环脉动
-//
 //  性能：四路动画全部以 State<Float> 传入 draw 作用域读取 ——
 //  Hero 子树零逐帧重组，每帧仅重绘对应图层（Canvas / drawBehind）。
 //  #262：②③的 Outline/Brush 走 drawWithCache（尺寸变化才重建）；
@@ -1050,15 +1049,11 @@ private fun StarCard(onOpen: () -> Unit) {
 }
 
 /**
- * ACTION_VIEW 打开外链的统一出口：runCatching 兜底极端环境无浏览器 Activity
- * 时不崩溃，Toast 告知（本页与 [UpdatePanel] 共用）。NEW_TASK：context 可能为
- * 非 Activity（如 Application），不加 flag 会抛 AndroidRuntimeException 被
- * runCatching 吞掉——不崩溃但外链静默打不开。
+ * ACTION_VIEW 打开外链的统一出口（本页与 [UpdatePanel] 共用）：runCatching 兜底
+ * 无浏览器不崩溃；NEW_TASK：context 可能为非 Activity，不加 flag 会静默失败。
  */
 internal fun openUrl(
-    context: android.content.Context,
-    url: String,
-    noBrowserHint: String,
+    context: android.content.Context, url: String, noBrowserHint: String,
     feedback: com.apex.agent.ui.component.FeedbackController? = null
 ) {
     // #565：scheme 白名单 —— 本页 url 多为硬编码 https，但 LinkRow 的 url 形参
@@ -1070,10 +1065,9 @@ internal fun openUrl(
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }.onFailure {
-        // #780：反馈收敛 —— 调用方在 FeedbackHost 子树时走统一 Snackbar；
-        // 未传（孤立复用场景）回退 Toast，不静默。
-        feedback?.show(noBrowserHint)
-            ?: Toast.makeText(context, noBrowserHint, Toast.LENGTH_SHORT).show()
+        // #780：孤立复用（未传 feedback）回退 Toast
+        if (feedback != null) feedback.show(noBrowserHint)
+        else Toast.makeText(context, noBrowserHint, Toast.LENGTH_SHORT).show()
     }
 }
 
