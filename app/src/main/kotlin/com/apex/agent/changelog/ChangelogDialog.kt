@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.ui.component.ImageLightbox
 import com.apex.agent.update.UpdateCenter
 import coil.compose.AsyncImage
@@ -109,6 +110,8 @@ fun ChangelogStartupHost(
     onGoToUpdate: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    // #780：反馈收敛 —— 无浏览器提示走统一 Snackbar 通道
+    val feedback = LocalFeedbackController.current
     val store = remember { SeenChangelogStore(context) }
     // 仓储用 applicationContext —— remember 跨配置变更存活，绝不持 Activity
     val repo = remember { ChangelogRepository(context.applicationContext) }
@@ -189,6 +192,8 @@ private fun ChangelogEntryDialog(
     onGoToUpdate: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    // #780：反馈收敛 —— openInBrowser 无浏览器提示走统一 Snackbar 通道
+    val feedback = LocalFeedbackController.current
     val noBrowserHint = stringResource(R.string.settings_about_no_browser)
     // 一级日志存在性：要点或配图任一即算（纯图片段 —— 发布器只发了截图没写
     // 要点 —— 同样进第 1 步，图廊在弹窗置顶展示）
@@ -375,7 +380,8 @@ private fun ChangelogEntryDialog(
                                 openInBrowser(
                                     context,
                                     entry.releaseUrl ?: RELEASES_FALLBACK_URL,
-                                    noBrowserHint
+                                    noBrowserHint,
+                                    feedback
                                 )
                             }
                             onDismiss()
@@ -413,7 +419,7 @@ private fun ChangelogEntryDialog(
                             TextButton(
                                 onClick = {
                                     onOpenUrl?.invoke(url)
-                                        ?: openInBrowser(context, url, noBrowserHint)
+                                        ?: openInBrowser(context, url, noBrowserHint, feedback)
                                 }
                             ) {
                                 Text(stringResource(R.string.changelog_dialog_open_release))
@@ -624,7 +630,12 @@ fun ChangelogHistoryDialog(
  * NEW_TASK：context 可能为非 Activity（如 Application），不加 flag 会抛
  * AndroidRuntimeException 被 runCatching 吞掉——不崩溃但外链静默打不开。
  */
-private fun openInBrowser(context: Context, url: String, noBrowserHint: String) {
+private fun openInBrowser(
+    context: Context,
+    url: String,
+    noBrowserHint: String,
+    feedback: com.apex.agent.ui.component.FeedbackController? = null
+) {
     // #565：scheme 白名单 —— 链接源是 changelog.json 的外部内容（发布器/市场），
     // 拒绝非 http(s) scheme 防止 intent 重定向打开非预期组件。
     val scheme = Uri.parse(url).scheme?.lowercase()
@@ -634,6 +645,8 @@ private fun openInBrowser(context: Context, url: String, noBrowserHint: String) 
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }.onFailure {
-        Toast.makeText(context, noBrowserHint, Toast.LENGTH_SHORT).show()
+        // #780：反馈收敛 —— 调用方在 FeedbackHost 子树时走统一 Snackbar；未传回退 Toast
+        feedback?.show(noBrowserHint)
+            ?: Toast.makeText(context, noBrowserHint, Toast.LENGTH_SHORT).show()
     }
 }

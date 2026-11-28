@@ -1,6 +1,5 @@
 package com.apex.agent.ui.screen.about
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.R
 import com.apex.agent.update.HotPackage
 import com.apex.agent.update.PatchUpdateEngine
@@ -84,6 +84,8 @@ internal fun FinishedDownloadDialogs(
             // 版本号来自当前清单（下载中重查过/清单过期时退化为通用文案）
             val launchedHint = stringResource(R.string.about_update_installer_launched_toast)
             val context = LocalContext.current
+            // #780：反馈收敛 —— 安装启动提示走统一 Snackbar 通道
+            val feedback = LocalFeedbackController.current
             // #819：cache 复制 suspend 化 —— 确认键异步拉起 + 复制期间禁用
             // 防重入（旧实现主线程同步复制数百 MB，必 ANR）
             val scope = rememberCoroutineScope()
@@ -146,7 +148,7 @@ internal fun FinishedDownloadDialogs(
                                     false
                                 }
                                 if (ok) {
-                                    Toast.makeText(context, launchedHint, Toast.LENGTH_SHORT).show()
+                                    feedback.show(launchedHint)
                                     onInstallLaunched(event.file)
                                 } else {
                                     onInstallFailed(event.file)

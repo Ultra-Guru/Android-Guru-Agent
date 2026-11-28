@@ -1,7 +1,6 @@
 package com.apex.agent.ui.screen.code
 
 import android.content.Context
-import android.widget.Toast
 import androidx.lifecycle.viewModelScope
 import com.apex.agent.core.code.longtask.LongTaskCopyOptions
 import com.apex.agent.core.code.longtask.LongTaskDiff
@@ -172,11 +171,10 @@ fun CodeViewModel.exportLongTask(context: Context, id: String) {
             return@launch
         }
         val result = withContext(Dispatchers.IO) { LongTaskExporter.export(context, record) }
+        // #780：反馈收敛 —— Toast 旁路移除，走 VM 层 showError 统一呈现
         when {
-            result == null ->
-                Toast.makeText(context, "导出失败，请重试", Toast.LENGTH_SHORT).show()
-            !LongTaskExporter.share(context, result) ->
-                Toast.makeText(context, "分享面板拉起失败", Toast.LENGTH_SHORT).show()
+            result == null -> showError("导出失败，请重试")
+            !LongTaskExporter.share(context, result) -> showError("分享面板拉起失败")
         }
     }
 }
