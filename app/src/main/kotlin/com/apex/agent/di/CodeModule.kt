@@ -55,6 +55,8 @@ import com.apex.agent.core.engine.AgentConfig
 import com.apex.agent.core.engine.AgentEngine
 import com.apex.agent.core.engine.AgentMode
 import com.apex.agent.core.engine.ApexAgentEngine
+import com.apex.agent.core.engine.EngineRoleGrants
+import com.apex.agent.tools.BrowserRoleAuth
 import com.apex.agent.core.code.thinking.CodeAdaptiveThinkingSelector
 import com.apex.agent.core.code.thinking.CodeThinkingLevel
 import com.apex.agent.core.engine.compression.ContextCompressor
@@ -102,6 +104,29 @@ object CodeModule {
     @Provides
     @Singleton
     fun provideCodeTodoTool(): CodeTodoTool = CodeTodoTool()
+
+    /**
+     * 子 Agent / 终端命令仪表盘只读观察层（fleet 包，Spec §3.3）：
+     * VM（事件旁路 / 会话换号）与装配层观察者（SubAgentRunner 旁路）共享
+     * **同一单例**——store.currentConversationId() 即「会话级 Provider」的
+     * 唯一事实源（会话边界换号，两通道同源不串台）。纯内存态、不落盘。
+     */
+    @Provides
+    @Singleton
+    fun provideAgentFleetStore(): com.apex.agent.ui.screen.code.fleet.AgentFleetStore =
+        com.apex.agent.ui.screen.code.fleet.AgentFleetStore()
+
+    /**
+     * SubAgentRunner 的观察者接线（Spec §3.2 通道二/三）：装配层在 onStart
+     * 时从 store 读 conversationId 绑定 runId——不可用降级 unbound 桶
+     * （不展示）；迟到旧 id 事件由 store 丢弃。
+     */
+    @Provides
+    @Singleton
+    fun provideFleetSubAgentObserver(
+        store: com.apex.agent.ui.screen.code.fleet.AgentFleetStore
+    ): com.apex.agent.core.code.subagent.SubAgentObserver =
+        com.apex.agent.ui.screen.code.fleet.FleetSubAgentObserver(store)
 
     /** AUTO 档自治选档器（纯函数无状态；VM 发送前预检 + 运行中深水区升级观察）。 */
     @Provides
@@ -346,6 +371,11 @@ object CodeModule {
             .firstOrNull { it.isDefault }
             ?.effectiveContextWindow(agentSettings.maxContextTokens)
             ?: agentSettings.maxContextTokens
+        // 真机 P0 修复（browser_* 从未到达模型）：计划层角色过滤与调用层 RoleGate /
+        // 目录层 ToolSearch 同源 —— AgentConfig.grantedRoles 此前从未被 DI 填充（恒空集），
+        // EngineToolPlanner 据此把 41 个 browser_* 整行剔除，关限制 / 激活专家模板均无效。
+        // 每轮计划现取 BrowserRoleAuth（设置开关 + 模板授予，热生效）；子代理不继承。
+        EngineRoleGrants.install { BrowserRoleAuth.currentGrants() }
         val codeConfig = AgentConfig(
             mode = AgentMode.BUILD,
             thinkingLevel = CodeThinkingLevel.STANDARD.toAgentLevel(),

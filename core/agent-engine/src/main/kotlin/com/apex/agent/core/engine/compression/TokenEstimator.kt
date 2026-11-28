@@ -12,32 +12,46 @@ import com.apex.agent.core.llm.LlmMessage
  * - 英文：1 token ≈ 4 chars
  * - 中文：1 token ≈ 1.5 chars（中文字符信息密度更高）
  * - 其他：1 token ≈ 3 chars
+ * - 图片（#827）：服务端 vision 计费与图片内容相关，本地无法精确；
+ *   计保守固定成本（每张 [IMAGE_FIXED_TOKENS]）+ base64 体量分量，
+ *   使压缩门与用量仪表盘对图片占位不再失明（旧实现计 0 → 永不触发压缩
+ *   → 服务端 400 兑底）。远端 URL 图片按 URL 文本估算 + 固定成本。
  */
 object TokenEstimator {
 
     /**
-     * #827 — 单图 token 计费估算（启发式常量）。
-     *
-     * 视觉 token 取决于分辨率与 provider 切片策略（GPT-4o 低清 ~85 / 高清
-     * ~1100+，Claude ~1.1k-1.6k，Gemini ~258/图），取 1000/图是**保守量级**：
-     * 用途是压缩门与上下文仪表盘的「图片不免费」可见性，而非精确计费。
-     * 不用数据长度估算：base64 字节数与 token 无线性关系（同一图片不同
-     * 压缩率字节差一个量级），按字节估反而系统性失真，故用固定常量。
+     * 单张图片保守 token 成本（对齐主流 vision 服务的下限量级：
+     * 低分辨率档约数百 token；取 1000 使压缩门偏早触发而非偏晚）。
      */
-    const val IMAGE_TOKEN_ESTIMATE = 1_000
+    private const val IMAGE_FIXED_TOKENS = 1000
 
     /**
      * 估算单条消息的token数
      */
-    fun estimateMessage(msg: LlmMessage): Int = when (msg) {
-        is LlmMessage.System -> estimateText(msg.content)
-        is LlmMessage.User ->
-            // #827：图片按 [IMAGE_TOKEN_ESTIMATE]/图计费 —— 旧实现只计文本，
-            // 携图消息在压缩门与仪表盘口径下「零成本」，门永远看不到图片驻留。
-            estimateText(msg.content) + msg.images.size * IMAGE_TOKEN_ESTIMATE
-        is LlmMessage.Assistant ->
-            estimateText(msg.content + msg.toolCalls.sumOf { it.name.length + it.arguments.length })
-        is LlmMessage.ToolResult -> estimateText(msg.content)
+    fun estimateMessage(msg: LlmMessage): Int {
+        val text = when (msg) {
+            is LlmMessage.System -> msg.content
+            is LlmMessage.User -> msg.content
+            is LlmMessage.Assistant -> {
+                msg.content + msg.toolCalls.sumOf { it.name.length + it.arguments.length }
+            }
+            is LlmMessage.ToolResult -> msg.content
+        }
+        val imageTokens = if (msg is LlmMessage.User) estimateImages(msg) else 0
+        return estimateText(text) + imageTokens
+    }
+
+    /**
+     * #827：估算 User 消息携带图片的 token 成本（旧实现恒 0）。
+     *
+     * - base64 图：固定成本 + 体量分量（约 4KB base64 → 1 token 的保守折算，
+     *   只用于压缩门与仪表盘「看到占位」，不冒充计费精确值）；
+     * - 远端 URL 图：固定成本 + URL 文本估算。
+     */
+    fun estimateImages(msg: LlmMessage.User): Int = msg.images.sumOf { image ->
+        val urlTokens = image.url?.let { estimateText(it) } ?: 0
+        val payloadTokens = if (image.url != null) 0 else image.base64Data.length / 4096
+        IMAGE_FIXED_TOKENS + urlTokens + payloadTokens
     }
 
     /**
