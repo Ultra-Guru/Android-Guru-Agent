@@ -444,7 +444,7 @@ class PluginManager @Inject constructor(
     }
 }
 
-/** getToolsJson 条目（与 plugin-api 的 PluginToolDescriptor 字段对齐）。 */
+/** getToolsJson 条目（id/name/description/parametersSchema 的 JSON 形状即契约；#801 后 plugin-api 不再有对应 Kotlin 类型）。 */
 private data class PluginToolDescriptorData(
     val id: String,
     val name: String,
