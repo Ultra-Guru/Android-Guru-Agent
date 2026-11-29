@@ -23,4 +23,23 @@
     <!-- ═══ #773 外观设置枚举标签：界面风格（UiStyle）═══ -->
     <string name="appearance_ui_style_minimal">Minimal Mono</string>
     <string name="appearance_ui_style_glass">Liquid Glass</string>
+    <!-- ═══ #774 内置 Coding 专家角色名（AgentRole.nameRes）═══ -->
+    <string name="appearance_role_full_stack">Full-Stack Engineer</string>
+    <string name="appearance_role_git">Git Expert</string>
+    <string name="appearance_role_android">Android Expert</string>
+    <string name="appearance_role_kotlin">Kotlin Expert</string>
+    <string name="appearance_role_java">Java Expert</string>
+    <string name="appearance_role_python">Python Expert</string>
+    <string name="appearance_role_javascript">JavaScript Expert</string>
+    <string name="appearance_role_typescript">TypeScript Expert</string>
+    <string name="appearance_role_go">Go Expert</string>
+    <string name="appearance_role_rust">Rust Expert</string>
+    <string name="appearance_role_cpp">C/C++ Expert</string>
+    <string name="appearance_role_csharp">C# Expert</string>
+    <string name="appearance_role_swift">Swift Expert</string>
+    <string name="appearance_role_php">PHP Expert</string>
+    <string name="appearance_role_ruby">Ruby Expert</string>
+    <string name="appearance_role_sql">SQL Expert</string>
+    <string name="appearance_role_shell">Shell Expert</string>
+    <string name="appearance_role_frontend">Frontend Expert</string>
 </resources>
