@@ -124,6 +124,55 @@ object SsrfGuard {
     }
 
     /**
+     * MCP 连接器版断言（2026-11）：放行环回（McpConnect 文档明示
+     * localhost:3000 形态的本地桥接服务器是合法用法），拒绝其余
+     * 内网/保留/云元数据段 —— 模型自由连 URL 的通道与下载工具同防
+     *（prompt injection 探测云元数据 169.254.169.254 / 内网服务）。
+     *
+     * 与 [assertPublicHttpUrl] 的差别仅一条：环回地址放行。
+     */
+    @Throws(IOException::class)
+    fun assertMcpEndpointUrl(url: HttpUrl) {
+        val scheme = url.scheme.lowercase()
+        if (scheme != "http" && scheme != "https") {
+            throw IOException("目标 URL 协议 '$scheme' 不是 http 或 https（SSRF 防护）")
+        }
+        val host = url.host
+        if (host.equals(METADATA_HOST, ignoreCase = true)) {
+            throw IOException("目标主机 '$host' 是云元数据服务地址（SSRF 防护）")
+        }
+        val addresses: Array<InetAddress> = try {
+            InetAddress.getAllByName(host)
+        } catch (e: UnknownHostException) {
+            // 解析失败放行（与 assertPublicHttpUrl 同口径）
+            AppLogger.instance.warn(
+                LogCategory.NETWORK, "SsrfGuard",
+                "host '$host' DNS 解析失败，放行待连接自然失败: ${e.message}"
+            )
+            return
+        }
+        for (addr in addresses) {
+            val reason = classifyBlocked(addr)
+            // 环回放行（MCP 本地桥接服务器合法）；其余类别照拒
+            if (reason != null && !isLoopback(addr)) {
+                throw IOException(
+                    "目标地址 '$host' 解析为$reason（${addr.hostAddress}），" +
+                        "MCP 连接被拒绝：目标地址位于内网/保留网段（SSRF 防护；" +
+                        "localhost/127.0.0.1 本地桥接服务器不受影响）"
+                )
+            }
+        }
+    }
+
+    /** 环回判定（IPv4 127.0.0.0/8 与 IPv6 ::1 —— host 字面量走 DNS 解析后同判）。 */
+    private fun isLoopback(addr: InetAddress): Boolean {
+        val b = addr.address
+        if (b.size == 4) return matchesPrefix(b, V4_LOOPBACK, 8)
+        if (b.size == 16) return matchesPrefix(b, V6_LOOPBACK, 128)
+        return false
+    }
+
+    /**
      * 解析重定向目标为绝对 [HttpUrl]：非法 Location（含非 http(s) 协议）
      * 与 https 到 http 的跨协议降级都抛 [IOException]。
      */
