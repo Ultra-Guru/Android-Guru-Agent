@@ -8,6 +8,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -398,18 +399,49 @@ class McpClient(
             val response = sendRequest(request)
             val result = response["result"]?.jsonObject
 
+            // ═══ 内容映射（2026-11 输出完整性修复）═══
+            // 旧实现只认 text，其余内容项整个 JSON 对象（含 base64 图像）
+            // toString() 拼进文本 —— 图片工具一次调用就把上下文灌爆，且那不是
+            // 人/模型可读的内容。现在逐类型映射：text 原文；image 只报元信息
+            //（mime + 数据规模，base64 不进上下文）；resource / resource_link
+            // 提取文本或统一占位。structuredContent：content 无文本时回退
+            //（完整 JSON 是模型可消费的机器可读形态）。
             val content = result?.get("content")?.jsonArray?.mapNotNull { item ->
                 val obj = item.jsonObject
                 when (obj["type"]?.jsonPrimitive?.contentOrNull) {
                     "text" -> obj["text"]?.jsonPrimitive?.content
+                    "image" -> {
+                        val mime = obj["mimeType"]?.jsonPrimitive?.contentOrNull ?: "image/png"
+                        val dataLen = obj["data"]?.jsonPrimitive?.contentOrNull?.length ?: 0
+                        "[image: $mime, $dataLen chars of base64 data omitted]"
+                    }
+                    "audio" -> {
+                        val mime = obj["mimeType"]?.jsonPrimitive?.contentOrNull ?: "audio/unknown"
+                        val dataLen = obj["data"]?.jsonPrimitive?.contentOrNull?.length ?: 0
+                        "[audio: $mime, $dataLen chars of base64 data omitted]"
+                    }
+                    "resource_link" -> {
+                        val uri = obj["uri"]?.jsonPrimitive?.contentOrNull ?: ""
+                        "[resource link: $uri]"
+                    }
+                    "resource" -> {
+                        val res = obj["resource"]?.jsonObject
+                        val text = res?.get("text")?.jsonPrimitive?.contentOrNull
+                        val uri = res?.get("uri")?.jsonPrimitive?.contentOrNull ?: ""
+                        val mime = res?.get("mimeType")?.jsonPrimitive?.contentOrNull
+                        text ?: "[resource: $uri${mime?.let { " ($it)" } ?: ""}]"
+                    }
                     else -> obj.toString()
                 }
             }?.joinToString("\n") ?: ""
 
+            val structured = result?.get("structuredContent")
+                ?.takeIf { content.isBlank() }?.toString() ?: ""
+
             val isError = result?.get("isError")?.jsonPrimitive?.booleanOrNull ?: false
 
             Result.success(McpToolResult(
-                content = content,
+                content = content.ifBlank { structured },
                 isError = isError
             ))
         } catch (e: CancellationException) {
@@ -460,10 +492,24 @@ class McpClient(
         // Surface server-side error responses as exceptions instead of collapsing them
         // to empty-but-successful results. Previously `response?.get("result")` returned
         // null on `{"error":...}`, which silently produced "tool ran, printed nothing".
+        // 2026-11：错误体保留 code 与 data（可定位/可诊断：-32602 invalid params
+        // vs -32000 服务器内部错，模型对前者的正确反应是改参数而非重试）——
+        // 旧实现只留 message，两类错误在模型眼里无差别。
         response["error"]?.let { errEl ->
-            val msg = (errEl as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull
-                ?: errEl.toString()
-            throw McpException(msg)
+            val err = errEl as? JsonObject
+            val msg = err?.get("message")?.jsonPrimitive?.contentOrNull
+                ?: (errEl as? JsonPrimitive)?.contentOrNull ?: errEl.toString()
+            val code = err?.get("code")?.let { c -> (c as? JsonPrimitive)?.contentOrNull }
+            val data = err?.get("data")?.let { d ->
+                (d as? JsonObject)?.toString()
+                    ?: (d as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+            }
+            val detail = buildString {
+                append(msg)
+                if (code != null) append(" (code $code)")
+                if (data != null) append(" — data: ${data.take(400)}")
+            }
+            throw McpException(detail)
         }
 
         return response
