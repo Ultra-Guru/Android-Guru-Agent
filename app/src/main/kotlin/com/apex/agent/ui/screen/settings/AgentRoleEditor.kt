@@ -36,6 +36,8 @@ internal fun AgentRole.duplicateForEditing(): AgentRole = copy(
     id = AgentRole.newId(),
     name = if (isBuiltIn) "$name " + "②" else name,
     isBuiltIn = false
+    // nameRes 随草稿保留：编辑器据它初始化本地化名；保存入口
+    // withRoleUpserted 会清洗掉（自定义角色 name 即展示真源，#774）。
 )
 
 /**
@@ -50,7 +52,15 @@ internal fun AgentRoleEditorDialog(
     onDismiss: () -> Unit,
     onSave: (AgentRole) -> Unit
 ) {
-    var name by remember { mutableStateOf(initial.name) }
+    // 名字输入框初值：内置另存草稿走本地化基名（name 尾部「②」副本
+    // 标记转写保留）；自定义角色直接用 name（用户自起真源，#774）。
+    val initialNameRes = initial.nameRes
+    val initialName = if (initialNameRes != null) {
+        stringResource(initialNameRes) + if (initial.name.endsWith("②")) " ②" else ""
+    } else {
+        initial.name
+    }
+    var name by remember { mutableStateOf(initialName) }
     var userTitle by remember { mutableStateOf(initial.userTitle) }
     var emoji by remember { mutableStateOf(initial.emoji) }
     var roleDefinition by remember { mutableStateOf(initial.roleDefinition) }

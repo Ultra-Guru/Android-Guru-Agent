@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ═══ #773 外观设置枚举标签：预设配色（AccentPalette）═══ -->
+    <string name="appearance_palette_mono">Mono Black &amp; White</string>
+    <string name="appearance_palette_mint">Mint</string>
+    <string name="appearance_palette_amber">Amber Sun</string>
+    <string name="appearance_palette_coral">Coral</string>
+    <string name="appearance_palette_violet">Violet Dusk</string>
+    <string name="appearance_palette_ocean">Ocean Teal</string>
+    <string name="appearance_palette_rose">Rose Pink</string>
+    <string name="appearance_palette_forest">Forest Green</string>
+    <string name="appearance_palette_cyan">Ice Cyan</string>
+    <string name="appearance_palette_sunset">Sunset</string>
+    <string name="appearance_palette_gold">Gilded Gold</string>
+    <string name="appearance_palette_crimson">Crimson</string>
+    <string name="appearance_palette_lavender">Lavender</string>
+    <string name="appearance_palette_magenta">Magenta</string>
+    <string name="appearance_palette_lime">Lime</string>
+    <string name="appearance_palette_sakura">Sakura</string>
+    <string name="appearance_palette_matcha">Matcha</string>
+    <string name="appearance_palette_peach">Peach</string>
+    <string name="appearance_palette_plum">Plum Purple</string>
+    <!-- ═══ #773 外观设置枚举标签：界面风格（UiStyle）═══ -->
+    <string name="appearance_ui_style_minimal">Minimal Mono</string>
+    <string name="appearance_ui_style_glass">Liquid Glass</string>
+    <!-- ═══ #774 内置 Coding 专家角色名（AgentRole.nameRes）═══ -->
+    <string name="appearance_role_full_stack">Full-Stack Engineer</string>
+    <string name="appearance_role_git">Git Expert</string>
+    <string name="appearance_role_android">Android Expert</string>
+    <string name="appearance_role_kotlin">Kotlin Expert</string>
+    <string name="appearance_role_java">Java Expert</string>
+    <string name="appearance_role_python">Python Expert</string>
+    <string name="appearance_role_javascript">JavaScript Expert</string>
+    <string name="appearance_role_typescript">TypeScript Expert</string>
+    <string name="appearance_role_go">Go Expert</string>
+    <string name="appearance_role_rust">Rust Expert</string>
+    <string name="appearance_role_cpp">C/C++ Expert</string>
+    <string name="appearance_role_csharp">C# Expert</string>
+    <string name="appearance_role_swift">Swift Expert</string>
+    <string name="appearance_role_php">PHP Expert</string>
+    <string name="appearance_role_ruby">Ruby Expert</string>
+    <string name="appearance_role_sql">SQL Expert</string>
+    <string name="appearance_role_shell">Shell Expert</string>
+    <string name="appearance_role_frontend">Frontend Expert</string>
+</resources>

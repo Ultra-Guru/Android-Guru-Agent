@@ -99,7 +99,8 @@ internal fun RoleDetailSheet(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = role.name,
+                            // 内置角色展示名走资源（#774）；自定义角色回落 name
+                            text = role.nameRes?.let { stringResource(it) } ?: role.name,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontStyle
@@ -214,13 +215,15 @@ fun AgentRoleBrandIcon(
  * → 原 role.emoji 文本回退（胶囊/菜单零行为损失）。
  *
  * @param size 统一渲染边长（常用 16–36dp）
+ * @param contentDescription 无障碍描述；缺省随展示名（内置角色走资源、
+ * 自定义角色回落 name，#774）
  */
 @Composable
 fun AgentRoleAvatarIcon(
     role: AgentRole,
     size: Dp,
     modifier: Modifier = Modifier,
-    contentDescription: String? = role.name
+    contentDescription: String? = role.nameRes?.let { stringResource(it) } ?: role.name
 ) {
     if (role.id.startsWith(CODING_BRAND_PREFIX)) {
         AgentRoleBrandIcon(

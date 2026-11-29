@@ -1,9 +1,11 @@
 package com.apex.agent.ui.theme
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import com.apex.agent.R
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -32,30 +34,33 @@ import androidx.compose.ui.graphics.Color
 /**
  * 可在设置中心直接选择的预设配色方案。
  *
+ * 展示名走字符串资源（[labelRes]，#773 i18n）；[key] 是持久化真源
+ * （fromKey 往返），不随语言变化。
+ *
  * [MONO] 是极简黑白风格的专用灰阶方案，不进入选择器（由 UiStyle 驱动，
  * 见 [UiStylePickerExcluded]）——液态玻璃风格下仍可手动选到它获得
  * 「灰阶玻璃」观感。
  */
-enum class AccentPalette(val key: String, val label: String) {
-    MONO("mono", "墨·极简黑白"),
-    MINT("mint", "薄荷绿"),
-    AMBER("amber", "琥珀暖阳"),
-    CORAL("coral", "珊瑚暖橘"),
-    VIOLET("violet", "暗夜紫罗兰"),
-    OCEAN("ocean", "海洋青"),
-    ROSE("rose", "玫瑰粉"),
-    FOREST("forest", "森林绿"),
-    CYAN("cyan", "冰碧青"),
-    SUNSET("sunset", "日落"),
-    GOLD("gold", "鎏金"),
-    CRIMSON("crimson", "绯红"),
-    LAVENDER("lavender", "薰衣草"),
-    MAGENTA("magenta", "品红"),
-    LIME("lime", "青柠"),
-    SAKURA("sakura", "樱花"),
-    MATCHA("matcha", "抹茶"),
-    PEACH("peach", "蜜桃"),
-    PLUM("plum", "梅紫");
+enum class AccentPalette(val key: String, @StringRes val labelRes: Int) {
+    MONO("mono", R.string.appearance_palette_mono),
+    MINT("mint", R.string.appearance_palette_mint),
+    AMBER("amber", R.string.appearance_palette_amber),
+    CORAL("coral", R.string.appearance_palette_coral),
+    VIOLET("violet", R.string.appearance_palette_violet),
+    OCEAN("ocean", R.string.appearance_palette_ocean),
+    ROSE("rose", R.string.appearance_palette_rose),
+    FOREST("forest", R.string.appearance_palette_forest),
+    CYAN("cyan", R.string.appearance_palette_cyan),
+    SUNSET("sunset", R.string.appearance_palette_sunset),
+    GOLD("gold", R.string.appearance_palette_gold),
+    CRIMSON("crimson", R.string.appearance_palette_crimson),
+    LAVENDER("lavender", R.string.appearance_palette_lavender),
+    MAGENTA("magenta", R.string.appearance_palette_magenta),
+    LIME("lime", R.string.appearance_palette_lime),
+    SAKURA("sakura", R.string.appearance_palette_sakura),
+    MATCHA("matcha", R.string.appearance_palette_matcha),
+    PEACH("peach", R.string.appearance_palette_peach),
+    PLUM("plum", R.string.appearance_palette_plum);
 
     companion object {
         /** 持久化 key → 枚举（未知值兜底 MINT，兼容旧版本数据）。 */

@@ -171,7 +171,7 @@ private fun UiStyleRow(selected: UiStyle, onSelect: (UiStyle) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             UiStyleOptionCard(
                 style = UiStyle.MINIMAL,
-                label = stringResource(R.string.settings_ui_style_minimal),
+                label = stringResource(UiStyle.MINIMAL.labelRes),
                 description = stringResource(R.string.settings_ui_style_minimal_desc),
                 selected = selected == UiStyle.MINIMAL,
                 onClick = { onSelect(UiStyle.MINIMAL) },
@@ -179,7 +179,7 @@ private fun UiStyleRow(selected: UiStyle, onSelect: (UiStyle) -> Unit) {
             )
             UiStyleOptionCard(
                 style = UiStyle.LIQUID_GLASS,
-                label = stringResource(R.string.settings_ui_style_glass),
+                label = stringResource(UiStyle.LIQUID_GLASS.labelRes),
                 description = stringResource(R.string.settings_ui_style_glass_desc),
                 selected = selected == UiStyle.LIQUID_GLASS,
                 onClick = { onSelect(UiStyle.LIQUID_GLASS) },
@@ -354,7 +354,7 @@ private fun AccentPaletteRow(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        palette.label,
+                        stringResource(palette.labelRes),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isSelected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant

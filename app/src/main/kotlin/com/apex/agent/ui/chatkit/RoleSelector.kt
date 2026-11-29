@@ -52,7 +52,9 @@ internal fun AgentRoleSelector(
     onSelect: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val selectorDescription = stringResource(R.string.chat_role_selector_cd, current.name)
+    // 内置角色展示名走资源（#774）；自定义角色回落 name 字段
+    val currentDisplayName = current.nameRes?.let { stringResource(it) } ?: current.name
+    val selectorDescription = stringResource(R.string.chat_role_selector_cd, currentDisplayName)
 
     Box {
         // ── 触发器：当前角色胶囊（紧凑 28dp，与 AgentModeSelector 同款）──
@@ -73,7 +75,7 @@ internal fun AgentRoleSelector(
             ) {
                 AgentRoleAvatarIcon(role = current, size = 16.dp)
                 Text(
-                    text = current.name,
+                    text = currentDisplayName,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -100,7 +102,7 @@ internal fun AgentRoleSelector(
                             AgentRoleAvatarIcon(role = role, size = 20.dp)
                             androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
                             Text(
-                                text = role.name,
+                                text = role.nameRes?.let { stringResource(it) } ?: role.name,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (role.id == current.id) {
