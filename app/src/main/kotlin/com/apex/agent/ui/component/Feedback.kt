@@ -1,5 +1,6 @@
 package com.apex.agent.ui.component
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -66,11 +68,15 @@ import java.util.concurrent.atomic.AtomicLong
  * ```
  * // 之后任意子树内（无需层层传回调）：
  * val feedback = LocalFeedbackController.current
- * feedback.show("已复制")                                        // INFO（中性档）
- * feedback.show("保存成功", FeedbackSeverity.SUCCESS)
- * feedback.show("下载失败", FeedbackSeverity.ERROR,
- *               withAction = "重试") { retryDownload() }
+ * feedback.showRes(R.string.chat_cd_copied)                          // INFO（中性档）
+ * feedback.showRes(R.string.chat_cd_copied, FeedbackSeverity.SUCCESS)
+ * feedback.showRes(R.string.chat_cd_copied, FeedbackSeverity.ERROR,
+ *               withAction = stringResource(R.string.code_dismiss)) { retryDownload() }
  * ```
+ *
+ * 取词口径（#776）：消息一律资源化 —— Compose 层先 `stringResource` 解析后
+ * 走 [show]（消息参数始终是最终文案）；组合外（VM / 控制器）走 [showRes]
+ * 给 @StringRes，控制器经 [FeedbackHost] 注入的 context 按当前语言解析。
  *
  * 视觉语言对齐 GlassComponents：INFO 走 surfaceVariant 中性档（轻、不抢焦点），
  * SUCCESS/ERROR 用固定语义容器色；WARNING 与 OfflineBanner 共用主题
@@ -131,7 +137,9 @@ private class FeedbackVisuals(
  */
 open class FeedbackController(
     private val snackbarHostState: SnackbarHostState? = null,
-    private val scope: CoroutineScope? = null
+    private val scope: CoroutineScope? = null,
+    // #776：资源取词通道 —— FeedbackHost 组合时注入，供 showRes 按当前语言解析。
+    private val context: Context? = null
 ) {
     private val lock = Any()
 
@@ -182,6 +190,23 @@ open class FeedbackController(
             }
         }
     }
+
+    /**
+     * 展示一条反馈（资源版，#776）：非 Compose 场景直接给 @StringRes，
+     * 控制器经注入的 context 按当前语言解析（无 context 的实例静默丢弃）。
+     * @param resId 文案资源
+     * @param formatArgs 可选格式化参数（同 Context.getString）
+     */
+    open fun showRes(
+        @StringRes resId: Int,
+        vararg formatArgs: Any,
+        severity: FeedbackSeverity = FeedbackSeverity.INFO,
+        withAction: String? = null,
+        onAction: (() -> Unit)? = null
+    ) {
+        val ctx = context ?: return
+        show(ctx.getString(resId, *formatArgs), severity, withAction, onAction)
+    }
 }
 
 /**
@@ -207,8 +232,9 @@ val LocalFeedbackController: ProvidableCompositionLocal<FeedbackController> =
 fun FeedbackHost(content: @Composable () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val controller = remember(snackbarHostState, scope) {
-        FeedbackController(snackbarHostState, scope)
+    val context = LocalContext.current
+    val controller = remember(snackbarHostState, scope, context) {
+        FeedbackController(snackbarHostState, scope, context)
     }
     CompositionLocalProvider(LocalFeedbackController provides controller) {
         Box(modifier = Modifier.fillMaxSize()) {

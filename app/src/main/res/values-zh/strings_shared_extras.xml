@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 共享组件 + ViewModel/操作层散点文案（#776，中文镜像）。
+     英文默认在 values/strings_shared_extras.xml，键集与占位符 1:1。 -->
+<resources>
+    <!-- MarkdownText：流式媒体占位卡 -->
+    <string name="markdown_pending_media_title">正在接收媒体…</string>
+    <string name="markdown_pending_media_subtitle">图片/视频生成中，完成后在此显示</string>
+
+    <!-- ClaudePackImport：导入完成提示追加的脚本资源技能说明 -->
+    <string name="fusion_import_claude_resource_note_fmt">（含 %1$d 个脚本资源技能）</string>
+
+    <!-- 存储页 ViewModel 状态与导出模板 -->
+    <string name="storage_conversation_cleared">会话历史已清空</string>
+    <string name="storage_export_title">Apex Agent 会话历史导出</string>
+    <string name="storage_export_time_fmt">导出时间：%1$s</string>
+    <string name="storage_export_message_count_fmt">消息数：%1$d</string>
+    <string name="storage_export_empty">会话历史为空，无可导出内容</string>
+    <string name="storage_export_chooser">导出会话历史</string>
+    <string name="storage_export_failed_fmt">导出失败：%1$s</string>
+
+    <!-- 长任务中心操作（VM 扩展 Toast / 系统消息） -->
+    <string name="code_longtask_busy_copy">任务运行中，不能复制重跑</string>
+    <string name="code_longtask_copy_created_fmt">已创建任务副本「%1$s」（可从长任务面板重跑）</string>
+    <string name="code_longtask_copy_failed_fmt">复制任务失败：%1$s</string>
+    <string name="code_longtask_unknown_error">未知错误</string>
+    <string name="code_longtask_busy_relaunch">任务运行中，不能重跑</string>
+    <string name="code_longtask_busy_resume">任务运行中，不能续跑</string>
+    <string name="code_longtask_not_found">任务记录不存在</string>
+    <string name="code_longtask_resume_fallback">该任务无检查点可续跑，已改为带上下文重跑</string>
+    <string name="code_longtask_no_parent_to_compare">无父任务可对比（非复制运行）</string>
+    <string name="code_longtask_parent_deleted">父任务记录已删除</string>
+    <string name="code_longtask_export_failed">导出失败，请重试</string>
+    <string name="code_longtask_share_failed">分享面板拉起失败</string>
+
+    <!-- 模板工坊 ViewModel 提示 -->
+    <string name="template_studio_saved_fmt">模板已保存：%1$s</string>
+    <string name="template_studio_save_failed_fmt">保存失败：%1$s</string>
+    <string name="template_studio_deleted">模板已删除</string>
+    <string name="template_studio_builtin_not_deletable">内置模板不可删除（可复制后修改）</string>
+    <string name="template_studio_dup_suffix">（副本）</string>
+    <string name="template_studio_custom_behavior">自定义模板（变量替换 + 通用净化）</string>
+    <string name="template_studio_missing_vars_fmt">缺少必填变量：%1$s</string>
+    <string name="template_studio_missing_vars_sep">、</string>
+    <string name="template_studio_unavailable">模板不存在或不可用</string>
+    <string name="template_studio_assemble_failed_fmt">组装失败：%1$s</string>
+    <string name="template_studio_unknown_reason">未知原因</string>
+    <string name="template_studio_experiences_cleared_fmt">已清空「%1$s」的经验卡</string>
+
+    <!-- 用户画像注入段（LLM additionalSystemContext；维度标签复用 memory_profile_aspect_*） -->
+    <string name="profile_injection_heading">## 用户画像（跨会话稳定特征，按置信度排序）</string>
+    <string name="profile_injection_intro">以下是对该用户的长期画像，用于个性化编码辅助：默认技术栈、示例语言、讲解深度向画像靠拢；与当前对话冲突时以对话为准。</string>
+    <string name="profile_injection_line_fmt">- [%1$s] %2$s（置信度 %3$d%%）</string>
+
+    <!-- 设置页 v3：浏览器角色门禁开关 -->
+    <string name="settings_v3_browser_role_restriction">浏览器工具仅限专家角色</string>
+    <string name="settings_v3_browser_role_restriction_desc">开启后普通会话看不到 browser_* 工具；需激活模板工坊「浏览器自动化专家」</string>
+    <string name="settings_v3_browser_sensitive_allowed">允许浏览器敏感操作</string>
+    <string name="settings_v3_browser_sensitive_allowed_desc">execute_js / get_cookies / file_upload / clear_data 四件套的会话级授权（仍逐会话弹确认）</string>
+
+    <!-- 长任务 Markdown 运行报告（#776 导出模板） -->
+    <string name="longtask_report_title_fmt"># 长任务运行报告：%1$s</string>
+    <string name="longtask_report_exported_by_fmt">> 由 Apex Agent 导出 · %1$s</string>
+    <string name="longtask_report_meta_heading">## 元信息</string>
+    <string name="longtask_report_meta_table_header">| 项 | 值 |</string>
+    <string name="longtask_report_meta_task_id_fmt">| 任务 ID | `%1$s` |</string>
+    <string name="longtask_report_meta_workspace_fmt">| 工作区 | %1$s（%2$s） |</string>
+    <string name="longtask_report_meta_status_fmt">| 状态 | %1$s |</string>
+    <string name="longtask_report_meta_thinking_fmt">| 思考档位 | %1$s |</string>
+    <string name="longtask_report_meta_mode_fmt">| 模式 | %1$s |</string>
+    <string name="longtask_report_meta_copied_from_fmt">| 复制自 | `%1$s`（第 %2$d 次复制） |</string>
+    <string name="longtask_report_meta_iterations_fmt">| 迭代轮数 | %1$d |</string>
+    <string name="longtask_report_meta_tool_calls_fmt">| 工具调用 | %1$d |</string>
+    <string name="longtask_report_meta_duration_fmt">| 总时长 | %1$s |</string>
+    <string name="longtask_report_goal_heading">## 目标</string>
+    <string name="longtask_report_summary_heading">## 结论</string>
+    <string name="longtask_report_error_heading">## 错误</string>
+    <string name="longtask_report_todo_heading">## Todo 终态快照</string>
+    <string name="longtask_report_files_heading_fmt">## 改动文件（%1$d）</string>
+    <string name="longtask_report_tools_heading">## 工具用量</string>
+    <string name="longtask_report_tools_table_header">| 工具 | 调用次数 |</string>
+    <string name="longtask_report_checkpoints_heading_fmt">## 检查点（%1$d）</string>
+    <string name="longtask_report_checkpoint_fmt">- `%1$s` @ 迭代 %2$d · %3$s（工具 %4$d 次 / 文件 %5$d 个）</string>
+    <string name="longtask_report_status_running">运行中</string>
+    <string name="longtask_report_status_completed">已完成</string>
+    <string name="longtask_report_status_aborted">已中止</string>
+    <string name="longtask_report_status_failed">失败</string>
+
+    <!-- 编码历史 Markdown 导出元信息行 -->
+    <string name="code_history_meta_line_fmt">> %1$s · %2$d 条消息</string>
+    <string name="code_history_last_active_fmt">" · 最近编辑 %1$s"</string>
+</resources>

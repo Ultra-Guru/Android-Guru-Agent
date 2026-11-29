@@ -778,16 +778,16 @@ internal fun CodingSettingsSection(agent: AgentSettings, onUpdate: (AgentSetting
             description = stringResource(R.string.settings_v3_coding_mcp_scope_desc)
         ) { on -> onUpdate { copy(mcpScopeIsolation = on) } }
         // v2.1.0 浏览器角色门禁（评审 B2）：默认开 = browser_* 仅「浏览器自动化
-        // 专家」角色可用；敏感四件套需二次显式授权。
+        // 专家」角色可用；敏感四件套需二次显式授权。（#776：文案收编 R.string）
         SwitchRow(
-            "浏览器工具仅限专家角色",
+            stringResource(R.string.settings_v3_browser_role_restriction),
             agent.browserRoleRestrictionEnabled,
-            description = "开启后普通会话看不到 browser_* 工具；需激活模板工坊「浏览器自动化专家」"
+            description = stringResource(R.string.settings_v3_browser_role_restriction_desc)
         ) { on -> onUpdate { copy(browserRoleRestrictionEnabled = on) } }
         SwitchRow(
-            "允许浏览器敏感操作",
+            stringResource(R.string.settings_v3_browser_sensitive_allowed),
             agent.browserSensitiveAllowed,
-            description = "execute_js / get_cookies / file_upload / clear_data 四件套的会话级授权（仍逐会话弹确认）"
+            description = stringResource(R.string.settings_v3_browser_sensitive_allowed_desc)
         ) { on -> onUpdate { copy(browserSensitiveAllowed = on) } }
         // ═══ 工具循环 v2（引擎真接线，自原 Agent 执行分区迁入）：单轮并行执行上限 ═══
         HorizontalDivider()

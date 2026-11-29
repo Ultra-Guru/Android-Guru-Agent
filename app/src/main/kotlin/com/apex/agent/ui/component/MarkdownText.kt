@@ -417,13 +417,14 @@ private fun PendingMediaCard() {
                 modifier = Modifier.size(20.dp)
             )
             Column {
+                // #776：媒体占位卡文案收编 R.string（原硬编码中文）
                 Text(
-                    text = "正在接收媒体…",
+                    text = stringResource(R.string.markdown_pending_media_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "图片/视频生成中，完成后在此显示",
+                    text = stringResource(R.string.markdown_pending_media_subtitle),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )

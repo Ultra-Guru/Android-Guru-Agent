@@ -1,6 +1,10 @@
 package com.apex.agent.ui.screen.code
 
+import com.apex.agent.R
 import com.apex.agent.core.code.subagent.SubAgentPrompts
+import com.apex.agent.ui.language.LanguageManager
+import com.apex.agent.ui.screen.memory.profileAspectLabelRes
+import com.apex.agent.ui.screen.memory.profile.ProfileInjectionStrings
 import com.apex.agent.ui.screen.memory.profile.toSystemContextSection
 import com.apex.agent.ui.screen.memory.profile.topForInjection
 import kotlinx.coroutines.Dispatchers
@@ -34,9 +38,10 @@ internal suspend fun CodeViewModel.prepareEngineContext(goal: String) {
     // 功能聚合注入段（16 项能力）：小圆环在前、功能聚合在后；用户画像
     // （五维长期特征）置信度 Top-8 段拼最前（个性化基线）；v1.9 角色经验
     // 卡：召回的相关经验段拼末位（同类任务先读历史教训）。
+    // #776：注入段文案随应用语言（LanguageManager 取词后传入纯函数）。
     val profileSection = userProfileStore.snapshotBlocking()
         .topForInjection()
-        .toSystemContextSection()
+        .toSystemContextSection(profileInjectionStrings(languageManager))
     // v1.5.17 自定义子代理类型目录：CodeTask 的工具描述是静态的（DI 期
     // 构建），自定义角色对主模型不可见——目录拼进会话附加段（空清单零注入）。
     val baseExtras = neonOrbStore.mergeWith(toolkitStore.buildSessionContext())
@@ -76,3 +81,14 @@ internal suspend fun CodeViewModel.prepareEngineContext(goal: String) {
         codeEngineImpl?.prepareForTask()
     }
 }
+
+/**
+ * 画像注入段取词（#776）：VM 侧经 [LanguageManager] 按当前语言解析后传入
+ * 纯函数 —— 维度标签与记忆页徽章同词（profileAspectLabelRes 同源）。
+ */
+private fun profileInjectionStrings(lang: LanguageManager) = ProfileInjectionStrings(
+    heading = lang.getString(R.string.profile_injection_heading),
+    intro = lang.getString(R.string.profile_injection_intro),
+    lineFormat = lang.getString(R.string.profile_injection_line_fmt),
+    aspectLabel = { aspect -> lang.getString(profileAspectLabelRes(aspect)) }
+)

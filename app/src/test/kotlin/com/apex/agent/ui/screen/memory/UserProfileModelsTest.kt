@@ -8,8 +8,25 @@ import org.junit.Test
 /**
  * 用户画像模型纯函数单测（维度解析 / 分组展示 / 注入取条 / 注入段格式 /
  * LLM 输出容错提取）。
+ *
+ * #776：注入段文案由调用方传入 —— 测试用与 values-zh 同词的夹具
+ * （ProfileInjectionStrings），断言口径不变。
  */
 class UserProfileModelsTest {
+
+    /** 与 values-zh 同词的注入段文案夹具（占位符与资源键一致）。 */
+    private val zhStrings = ProfileInjectionStrings(
+        heading = "## 用户画像（跨会话稳定特征，按置信度排序）",
+        intro = "以下是对该用户的长期画像，用于个性化编码辅助：默认技术栈、示例语言、讲解深度向画像靠拢；与当前对话冲突时以对话为准。",
+        lineFormat = "- [%1$s] %2$s（置信度 %3$d%%）",
+        aspectLabel = { when (it) {
+            ProfileAspect.TECH_STACK -> "技术栈"
+            ProfileAspect.CODING_STYLE -> "编码风格"
+            ProfileAspect.PREFERENCES -> "偏好"
+            ProfileAspect.DOMAINS -> "关注领域"
+            ProfileAspect.HABITS -> "工作习惯"
+        } }
+    )
 
     private fun item(
         id: String,
@@ -77,14 +94,14 @@ class UserProfileModelsTest {
     fun `toSystemContextSection formats with aspect label and confidence`() {
         val section = listOf(
             item("a", ProfileAspect.TECH_STACK, "主用 Kotlin", confidence = 0.9f)
-        ).toSystemContextSection() ?: error("非空画像列表应生成注入段")
+        ).toSystemContextSection(zhStrings) ?: error("非空画像列表应生成注入段")
         assertTrue(section.contains("## 用户画像"))
         assertTrue(section.contains("- [技术栈] 主用 Kotlin（置信度 90%）"))
     }
 
     @Test
     fun `toSystemContextSection returns null for empty list`() {
-        assertNull(emptyList<UserProfileItem>().toSystemContextSection())
+        assertNull(emptyList<UserProfileItem>().toSystemContextSection(zhStrings))
     }
 
     // ═══ LLM 输出容错提取 ═══
