@@ -1,6 +1,8 @@
 package com.apex.agent.ui.theme
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.apex.agent.R
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -24,13 +26,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
  *     液态玻璃风格下两者照常生效；
  *  4. 语义状态色（success / warning / error）在两种风格下都保持原色 ——
  *     它们承载状态语义而非装饰，极简不等于色盲。
+ * 展示名走字符串资源（[labelRes]，#773 i18n）；[key] 是持久化真源
+ * （fromKey 往返），不随语言变化。
  */
-enum class UiStyle(val key: String, val label: String) {
+enum class UiStyle(val key: String, @StringRes val labelRes: Int) {
     /** 极简黑白：纯灰阶 + 扁平表面（默认）。 */
-    MINIMAL("minimal", "极简黑白"),
+    MINIMAL("minimal", R.string.appearance_ui_style_minimal),
 
     /** 液态玻璃：完整玻璃材质管线 + 预设强调色。 */
-    LIQUID_GLASS("liquid_glass", "液态玻璃");
+    LIQUID_GLASS("liquid_glass", R.string.appearance_ui_style_glass);
 
     companion object {
         /** 持久化 key → 枚举；未知值回退默认极简（防御式，绝不抛）。 */

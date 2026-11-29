@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ═══ #773 外观设置枚举标签：预设配色（AccentPalette）═══ -->
+    <string name="appearance_palette_mono">墨·极简黑白</string>
+    <string name="appearance_palette_mint">薄荷绿</string>
+    <string name="appearance_palette_amber">琥珀暖阳</string>
+    <string name="appearance_palette_coral">珊瑚暖橘</string>
+    <string name="appearance_palette_violet">暗夜紫罗兰</string>
+    <string name="appearance_palette_ocean">海洋青</string>
+    <string name="appearance_palette_rose">玫瑰粉</string>
+    <string name="appearance_palette_forest">森林绿</string>
+    <string name="appearance_palette_cyan">冰碧青</string>
+    <string name="appearance_palette_sunset">日落</string>
+    <string name="appearance_palette_gold">鎏金</string>
+    <string name="appearance_palette_crimson">绯红</string>
+    <string name="appearance_palette_lavender">薰衣草</string>
+    <string name="appearance_palette_magenta">品红</string>
+    <string name="appearance_palette_lime">青柠</string>
+    <string name="appearance_palette_sakura">樱花</string>
+    <string name="appearance_palette_matcha">抹茶</string>
+    <string name="appearance_palette_peach">蜜桃</string>
+    <string name="appearance_palette_plum">梅紫</string>
+    <!-- ═══ #773 外观设置枚举标签：界面风格（UiStyle）═══ -->
+    <string name="appearance_ui_style_minimal">极简黑白</string>
+    <string name="appearance_ui_style_glass">液态玻璃</string>
+</resources>
