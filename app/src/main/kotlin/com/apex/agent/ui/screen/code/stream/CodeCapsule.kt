@@ -48,7 +48,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,6 +76,7 @@ import com.apex.agent.ui.theme.LocalExtendedColors
 import com.apex.agent.ui.glass.PartSurface
 import com.apex.agent.ui.theme.CodingPart
 import androidx.compose.foundation.layout.PaddingValues
+import kotlinx.coroutines.delay
 
 /**
  * # Code Capsule — 工具调用胶囊（规格书【2】胶囊层）
@@ -233,7 +236,8 @@ internal fun CodeCapsule(
                     )
                     Spacer(Modifier.width(6.dp))
                 }
-                val shownDuration = call.displayDuration(System.currentTimeMillis())
+                // ── 运行中实时耗时（静默执行期也走表，见 rememberLiveNow）──
+                val shownDuration = call.displayDuration(rememberLiveNow(call.isLive))
                 if (shownDuration > 0) {
                     Text(
                         text = formatCapsuleDuration(shownDuration),
@@ -410,7 +414,7 @@ internal fun CodeCapsuleGroupRow(
                         color = MaterialTheme.colorScheme.tertiary
                     )
                     Spacer(Modifier.width(6.dp))
-                    val shownDuration = latest.displayDuration(System.currentTimeMillis())
+                    val shownDuration = latest.displayDuration(rememberLiveNow(latest.isLive))
                     if (shownDuration > 0) {
                         Text(
                             text = formatCapsuleDuration(shownDuration),
@@ -603,6 +607,27 @@ internal fun formatCapsuleDuration(ms: Long): String = when {
         val s = (ms % 60_000) / 1000
         String.format(java.util.Locale.US, "%dm%02ds", m, s)
     }
+}
+
+/** 活跃胶囊（WAITING/RUNNING）耗时自刷新步进（2Hz：肉眼够顺、重组开销可忽略）。 */
+private const val CAPSULE_LIVE_TICK_MS = 500L
+
+/**
+ * 运行中实时耗时的「现在」：快照只在事件/脉冲到来时推新（tick 空转返 null
+ * 不重组），静默执行的长命令（sleep / 慢 MCP）期间耗时标签会冻结在最后
+ * 一次事件时刻 —— 活跃期 500ms 步进自刷新（与 RikkaToolBlock 同语义），
+ * 终态不再推进（displayDuration 回退引擎上报值），协程随 isLive 翻假自然结束。
+ */
+@Composable
+private fun rememberLiveNow(isLive: Boolean): Long {
+    var nowTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(isLive) {
+        while (isLive) {
+            nowTick = System.currentTimeMillis()
+            delay(CAPSULE_LIVE_TICK_MS)
+        }
+    }
+    return nowTick
 }
 
 // ═══ 聚合胶囊：调用历史状态条 + 实时进度迷你条 ═══

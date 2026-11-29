@@ -60,7 +60,12 @@ object CodeStreamCheckpoint {
         val summary: String? = null,
         // 溯源（v1.5.1）：BUILTIN 缺省 + ignoreUnknownKeys 双向兼容旧档。
         val originName: String = "BUILTIN",
-        val originLabel: String? = null
+        val originLabel: String? = null,
+        // 读取行号范围 / 增删行徽标（缺省空 + ignoreUnknownKeys：旧档读回为
+        // 空值，与旧行为一致；新档旧 App 忽略未知键）。
+        val readLineRange: String? = null,
+        val linesAdded: Int = 0,
+        val linesRemoved: Int = 0
     )
 
     @Serializable
@@ -255,7 +260,10 @@ object CodeStreamCheckpoint {
                 diffText = call.diffText,
                 summary = call.summary,
                 originName = call.origin.name,
-                originLabel = call.originLabel
+                originLabel = call.originLabel,
+                readLineRange = call.readLineRange,
+                linesAdded = call.linesAdded,
+                linesRemoved = call.linesRemoved
             )
         )
         is StreamEntry.VerifyCycleEntry -> StorableStreamEntry(
@@ -307,7 +315,10 @@ object CodeStreamCheckpoint {
         summary = summary,
         // 溯源回放：旧档缺省 BUILTIN（未打标 = 内置，与既有渲染一致）
         origin = runCatching { ToolCallOrigin.valueOf(originName) }.getOrDefault(ToolCallOrigin.BUILTIN),
-        originLabel = originLabel
+        originLabel = originLabel,
+        readLineRange = readLineRange,
+        linesAdded = linesAdded,
+        linesRemoved = linesRemoved
     )
 
     private fun kindNameOf(kind: ToolKind): String = when (kind) {
@@ -330,6 +341,9 @@ object CodeStreamCheckpoint {
         "WRITE_FILE" -> ToolKind.WRITE_FILE
         "EDIT_FILE" -> ToolKind.EDIT_FILE
         "GREP_SEARCH" -> ToolKind.GREP_SEARCH
+        // 与 kindNameOf 对称：缺此分支时网页搜索胶囊重启后退化成 MCP 胶囊
+        //（图标/族色/点击路由全变，summary 里的「N 条来源」挂在错误的族上）
+        "WEB_SEARCH" -> ToolKind.WEB_SEARCH
         "BASH" -> ToolKind.BASH
         "GIT" -> ToolKind.GIT
         "LINT" -> ToolKind.LINT
