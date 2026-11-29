@@ -1,7 +1,6 @@
 package com.apex.agent.ui.screen.market
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.component.EmptyState
 import com.apex.agent.ui.component.ReliabilityTier
 import com.apex.agent.ui.component.reliabilityTierOf
 
@@ -79,33 +78,18 @@ internal fun formatRelativeTime(timestampMs: Long): String {
     }
 }
 
-/** 空态提示 —— 可选「去市场」动作按钮引导跳回安装视图。 */
+/**
+ * 空态提示 —— 委托统一 [EmptyState]（#781：Market / Browser / Usage
+ * 三套空态实现收敛为 ui.component.EmptyState，本签名保持 internal 兼容，
+ * 调用点零改动）。
+ */
 @Composable
 internal fun MarketEmptyState(
     hint: String,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                hint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (actionLabel != null && onAction != null) {
-                TextButton(onClick = onAction) { Text(actionLabel) }
-            }
-        }
-    }
+    EmptyState(hint = hint, actionLabel = actionLabel, onAction = onAction)
 }
 
 @Composable
