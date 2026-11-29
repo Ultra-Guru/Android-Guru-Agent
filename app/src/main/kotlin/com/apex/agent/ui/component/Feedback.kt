@@ -53,10 +53,15 @@ import java.util.concurrent.atomic.AtomicLong
  *  统一反馈层 —— 全 App 唯一的瞬时反馈组件（Snackbar 收敛层）
  * ═══════════════════════════════════════════════════════════════
  *
- * 现状（Task 5-d 之前）：全 app 17 处裸 `Toast.makeText` + 多处各自为政的
+ * 现状（#780 收敛后）：Task 5-d 之前全 app 17 处裸 `Toast.makeText` + 多处各自为政的
  * SnackbarHost（BrowserChrome / AggregationCenterScreen 各 remember 一套）+ AgentChat 的
  * `_uiFeedback` SharedFlow 再转 Toast —— 反馈路径六种风格混乱。本文件收敛为一个
- * 组件一条路径（主控接入：ApexRoot 外包一层 `FeedbackHost { ApexRoot() }`）：
+ * 组件一条路径（主控接入：ApexRoot 外包一层 `FeedbackHost { ApexRoot() }`），
+ * 此后旁路只剩白名单政策：
+ * - 组合内一律 [LocalFeedbackController]（禁止 Toast 直弹与私建 SnackbarHost）；
+ * - 非组合上下文（悬浮球管理器、脱离 Compose 树的 Service/回调层）允许系统
+ *   Toast 兜底，调用处必须注释白名单原因；[FileOpener] 等工具函数以可选
+ *   feedback 参数桥接两条路径（传入走 Snackbar，null 走 Toast 兜底）。
  *
  * ```
  * // 之后任意子树内（无需层层传回调）：
