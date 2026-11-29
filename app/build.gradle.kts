@@ -90,7 +90,8 @@ android {
         targetSdk = 28
         // v1.4.2：双仓库发布架构升级 —— PR 合并即自动发版（release.yml push main 触发）。
         // CI 通过 -PapexVersionName / -PapexVersionCode 注入最终版本（版本号冲突时
-        // 自动追加构建序号，如 1.4.2.1，并自动递增 versionCode）；本地构建走源码值。
+        // 自动追加构建序号，如 1.4.2.1，并自动递增 versionCode）；本地构建走
+        // gradle.properties 的 apex* 键值（#792 起版本号唯一出处）。
         // v1.4.8：签名漂移根因修复 —— 发布签名固定为单一 keystore，CI 与本地
         // 构建签名指纹恒定 → 增量合成 APK 与已装 APK 签名一致，覆盖安装无
         // 冲突；本地 APK 常驻关于页（不再随 UpToDate/版本切换自动清理）；
@@ -119,8 +120,14 @@ android {
         // 流式输出可自由上滑回看，点「回到底部」FAB 或滑回底部恢复跟随
         // （旧：强制吸底滑不开）。v1.4.9 档期 CI 自动追加到 .102，1.5 起新版号
         // 档期归零；versionCode 取 179：上一版 v1.4.9.102 为 178，单调无碰撞。
-        versionCode = (project.findProperty("apexVersionCode") as String?)?.toInt() ?: 179
-        versionName = (project.findProperty("apexVersionName") as String?) ?: "1.5"
+        // ── 版本号单一事实源（#792）──────────────────────────────────────
+        // 真值住在仓库根 gradle.properties 的 apexVersionName / apexVersionCode，
+        // 这里只消费、不定义，也不写字面量兜底 —— 兜底会复活第二事实源（v1.4.8
+        // 之前的提取事故正是 release.yml 从本文件 grep 反推常量所致）。命令行
+        // -P 优先级高于 gradle.properties，CI 注入最终值的语义不变；键缺失时
+        // project.property() 直接抛错（fail-closed，不会静默回退旧版本号）。
+        versionCode = project.property("apexVersionCode").toString().toInt()
+        versionName = project.property("apexVersionName").toString()
 
         ndk {
             // T83: 发布 arm64 纯净包（-PapexAbi=arm64-v8a）—— 内置 rootfs 伪 .so

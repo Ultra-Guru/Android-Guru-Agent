@@ -23,7 +23,7 @@
 #   C05 readme-tool-domain-sum     工具全景表分项求和 = 合计 = canon
 #   C06 readme-core-tool-count     「N 个 CORE 常驻」= core_tool_count
 #   C07 readme-latest-release      发布线槽位 = max(.changelog/released) 或占位符
-#   C08 readme-source-baseline     源码基线 versionName/Code = build.gradle 源码值
+#   C08 readme-source-baseline     源码基线 versionName/Code = gradle.properties 键值
 #   C09 readme-workflow-count      三处 workflow 计数 = 实际 yml 文件数
 #   C10 readme-workflow-coverage   每个 workflow 文件都进了 CI/CD 表格
 #   C11 sdk-target-invariant       targetSdk = 28（PRoot exec() 依赖，动即红灯）
@@ -133,11 +133,11 @@ def workflow_count(workflows_dir):
     return len(names), names
 
 
-def gradle_fallbacks(gradle_path):
-    """app/build.gradle.kts 的 versionName / versionCode 源码回退值（唯一出处）。"""
-    text = gradle_path.read_text(encoding="utf-8") if gradle_path.is_file() else ""
-    name_m = re.search(r'versionName\s*=.*\?:\s*"([^"]+)"', text)
-    code_m = re.search(r"versionCode\s*=.*\?:\s*(\d+)", text)
+def gradle_properties_versions(props_path):
+    """gradle.properties 的 apexVersionName / apexVersionCode（版本号唯一出处，#792）。"""
+    text = props_path.read_text(encoding="utf-8") if props_path.is_file() else ""
+    name_m = re.search(r"^apexVersionName\s*=\s*(.+?)\s*$", text, re.MULTILINE)
+    code_m = re.search(r"^apexVersionCode\s*=\s*(\d+)\s*$", text, re.MULTILINE)
     return (name_m.group(1) if name_m else None,
             int(code_m.group(1)) if code_m else None)
 
@@ -334,26 +334,26 @@ def c07_latest_release(canon, readme_lines, released_dir):
 
 def c08_source_baseline(canon, readme_lines, root):
     r = CheckResult("C08", "readme-source-baseline")
-    gradle = root / "app" / "build.gradle.kts"
-    name_v, code_v = gradle_fallbacks(gradle)
+    props = root / "gradle.properties"
+    name_v, code_v = gradle_properties_versions(props)
     if name_v is None or code_v is None:
-        r.fail("app/build.gradle.kts 的 versionName/versionCode 源码回退值未识别 —— "
-               "源码基线真源不可读，门禁必须红")
+        r.fail("gradle.properties 的 apexVersionName/apexVersionCode 未识别 —— "
+               "版本号单一事实源（#792）不可读，门禁必须红")
         return r
     hits = find_all(r"源码基线\s*`([0-9.]+)`\s*（versionCode\s*(\d+)）", readme_lines)
     if not hits:
-        r.fail("README「版本口径」行的源码基线槽位未找到 —— 真源是 build.gradle 的 "
-               "findProperty 回退值（versionName {} / versionCode {}）".format(name_v, code_v))
+        r.fail("README「版本口径」行的源码基线槽位未找到 —— 真源是 gradle.properties 的 "
+               "apexVersionName/apexVersionCode（versionName {} / versionCode {}）".format(name_v, code_v))
         return r
     problems = []
     for i, m in hits:
         if m.group(1) != name_v or int(m.group(2)) != code_v:
-            problems.append("{} 源码基线 {}（versionCode {}）≠ build.gradle {}（{}）".format(
+            problems.append("{} 源码基线 {}（versionCode {}）≠ gradle.properties {}（{}）".format(
                 line_of(readme_lines, i), m.group(1), m.group(2), name_v, code_v))
     if problems:
-        r.fail("源码基线口径漂移 —— --sync 或手改对齐 build.gradle 源码值", problems)
+        r.fail("源码基线口径漂移 —— --sync 或手改对齐 gradle.properties 键值", problems)
     else:
-        r.note("源码基线 = {} / versionCode {} 与 build.gradle 一致".format(name_v, code_v))
+        r.note("源码基线 = {} / versionCode {} 与 gradle.properties 一致".format(name_v, code_v))
     return r
 
 
@@ -574,8 +574,8 @@ def sync_readme(readme_path, canon, root, use_placeholder):
             sub_line(i, r"(\|\s*CI workflow\s*\|\s*)\d+(\s*条\s*\|)",
                      r"\g<1>{}\g<2>".format(actual))
 
-    # 4) 源码基线 → build.gradle 源码值（捕获组必须含尾部的全角括号，否则替换会把它吞掉）
-    name_v, code_v = gradle_fallbacks(root / "app" / "build.gradle.kts")
+    # 4) 源码基线 → gradle.properties 键值（捕获组必须含尾部的全角括号，否则替换会把它吞掉）
+    name_v, code_v = gradle_properties_versions(root / "gradle.properties")
     if name_v and code_v:
         for i, line in enumerate(lines):
             if "源码基线" in line and "versionCode" in line:

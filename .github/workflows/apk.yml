@@ -326,7 +326,9 @@ jobs:
           VARIANT=${{ steps.variant.outputs.type }}
           APK_DIR="app/build/outputs/apk/$VARIANT"
           SHA8=$(echo "${{ github.sha }}" | cut -c1-8)
-          VERSION=$(grep -oP 'versionName\s*=.*"\K[^"]+' app/build.gradle.kts)
+          # #792：版本单一事实源 —— gradle.properties 的 apexVersionName 键值
+          # 直取（不再从 app/build.gradle.kts grep 反推源码常量）。
+          VERSION=$(grep '^apexVersionName=' gradle.properties | head -1 | cut -d= -f2-)
           echo "### 📦 APK 产物" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           if [ "$VARIANT" = "release" ]; then
