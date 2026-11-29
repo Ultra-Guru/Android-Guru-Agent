@@ -13,7 +13,7 @@
 ```
                 ┌──────────────────────────────┐
                 │ .spec/spec_canon.json        │  唯一真源（人工评审后才改）
-                │ 238 / 77 / 228 / SDK / 描述  │
+                │ 228 / 77 / 48 / SDK / 描述  │
                 └──────────────┬───────────────┘
     ┌─────────────────────────┼─────────────────────────┐
     ▼                         ▼                         ▼
@@ -41,15 +41,16 @@
 
 | 语义名 | 值 | 含义 |
 |--------|-----|------|
-| `static_tool_count` | 238 | 静态注册总数，含 14 个兼容别名，不含动态注册 |
+| `static_tool_count` | 228 | 静态注册总数，含 4 个兼容别名，不含动态注册 |
 | `core_tool_count` | 77 | 常驻 CORE 工具 |
-| `planner_visible_tool_count` | 228 | 规划提示词注入上限口径，**不是**静态注册总数 |
+| `planner_visible_tool_count` | 48 | 规划提示词工具清单条数预算（ToolRequestBudget.MAX_TOOLS），**不是**静态注册总数 |
 | `browser_tool_count` | 41 | 浏览器工具族 |
-| `compat_alias_count` | 14 | 旧工具 id 兼容别名（注册但不下发） |
+| `compat_alias_count` | 4 | 旧工具 id 兼容别名（注册但不下发） |
 
-- `228` 与 `238` 是**两个不同的量**：强行统一会制造新错误（changelog 里
-  「不再把 228 个工具全量塞进规划提示词」指的是规划可见数，不是工具总数
-  ——该片段已加语义名标注）。引用时必须带语义名，禁止裸写。
+- `48` 与 `228` 是**两个不同的量**：前者是规划提示词的条数预算（#826/#957
+  收敛后与请求侧同口径），后者是静态注册总数；#589 删除 10 个旧工具类
+  后 static_tool_count 恰降到 228，与旧 planner 快照值撞号，C14 拒绝相等，
+  故 planner 改锚代码真源 MAX_TOOLS=48。引用时必须带语义名，禁止裸写。
 - 测试用例数（372 → 5,434 之类）属于时间漂移快照，不进 canon：README
   只需同一时刻自洽，不锁历史数字。
 
@@ -96,7 +97,7 @@ README 的发布线槽位渲染为本版 tag：
    `untrusted_app` 域（Android 10 起 W^X 禁 exec → Ubuntu rootfs 必死，
    Termux 同因钉 28）。C11 红灯时会附这段说明。
 4. **About 描述**：CI 只读校验（C15），绝不自动改写；一次性对齐用
-   `gh api -X PATCH repos/Ultra-Guru/Android-Guru-Agent -f description="… 238 tools …"`。
+   `gh api -X PATCH repos/Ultra-Guru/Android-Guru-Agent -f description="… 228 tools …"`。
 5. **工具全景表**是 `static_tool_count` 的推导真源：分项相加必须等于
    合计等于 canon（C05 双向锁）。
 

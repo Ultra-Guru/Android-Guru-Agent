@@ -19,6 +19,9 @@ import org.junit.Test
 /**
  * #171 四族合并 —— `json` 工具单测（合并 JsonPathLegacy + JsonTransformLegacy，
  * 新增 validate / format）。
+ *
+ * #589：与旧 JsonTransformLegacy 工具的 parity 用例已随旧工具类删除
+ * （迁移验证已尽使命；transform 操作面的行为回归由本文件 transform 段承接）。
  */
 class JsonToolTest {
 
@@ -167,19 +170,6 @@ class JsonToolTest {
         val result = transform("""{"a":1}""", "explode" to Unit)
         assertFalse(result.isSuccess)
         assertTrue(result.error!!.suggestion!!.contains("pick, omit, rename, flatten, map_pick, wrap, values"))
-    }
-
-    @Test
-    fun `transform parity with legacy JsonTransformLegacy tool`() = runTest {
-        // 同一管线在旧工具与合并工具上的输出必须一致（#171 语义零漂移）。
-        val ops = """[{"op":"pick","keys":["a"]}]"""
-        val legacy = com.apex.agent.core.tools.builtin.JsonTransformTool().executeSafe(
-            """{"json":"{\"a\":1,\"b\":2}","operations":$ops}"""
-        )
-        val merged = run(
-            jsonArgs("op" to "transform", "json" to """{"a":1,"b":2}""", "operations" to ops)
-        )
-        assertEquals(legacy.output, merged)
     }
 
     // ═══ validate ════════════════════════════════════════════════════

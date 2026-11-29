@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonObject
 /**
  * # Tool System v3 — Flexible JSON Argument Reading
  *
- * Composite-argument tools (`ToolBatchRun`, `JsonTransformLegacy`,
+ * Composite-argument tools (`ToolBatchRun`, `Json`（op=transform）,
  * `ShortcutDefine`, `ShortcutRun`) accept one argument that is *itself
  * structured JSON*. Models emit it in either of two shapes, both valid:
  *

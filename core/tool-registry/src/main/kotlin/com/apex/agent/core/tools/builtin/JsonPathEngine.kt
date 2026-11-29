@@ -1,14 +1,5 @@
 package com.apex.agent.core.tools.builtin
 
-import com.apex.agent.core.tools.ToolArguments
-import com.apex.agent.core.tools.ToolCategory
-import com.apex.agent.core.tools.ToolErrorCode
-import com.apex.agent.core.tools.ToolMetadata
-import com.apex.agent.core.tools.ToolResult
-import com.apex.agent.core.tools.ToolRisk
-import com.apex.agent.core.tools.ToolSchema
-import com.apex.agent.core.tools.toolSchema
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -16,17 +7,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
 /**
- * `JsonPathLegacy` — query JSON documents with a practical JSONPath subset.
+ * # JSONPath 查询引擎（#171 / #589）
  *
- * Why: agents receive JSON constantly (tool outputs, API responses,
- * settings files). v1's only lever was `TextTransform`'s pretty-printer —
- * extracting `store.book[2].title` meant the model had to *re-print* the
- * whole document and eyeball it, burning context on every hop. This tool
- * makes extraction a single deterministic call.
+ * 宿主是 `builtin/merged/JsonTool`（op=query）：旧入口 `JsonPathLegacy`
+ * 工具类已随 #589 删除（合并工具复制了它的操作面），本文件保留被复用的
+ * 段求值器（[JsonPathEngine.evaluate]）与路径模型/解析器/过滤器，语义零漂移。
  *
- * Supported syntax (deliberately a subset — the full JSONPath spec has
+ * Supported syntax（deliberately a subset — the full JSONPath spec has
  * corners no model needs, and every unsupported corner is an error the
- * model can read):
+ * model can read）:
  *
  * ```
  * $                 root (optional prefix)
@@ -41,76 +30,13 @@ import kotlinx.serialization.json.doubleOrNull
  *                  values: numbers, "strings", true/false, null
  * ```
  *
- * Output: single match → compact JSON; multiple → one JSON array (one
- * element per line when human-readable). No match → structured NOT_FOUND
- * with the path echoed, so the model can correct the path instead of
- * guessing.
+ * No match → empty list（宿主渲染为结构化 NOT_FOUND，回显 path，让模型
+ * 改路径而不是瞎猜）。
  */
-class JsonPathTool : BaseTool(
-    id = "JsonPathLegacy",
-    name = "JSON Path Query",
-    description = """
-        Query a JSON document with JSONPath and return matching values.
-        Syntax: $.a.b, ..recursive, [0] / [-1] index, [1:3] slice, [0,2] union,
-        [*] wildcard, [?(@.price<10)] filter (== != < <= > >= && ||).
-        Input: {"json": "<JSON text>", "path": "$.store.book[0].title"}
-        A single match returns compact JSON; multiple matches return a JSON array.
-    """.trimIndent(),
-    declaredSchema = toolSchema {
-        string("json", required = true, description = "The JSON document to query (raw text)")
-        string("path", required = true, description = "JSONPath expression, e.g. \$.store.book[?(@.price<10)].title")
-    }
-) {
-    override fun buildMetadata(): ToolMetadata = ToolMetadata.meta(id) {
-        category(ToolCategory.UTILITY)
-        risk(ToolRisk.LOW)
-        tag("json", "query", "extract", "path")
-    }
-
-    override suspend fun executeStructured(arguments: String): ToolResult {
-        val args = when (val parsed = ToolArguments.of(arguments)) {
-            is ToolArguments.ParseOutcome.Ok -> parsed.args
-            is ToolArguments.ParseOutcome.Bad -> return parsed.result
-        }
-        val jsonText = args.requireString("json")
-        val path = args.requireString("path")
-
-        val root = try {
-            Json.parseToJsonElement(jsonText)
-        } catch (e: Exception) {
-            return ToolResult.invalid(
-                field = "json",
-                message = "'json' is not valid JSON: ${e.message?.take(120)}"
-            )
-        }
-
-        val segments = try {
-            JsonPathParser.parse(path)
-        } catch (e: JsonPathSyntaxException) {
-            return ToolResult.invalid("path", e.message ?: "invalid JSONPath", "supported: \$.a.b, ..name, [0], [1:3], [0,2], [*], [?(@.x<10)]")
-        }
-
-        val matches = evaluate(root, segments)
-        if (matches.isEmpty()) {
-            return ToolResult.fail(
-                ToolErrorCode.NOT_FOUND,
-                "no match for path '$path'"
-            )
-        }
-        return ToolResult.ok(renderMatches(matches))
-    }
-
-    /** Render matched values: single → compact; multiple → per-line JSON array. */
-    private fun renderMatches(matches: List<JsonElement>): String = when (matches.size) {
-        1 -> matches[0].toString()
-        else -> JsonArray(matches).let { array ->
-            // One element per line keeps multi-match output scannable in chat UI.
-            array.joinToString(prefix = "[\n  ", separator = ",\n  ", postfix = "\n]")
-        }
-    }
+internal object JsonPathEngine {
 
     /** Evaluate parsed segments against [root]; breadth-first over candidates. */
-    internal fun evaluate(root: JsonElement, segments: List<PathSegment>): List<JsonElement> {
+    fun evaluate(root: JsonElement, segments: List<PathSegment>): List<JsonElement> {
         var current = listOf(root)
         for (segment in segments) {
             val next = mutableListOf<JsonElement>()

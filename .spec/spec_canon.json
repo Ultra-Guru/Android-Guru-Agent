@@ -4,18 +4,18 @@
   "baseline_commit": "90505e0ac40bf38c9809aed8eebbf1c5ba0e299a",
   "purpose": "口径单一真源（Spec Canon）：仓库所有对外口径数字的唯一出处。README / 徽章 / changelog / GitHub About 里出现的口径，必须能在本文件或仓库事实（.changelog/released、.github/workflows）中找到唯一出处；改本文件必须走 PR 评审。校验入口：scripts/check_spec_canon.py（quality-gate.yml 门禁执行）。",
   "numbers": {
-    "static_tool_count": 238,
+    "static_tool_count": 228,
     "core_tool_count": 77,
-    "planner_visible_tool_count": 228,
+    "planner_visible_tool_count": 48,
     "browser_tool_count": 41,
-    "compat_alias_count": 14
+    "compat_alias_count": 4
   },
   "number_semantics": {
-    "static_tool_count": "静态注册工具总数（含 14 个兼容别名，不含 MCP Mcp{Server}{Tool} / 技能 / 插件动态注册）。README 徽章、正文、工具全景表合计与 About 描述共用这一个口径；推导来源是 README 工具全景表 14 个能力域分项之和。",
+    "static_tool_count": "静态注册工具总数（含 4 个兼容别名，不含 MCP Mcp{Server}{Tool} / 技能 / 插件动态注册）。README 徽章、正文、工具全景表合计与 About 描述共用这一个口径；推导来源是 README 工具全景表 14 个能力域分项之和。#589：#171 四族合并的 10 个旧工具类删除后由 238 下调。",
     "core_tool_count": "常驻 CORE 工具数（工具系统 V4 渐进披露基线，77 个 CORE 常驻、按需展开）。",
-    "planner_visible_tool_count": "规划提示词注入的可见工具数上限口径（fix-context-budget-real-accounting 收敛后的预算），【不是】静态注册总数——两个量语义不同，禁止混用、禁止强行统一成同一个数。",
+    "planner_visible_tool_count": "规划提示词工具清单的条数预算上限（ToolRequestBudget.MAX_TOOLS；#826/#957 收敛后与请求侧同口径）——#589 重锚：旧值 228 是 #826 时的注册表快照，与删除 10 工具后的 static_tool_count=228 撞号（C14 禁相等），改锚代码真源。不是静态注册总数，两个量语义不同，禁止混用。",
     "browser_tool_count": "browser_* 浏览器工具族数量（工具全景表「浏览器自动化」分项）。",
-    "compat_alias_count": "旧工具 id 兼容别名数量（注册但不下发，ToolTierPolicy.LEGACY_ALIAS_IDS）。",
+    "compat_alias_count": "旧工具 id 兼容别名数量（注册但不下发，ToolTierPolicy.LEGACY_ALIAS_IDS）。#589：#171 四族合并的 10 个 *Legacy id 已随类删除，仅剩 4 个 Terminal*Legacy。",
     "test_case_count_note": "测试用例数（372 → 5,434 之类）属于时间漂移快照，不进 canon——README 只需同一时刻自洽，不锁历史数字。"
   },
   "invariants": {
@@ -41,14 +41,14 @@
     "note": "README「版本口径」行里的 源码基线 versionName 与 versionCode 以 app/build.gradle.kts 源码值为唯一出处（findProperty 回退值），README 只允许等值复述。"
   },
   "github_about": {
-    "description_must_contain": "238 tools",
-    "sync_hint": "gh api -X PATCH repos/Ultra-Guru/Android-Guru-Agent -f description=\"… 238 tools …\"（一次性维护动作，见 docs/spec-canon.md；CI 只读校验，绝不自动改写）"
+    "description_must_contain": "228 tools",
+    "sync_hint": "gh api -X PATCH repos/Ultra-Guru/Android-Guru-Agent -f description=\"… 228 tools …\"（一次性维护动作，见 docs/spec-canon.md；CI 只读校验，绝不自动改写）"
   },
   "banned_readme_literals": [
     "230+",
     "230%2B"
   ],
-  "banned_literal_reason": "工具数旧口径的模糊写法（230+）曾是三套口径之一；工具数现在锁 static_tool_count=238，出现这些字面量即为未同步残留。",
+  "banned_literal_reason": "工具数旧口径的模糊写法（230+）曾是三套口径之一；工具数现在锁 static_tool_count=228（#589 删除 10 个旧工具类后），出现这些字面量即为未同步残留。",
   "migration": {
     "p0": "（当天）交付三件套 + README 首次同步 + 一次性 PATCH About 描述；门禁带 --warn-description 跑一周防误伤。",
     "p1": "（一周内）去掉 --warn-description；release.yml 消费片段后校验自动生效。",

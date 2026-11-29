@@ -21,7 +21,8 @@ import kotlin.math.floor
  * `random` — 随机/UUID 六合一工具（#171 四族合并）。
  *
  * 合并自 `UuidGenerateLegacy`（v4/v7）与 `RandomGenerateLegacy`（int/float/string/pick）
- * （#171）。旧工具保留注册；旧 id 进 LEGACY_ALIAS_IDS 不再下发。
+ * （#171）。旧工具类已随 #589 删除；旧 snake_case id 经 ToolIdAliases 归一到
+ * 本入口。
  *
  * Why: 模型不能"掷骰子"——让它编随机数/UUID，得到的都是有模式的伪随机
  * （UUID 看似合法实则碰撞）。真随机必须来自运行时。合并后单 schema 覆盖

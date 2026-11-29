@@ -10,7 +10,7 @@ package com.apex.agent.core.tools
  * id with the few closest ids:
  *
  * ```
- * Error: Tool 'regex_extact' not found. Did you mean: RegexExtractLegacy?
+ * Error: Tool 'regex_extact' not found. Did you mean: Regex?
  * ```
  *
  * [ToolSuggester] implements the matching: bounded Levenshtein distance

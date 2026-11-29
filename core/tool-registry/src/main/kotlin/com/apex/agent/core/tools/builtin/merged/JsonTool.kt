@@ -10,8 +10,8 @@ import com.apex.agent.core.tools.ToolResult
 import com.apex.agent.core.tools.ToolRisk
 import com.apex.agent.core.tools.ToolSchema
 import com.apex.agent.core.tools.builtin.BaseTool
+import com.apex.agent.core.tools.builtin.JsonPathEngine
 import com.apex.agent.core.tools.builtin.JsonPathSyntaxException
-import com.apex.agent.core.tools.builtin.JsonPathTool
 import com.apex.agent.core.tools.builtin.JsonPathParser
 import com.apex.agent.core.tools.builtin.flexibleArray
 import com.apex.agent.core.tools.toolSchema
@@ -31,14 +31,14 @@ import kotlinx.serialization.json.jsonPrimitive
  * `json` — JSON 四合一工具（#171 四族合并）。
  *
  * 合并自 `JsonPathLegacy`（查询）与 `JsonTransformLegacy`（七操作重塑）（#171），
- * 并补齐 validate / format 两个零依赖高频操作。旧工具保留注册；旧 id 进
- * LEGACY_ALIAS_IDS。
+ * 并补齐 validate / format 两个零依赖高频操作。旧工具类已随 #589 删除
+ * （旧 snake_case id 经 ToolIdAliases 归一到本入口）。
  *
  * Why: agent 每天接收大量 JSON（工具输出、API 响应、配置）。查一个字段、
  * 换一个形状、验一段文本、美化一段输出，此前要分别打开 JsonPathLegacy /
  * JsonTransformLegacy / TextTransform 三个 schema。合并后单入口，`op` 一词
  * 区分；查询引擎与重塑管线直接复用旧工具的核心实现（抽出的
- * [JsonTransformOps] 与 JsonPathTool 的段求值器），语义零漂移。
+ * [JsonTransformOps] 与 [JsonPathEngine] 的段求值器），语义零漂移。
  *
  * Operations（`op` 参数）：
  * - `query`     — JSONPath 查询（`$.a.b`、`..name`、`[0]`/`[-1]`、`[1:3]`、
@@ -82,8 +82,8 @@ class JsonTool : BaseTool(
         annotations(ToolAnnotations.readOnly())
     }
 
-    /** 查询引擎复用 JsonPathTool 的段求值器（同模块 internal，语义同源）。 */
-    private val pathEngine = JsonPathTool()
+    /** 查询引擎复用 [JsonPathEngine] 的段求值器（同模块 internal，语义同源，#589 起为唯一宿主）。 */
+    private val pathEngine = JsonPathEngine
 
     override suspend fun executeStructured(arguments: String): ToolResult {
         val args = when (val parsed = ToolArguments.of(arguments)) {

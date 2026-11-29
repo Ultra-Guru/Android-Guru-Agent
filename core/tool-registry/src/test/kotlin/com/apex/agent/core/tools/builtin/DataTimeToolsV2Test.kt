@@ -22,9 +22,8 @@ import org.junit.Test
 /**
  * JUnit4 tests for the second wave of Tool System v2 builtins:
  * [CsvQueryTool] (CsvQuery), [BaseConvertTool] (BaseConvert),
- * [StringDistanceTool] (StringDistance), [RandomGenerateTool] (RandomGenerateLegacy),
- * [CronTool] (CronNextLegacy), [DurationConvertTool] (DurationConvertLegacy),
- * [UnitConvertTool] (UnitConvert) and [XmlExtractTool] (XmlExtract).
+ * [StringDistanceTool] (StringDistance), [UnitConvertTool] (UnitConvert)
+ * and [XmlExtractTool] (XmlExtract).
  *
  * Conventions (mirroring DefaultToolExecutorStreamingTest):
  * - JUnit4 (`org.junit.Test` / `org.junit.Assert`);
@@ -33,17 +32,17 @@ import org.junit.Test
  *   `Error:`-prefixed output plus structured error code / field through
  *   [StructuredAgentTool.executeStructured].
  *
- * Determinism: CronNextLegacy always pins `from` to a fixed instant and zone UTC;
- * RandomGenerateLegacy reproducibility uses a fixed seed; everything else is pure.
+ * Determinism: every assertion is pure (no wall clock, no RNG).
+ *
+ * #589：RandomGenerateLegacy / CronNextLegacy / DurationConvertLegacy 的用例
+ * 已随旧工具类删除 —— 操作面的回归由 merged/RandomToolTest / TimeToolTest
+ *（#171 合并工具单测，cron/duration 固定时刻与固定 seed 语义同源）承接。
  */
 class DataTimeToolsV2Test {
 
     private val csvQuery = CsvQueryTool()
     private val baseConvert = BaseConvertTool()
     private val distance = StringDistanceTool()
-    private val random = RandomGenerateTool()
-    private val cron = CronTool()
-    private val duration = DurationConvertTool()
     private val unitConvert = UnitConvertTool()
     private val xml = XmlExtractTool()
 
@@ -73,8 +72,6 @@ class DataTimeToolsV2Test {
 
     private val CSV_BASIC = "name,price\nAda,12\nAlan,8\nBob,15"
     private val CSV_SCORE = "name,score\nA,3\nB,1\nC,2"
-
-    private val RUN_EPOCH = Regex("run \\d+: (\\d+)")
 
     private val RSS = """
         <rss version="2.0">
@@ -292,219 +289,6 @@ class DataTimeToolsV2Test {
         val out = run(distance, jsonArgs("text1" to "", "text2" to ""))
         assertTrue(out.contains("distance: 0"))
         assertTrue(out.contains("similarity: 1.0"))
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    // RandomGenerateLegacy
-    // ═══════════════════════════════════════════════════════════
-
-    @Test
-    fun `RandomGenerateLegacy ints stay within the inclusive range`() = runTest {
-        val out = run(random, jsonArgs("type" to "int", "min" to 1, "max" to 6, "count" to 100))
-        val values = out.lines().map { it.toInt() }
-        assertEquals(100, values.size)
-        assertTrue(values.all { it in 1..6 })
-    }
-
-    @Test
-    fun `RandomGenerateLegacy unique ints are distinct`() = runTest {
-        val out = run(random, jsonArgs("type" to "int", "min" to 1, "max" to 5, "count" to 5, "unique" to true))
-        val values = out.lines().map { it.toInt() }
-        assertEquals(5, values.size)
-        assertEquals(5, values.distinct().size)
-        assertTrue(values.all { it in 1..5 })
-    }
-
-    @Test
-    fun `RandomGenerateLegacy unique beyond range capacity is an error`() = runTest {
-        val args = jsonArgs("type" to "int", "min" to 1, "max" to 2, "count" to 5, "unique" to true)
-        val out = run(random, args)
-        assertTrue(out.startsWith("Error:"))
-        assertTrue(out.contains("unique"))
-        val result = structured(random, args)
-        assertEquals(ToolErrorCode.INVALID_ARGUMENT, result.error?.code)
-        assertEquals("count", result.error?.field)
-    }
-
-    @Test
-    fun `RandomGenerateLegacy alnum string matches length and charset`() = runTest {
-        val out = run(random, jsonArgs("type" to "string", "length" to 32))
-        val value = out.lines().single()
-        assertEquals(32, value.length)
-        assertTrue(Regex("^[A-Za-z0-9]{32}$").matches(value))
-    }
-
-    @Test
-    fun `RandomGenerateLegacy hex charset stays lowercase hex`() = runTest {
-        val out = run(random, jsonArgs("type" to "string", "length" to 24, "charset" to "hex"))
-        assertTrue(Regex("^[0-9a-f]{24}$").matches(out.lines().single()))
-    }
-
-    @Test
-    fun `RandomGenerateLegacy custom charset uses only the allowed characters`() = runTest {
-        val out = run(random, jsonArgs("type" to "string", "length" to 20, "charset" to "custom", "chars" to "ab"))
-        assertTrue(Regex("^[ab]{20}$").matches(out.lines().single()))
-    }
-
-    @Test
-    fun `RandomGenerateLegacy pick draws from the item list`() = runTest {
-        val out = run(random, jsonArgs("type" to "pick", "items" to listOf("red", "green", "blue"), "count" to 10))
-        val lines = out.lines()
-        assertEquals(10, lines.size)
-        assertTrue(lines.all { it in setOf("red", "green", "blue") })
-    }
-
-    @Test
-    fun `RandomGenerateLegacy pick unique has no duplicates`() = runTest {
-        val out = run(random, jsonArgs("type" to "pick", "items" to listOf("red", "green", "blue"), "count" to 3, "unique" to true))
-        val lines = out.lines()
-        assertEquals(3, lines.size)
-        assertEquals(3, lines.distinct().size)
-    }
-
-    @Test
-    fun `RandomGenerateLegacy same seed reproduces the output`() = runTest {
-        val args = jsonArgs("type" to "int", "min" to 0, "max" to 1000000, "count" to 5, "seed" to 42)
-        val first = run(random, args)
-        val second = run(random, args)
-        assertEquals(first, second)
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    // CronNextLegacy
-    // ═══════════════════════════════════════════════════════════
-
-    @Test
-    fun `CronNextLegacy every fifteen minutes yields evenly spaced runs`() = runTest {
-        val out = run(cron, jsonArgs("expression" to "*/15 * * * *", "from" to "2024-01-01T00:00:00Z", "count" to 4, "zone" to "UTC"))
-        val epochs = out.lines().map { RUN_EPOCH.find(it)!!.groupValues[1].toLong() }
-        assertEquals(4, epochs.size)
-        assertEquals(1704068100L, epochs[0]) // 2024-01-01T00:15:00Z
-        epochs.zipWithNext().forEach { (a, b) -> assertEquals(900L, b - a) }
-    }
-
-    @Test
-    fun `CronNextLegacy weekday schedule lands on a weekday at 0830`() = runTest {
-        val out = run(cron, jsonArgs("expression" to "30 8 * * MON-FRI", "from" to "2024-01-01T00:00:00Z", "count" to 1, "zone" to "UTC"))
-        // 2024-01-01 is a Monday; the first run is that same morning at 08:30.
-        assertTrue(out.contains("2024-01-01T08:30:00Z"))
-    }
-
-    @Test
-    fun `CronNextLegacy impossible february thirty-first reports no occurrence`() = runTest {
-        val args = jsonArgs("expression" to "0 0 31 2 *", "from" to "2024-01-01T00:00:00Z", "zone" to "UTC")
-        val out = run(cron, args)
-        assertTrue(out.startsWith("Error:"))
-        assertTrue(out.contains("no occurrence"))
-        assertEquals(ToolErrorCode.NOT_FOUND, structured(cron, args).error?.code)
-    }
-
-    @Test
-    fun `CronNextLegacy daily at 0405 fires each day`() = runTest {
-        val out = run(cron, jsonArgs("expression" to "5 4 * * *", "from" to "2024-01-01T00:00:00Z", "count" to 3, "zone" to "UTC"))
-        val lines = out.lines()
-        assertEquals(3, lines.size)
-        lines.forEach { assertTrue(it.contains("T04:05:00Z")) }
-        assertTrue(lines[0].contains("2024-01-01"))
-        assertTrue(lines[2].contains("2024-01-03"))
-    }
-
-    @Test
-    fun `CronNextLegacy explain produces human readable text`() = runTest {
-        val out = run(cron, jsonArgs("expression" to "30 8 * * MON-FRI", "operation" to "explain"))
-        assertTrue(out.isNotBlank())
-        assertTrue(out.contains("Runs"))
-        assertTrue(out.contains("08:30"))
-        assertTrue(out.contains("Monday through Friday"))
-    }
-
-    @Test
-    fun `CronNextLegacy validate flags an out-of-range minute`() = runTest {
-        val args = jsonArgs("expression" to "61 * * * *", "operation" to "validate")
-        val out = run(cron, args)
-        assertTrue(out.startsWith("Error:"))
-        assertTrue(out.contains("minute"))
-        val result = structured(cron, args)
-        assertEquals(ToolErrorCode.INVALID_ARGUMENT, result.error?.code)
-        assertEquals("expression", result.error?.field)
-    }
-
-    @Test
-    fun `CronNextLegacy validate accepts a valid expression`() = runTest {
-        val out = run(cron, jsonArgs("expression" to "30 8 * * MON", "operation" to "validate"))
-        assertEquals("valid", out)
-    }
-
-    @Test
-    fun `CronNextLegacy accepts month and weekday names`() = runTest {
-        val jan = run(cron, jsonArgs("expression" to "0 0 1 JAN *", "from" to "2024-01-01T00:00:00Z", "zone" to "UTC"))
-        // Midnight Jan 1st already passed at `from`, so the next January run is in 2025.
-        assertTrue(jan.contains("2025-01-01T00:00:00Z"))
-        val sunday = run(cron, jsonArgs("expression" to "0 0 * * SUN", "from" to "2024-01-01T00:00:00Z", "zone" to "UTC"))
-        assertTrue(sunday.contains("2024-01-07T00:00:00Z"))
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    // DurationConvertLegacy
-    // ═══════════════════════════════════════════════════════════
-
-    @Test
-    fun `DurationConvertLegacy parse one hour thirty minutes`() = runTest {
-        val out = run(duration, jsonArgs("operation" to "parse", "value" to "1h30m"))
-        assertTrue(out.contains("seconds: 5400"))
-        assertTrue(out.contains("milliseconds: 5400000"))
-        assertTrue(out.contains("human: 1h 30m"))
-        assertTrue(out.contains("iso8601: PT1H30M"))
-    }
-
-    @Test
-    fun `DurationConvertLegacy parse two days`() = runTest {
-        val out = run(duration, jsonArgs("value" to "2d"))
-        assertTrue(out.contains("seconds: 172800"))
-    }
-
-    @Test
-    fun `DurationConvertLegacy parse fractional hours`() = runTest {
-        val out = run(duration, jsonArgs("value" to "1.5h"))
-        assertTrue(out.contains("seconds: 5400"))
-    }
-
-    @Test
-    fun `DurationConvertLegacy parse bare seconds`() = runTest {
-        val out = run(duration, jsonArgs("value" to "5400"))
-        assertTrue(out.contains("seconds: 5400"))
-    }
-
-    @Test
-    fun `DurationConvertLegacy parse iso duration`() = runTest {
-        val out = run(duration, jsonArgs("value" to "PT1H30M"))
-        assertTrue(out.contains("seconds: 5400"))
-    }
-
-    @Test
-    fun `DurationConvertLegacy format 90061 seconds humanizes`() = runTest {
-        val out = run(duration, jsonArgs("operation" to "format", "value" to "90061"))
-        assertEquals("1d 1h 1m 1s", out)
-    }
-
-    @Test
-    fun `DurationConvertLegacy format zero is zero seconds`() = runTest {
-        val out = run(duration, jsonArgs("operation" to "format", "value" to "0"))
-        assertEquals("0s", out)
-    }
-
-    @Test
-    fun `DurationConvertLegacy compare reports difference and ratio`() = runTest {
-        val out = run(duration, jsonArgs("operation" to "compare", "value" to "1h", "value2" to "30m"))
-        assertTrue(out.contains("difference: 30m"))
-        // P3-i（formatDecimal 整数补 ".0" 语义）修复后，整数比值输出 "2.0" 而非 "2"
-        assertTrue(out.lines().any { it == "ratio: 2.0" })
-    }
-
-    @Test
-    fun `DurationConvertLegacy negative difference carries a leading sign`() = runTest {
-        val out = run(duration, jsonArgs("operation" to "compare", "value" to "30m", "value2" to "1h"))
-        assertTrue(out.contains("difference: -30m"))
     }
 
     // ═══════════════════════════════════════════════════════════
