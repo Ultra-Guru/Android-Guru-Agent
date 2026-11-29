@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -490,13 +491,13 @@ private fun SettingsPageRouter(
         "appearance.background" -> SettingsLeafColumn {
             BackgroundSection(agent, onAgent)
         }
-        "appearance.notifications" -> SettingsLeafColumn {
-            NotificationsPage(agent, onAgent)
-        }
+        "appearance.notifications" -> NotificationsPage(agent, onAgent)
         // ═══ services:扩展与服务 ═══
         "services.github" -> SettingsLeafColumn { GithubSettingsSection(viewModel) }
         "services.search" -> SearchLocalPage()
-        "services.memory" -> SettingsLeafColumn { MemoryCaptureSection(agent, onAgent) }
+        // 自包装页（内部已是 SettingsLeafColumn）：路由层不再二次包裹，否则
+        // 双层 verticalScroll 会让内层收到 Infinity 高度直接崩溃。
+        "services.memory" -> MemoryCaptureSection(agent, onAgent)
         // 新增页(§4.6):暴露既有 extensionAutoSync 字段(marketLinks 入口 PR4)
         "services.extensions" -> SettingsLeafColumn {
             SectionCard(
@@ -531,7 +532,8 @@ private fun SettingsPageRouter(
         "services.keepAlive" -> TerminalServicePage(agent, onAgent)
         // ═══ system:数据与系统 ═══
         "system.backup" -> SettingsLeafColumn { BackupSection() }
-        "system.update" -> SettingsLeafColumn { UpdatePage(agent, onAgent) }
+        // 自包装页：UpdatePage 内部已是 SettingsLeafColumn，路由层直接调用。
+        "system.update" -> UpdatePage(agent, onAgent)
         // 新增页(§4.3;PR4 起为压缩/限速的**唯一**挂载点,原页跳转收口)
         "system.diagnostics" -> SettingsLeafColumn {
             CompressionSection(agent, onAgent)
@@ -564,29 +566,33 @@ private fun EmptyProfileHint() {
     )
 }
 
-/** 服务商与角色页：两个入口卡（对话框触发器集中在 setup 卡之外的独立叶子）。 */
+/**
+ * 服务商与角色页：两个入口卡（对话框触发器集中在 setup 卡之外的独立叶子）。
+ *
+ * 注意：本页是 `model.connection` 叶子里的**一段内容**，不是独立页面 ——
+ * 由调用方 [SettingsLeafColumn] 提供滚动与 16dp 内边距，自身不再开滚动容器
+ * （否则同页拼出双层 verticalScroll，内层被 Infinity 量测即崩溃）。
+ */
 @Composable
-private fun ProvidersRolesPage(
+private fun ColumnScope.ProvidersRolesPage(
     onManageProviders: () -> Unit,
     onManageRoles: () -> Unit
 ) {
-    SettingsLeafColumn {
-        SectionCard(
-            title = stringResource(R.string.settings_nav_model_providers),
-            icon = Icons.Outlined.Tune
-        ) {
-            Text(
-                stringResource(R.string.settings_providers_roles_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
-            )
-        }
-        Button(onClick = onManageProviders, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.settings_manage_providers))
-        }
-        Button(onClick = onManageRoles, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.settings_manage_roles))
-        }
+    SectionCard(
+        title = stringResource(R.string.settings_nav_model_providers),
+        icon = Icons.Outlined.Tune
+    ) {
+        Text(
+            stringResource(R.string.settings_providers_roles_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline
+        )
+    }
+    Button(onClick = onManageProviders, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_manage_providers))
+    }
+    Button(onClick = onManageRoles, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_manage_roles))
     }
 }
 
