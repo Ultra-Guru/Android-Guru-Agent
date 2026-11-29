@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
 import java.security.MessageDigest
 
 plugins {
@@ -465,7 +466,7 @@ tasks.register("checkBundledRootfs") {
     doLast {
         // CC 安全局部函数：解析逻辑只吃纯值入参，不携脚本引用
         fun parseManifest(path: String): Map<String, String> {
-            val f = java.io.File(path)
+            val f = File(path)
             if (!f.isFile) return emptyMap()
             return f.readLines()
                 .map { it.trim() }
@@ -497,7 +498,7 @@ tasks.register("checkBundledRootfs") {
         val problems = mutableListOf<String>()
         for (abi in required.sorted()) {
             val expected = manifest.getValue(abi)
-            val f = java.io.File(rootfsJniLibsBaseCc, "$abi/libubuntu-rootfs.so")
+            val f = File(rootfsJniLibsBaseCc, "$abi/libubuntu-rootfs.so")
             if (!f.isFile) {
                 problems += "$abi: 档案缺失（${f.absolutePath}）"
                 continue
@@ -538,7 +539,7 @@ tasks.register("warnBundledRootfs") {
     doLast {
         // CC 安全局部函数：解析逻辑只吃纯值入参，不携脚本引用（同 checkBundledRootfs）
         fun parseManifest(path: String): Map<String, String> {
-            val f = java.io.File(path)
+            val f = File(path)
             if (!f.isFile) return emptyMap()
             return f.readLines()
                 .map { it.trim() }
@@ -559,7 +560,7 @@ tasks.register("warnBundledRootfs") {
         val required = if (rootfsNarrowAbiCc == null) manifest.keys
             else manifest.keys.intersect(rootfsNarrowAbiCc.toSet()).ifEmpty { manifest.keys }
         val missing = required.filter { abi ->
-            !java.io.File(rootfsJniLibsBaseCc, "$abi/libubuntu-rootfs.so").isFile
+            !File(rootfsJniLibsBaseCc, "$abi/libubuntu-rootfs.so").isFile
         }
         if (missing.isNotEmpty()) {
             logger.warn(
@@ -590,7 +591,7 @@ tasks.register("checkReleaseSigningCredentials") {
     val keystoreFileCc = file(releaseKeystorePath).absolutePath
     doLast {
         val problems = mutableListOf<String>()
-        if (!java.io.File(keystoreFileCc).isFile) {
+        if (!File(keystoreFileCc).isFile) {
             problems += "keystore 文件不存在：$releaseKeystorePath（设 APEX_KEYSTORE_FILE 或 -PapexKeystoreFile）"
         }
         if (releaseStorePassword.isNullOrBlank()) {
