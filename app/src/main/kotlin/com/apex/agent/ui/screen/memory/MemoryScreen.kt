@@ -70,6 +70,7 @@ import com.apex.memkit.graph.screen.rememberMemoryGraphState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 记忆页（记忆页 v3 全面完善）。
@@ -744,7 +745,7 @@ private fun StatsBlock(
 private fun PrivacyNotice() {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_TINT),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)

@@ -173,7 +173,8 @@ internal fun glassPalette(style: GlassStyle, accent: Color): GlassPalette {
                 alpha = style.scrimAlpha * 0.6f + style.specularAlpha * 0.8f
             ),
             // #269 豁免说明：玻璃体系的白高光是物理语义 —— 光照在玻璃上的
-            // 镜面反射就是白色，与主题明暗无关（刻意设计，非漏网）。
+            // 镜面反射就是白色，与主题明暗无关（刻意设计，非漏网）；
+            // Black 同理是投影的物理语义（阴影即黑）。
             edgeColor = Color.White.copy(alpha = style.edgeAlpha),
             shadowColor = Color.Black.copy(alpha = 0.30f)
         )
@@ -187,6 +188,9 @@ internal fun glassPalette(style: GlassStyle, accent: Color): GlassPalette {
             frostBase = scheme.surfaceVariant.copy(
                 alpha = (style.scrimAlpha + 0.10f).coerceAtMost(1f)
             ),
+            // #269 豁免说明（浅色档同深色档）：白霜/白高光是玻璃的物理
+            // 光语义（乳白磨砂 + 受光边缘），黑是投影物理语义 —— 刻意非
+            // 语义色，不接主题槽。
             frostLift = Color.White.copy(alpha = style.specularAlpha * 1.6f + 0.20f),
             edgeColor = Color.White.copy(alpha = style.edgeAlpha * 1.3f + 0.07f),
             // 白天投影更淡：白底上重阴影显脏
@@ -249,7 +253,9 @@ internal data class PalePalette(
 
 /**
  * 当前主题下的浅白玻璃调色板（§6.3 表格逐项落地）。跟随 Dynamic Color /
- * 预设强调色 —— 光晕从 colorScheme 派生，霜面用固定色相保证跨主题一致。
+ * 预设强调色 —— 光晕从 colorScheme 派生，霜面用固定色相保证跨主题一致
+ * （F3F5FF / E9EDFF / F2F5FF 系材质固定色相，#268 例外：非语义状态色，
+ * 是玻璃材质的「乳白霜面」物理观感，跨主题刻意不变）。
  */
 @Composable
 internal fun palePalette(): PalePalette {
@@ -264,13 +270,14 @@ internal fun palePalette(): PalePalette {
             glowA = scheme.primary.copy(alpha = 0.22f),
             glowB = scheme.tertiary.copy(alpha = 0.18f),
             glowC = scheme.secondary.copy(alpha = 0.16f),
-            sheen = Color.White.copy(alpha = 0.14f),
+            sheen = Color.White.copy(alpha = 0.14f), // 白扫掠光带：物理光语义（#269 豁免）
             // 深色下光眼用白热（白高光物理语义，#269 同款豁免说明）
             eye = Color.White.copy(alpha = 0.85f)
         )
     } else {
         PalePalette(
             // 浅色：乳白磨砂（霜面 alpha 上限 0.72 —— NFR-6 对比度的上限钳）
+            // 乳白霜面 + 白扫掠光带：#269 物理光语义豁免（同深色档说明）
             frostTop = Color.White.copy(alpha = 0.72f),
             frostBottom = Color(0xFFF2F5FF).copy(alpha = 0.52f),
             glowA = scheme.primary.copy(alpha = 0.13f),

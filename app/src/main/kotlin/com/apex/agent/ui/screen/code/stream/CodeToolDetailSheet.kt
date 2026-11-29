@@ -330,6 +330,8 @@ private fun TerminalDetailBody(
     }
     Surface(
         shape = RoundedCornerShape(10.dp),
+        // #268 例外（终端配色板族）：原始输出体刻意保持终端观感（恒定深底
+        // + 浅灰等宽字，与 STREAM_BG 同源），非主题表面 —— 不走语义槽
         color = Color(0xFF101418),
         modifier = Modifier
             .fillMaxWidth()

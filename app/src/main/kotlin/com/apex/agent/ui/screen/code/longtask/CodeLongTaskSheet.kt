@@ -71,6 +71,7 @@ import com.apex.agent.core.code.longtask.LongTaskStatus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.apex.agent.ui.theme.AppAlpha
 
 /** 任务列表状态过滤（null = 全部）。 */
 private enum class TaskStatusFilter(val status: LongTaskStatus?) {
@@ -614,7 +615,7 @@ private fun CheckpointTimeline(record: LongTaskRecord) {
 private fun CheckpointCard(checkpoint: LongTaskCheckpoint, elapsedMs: Long) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppAlpha.SURFACE_SOFT),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -694,7 +695,7 @@ private fun MagnitudeBadge(record: LongTaskRecord) {
 
 @Composable
 private fun Badge(label: String, color: Color) {
-    Surface(shape = RoundedCornerShape(4.dp), color = color.copy(alpha = 0.12f)) {
+    Surface(shape = RoundedCornerShape(4.dp), color = color.copy(alpha = AppAlpha.ACCENT_TINT)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,

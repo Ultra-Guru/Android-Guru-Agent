@@ -29,6 +29,7 @@ import com.apex.agent.ui.screen.settings.codingRoles
 import com.apex.agent.ui.screen.settings.duplicateForEditing
 import com.apex.agent.ui.screen.settings.withRoleRemoved
 import com.apex.agent.ui.screen.settings.withRoleUpserted
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * ═══ 模板工坊 Coding 页签 —— 专家角色区 ═══
@@ -113,7 +114,7 @@ private fun CodingRoleRow(
             containerColor = if (isActive) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        border = if (isActive) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null
+        border = if (isActive) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.BORDER_WEAK)) else null
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

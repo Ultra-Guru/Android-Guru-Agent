@@ -256,7 +256,10 @@ fun BrandLogo(
     }
 }
 
-/** 渐变底上的白色品牌首字母（字号随图标尺寸缩放）。 */
+/** 渐变底上的白色品牌首字母（字号随图标尺寸缩放）。
+ * （#269 豁免：底是各服务商品牌渐变（任意色相），白字是通用高对比前景 ——
+ * 无对应主题槽，刻意非语义色。）
+ */
 @Composable
 private fun BrandInitial(initial: String, size: Dp) {
     Text(

@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 浏览器式标签条（设置页面完全重构第二阶段）。
@@ -91,7 +92,7 @@ private fun SettingsTabChip(
         // 顶圆角、底直角：激活标签与下方内容区视觉连成一体（浏览器 tab 语言）
         shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
         color = if (active) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+            MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
         },

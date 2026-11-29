@@ -57,6 +57,7 @@ import com.apex.agent.ui.theme.CodingPart
 import com.apex.agent.ui.theme.LocalExtendedColors
 import androidx.compose.foundation.layout.PaddingValues
 import kotlinx.coroutines.delay
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Rikka Tool Block — Rikka 风格的工具调用聚合块
@@ -324,7 +325,7 @@ internal fun RikkaToolRow(
                         )
                     else -> Surface(
                         shape = RoundedCornerShape(7.dp),
-                        color = style.color.copy(alpha = 0.14f)
+                        color = style.color.copy(alpha = AppAlpha.ICON_TINT)
                     ) {
                         Icon(
                             imageVector = style.icon,

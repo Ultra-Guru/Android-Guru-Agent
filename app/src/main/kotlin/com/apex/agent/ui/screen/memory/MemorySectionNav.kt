@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 分区导航条（记忆页 v3）—— 列表视图顶部的粘性芯片行。
@@ -100,7 +101,7 @@ internal fun MemorySectionNavRow(
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppAlpha.SURFACE_SOFT),
                 ),
             )
         }

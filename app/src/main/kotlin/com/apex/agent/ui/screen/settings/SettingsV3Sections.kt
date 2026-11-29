@@ -54,6 +54,7 @@ import com.apex.agent.ui.theme.accentSwatchColor
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 设置页 v3 扩展分区（Task 2-S4；Agent 模式移除后只保留 Coding 工位
@@ -253,6 +254,7 @@ private fun UiStyleOptionCard(
                 }
             } else {
                 // 玻璃预览：白色斜向光带（玻璃受光的标志性语言）
+                // （#269 豁免：白受光带是物理光语义，非界面前景色）
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -276,7 +278,7 @@ private fun UiStyleOptionCard(
                         .padding(6.dp)
                         .size(16.dp)
                         .background(
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                            MaterialTheme.colorScheme.surface.copy(alpha = AppAlpha.SURFACE_SOLID),
                             CircleShape
                         )
                         .padding(2.dp)

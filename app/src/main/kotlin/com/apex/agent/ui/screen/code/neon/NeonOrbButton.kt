@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apex.agent.R
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * ═══ 功能聚合 mini 图标 + 功能聚合面板（Coding 输入栏）═══
@@ -382,13 +383,14 @@ private fun NeonOrbIcon(
             } else {
                 drawCircle(color = neutral.copy(alpha = 0.30f), radius = radius, center = center)
                 drawCircle(
-                    color = neutral.copy(alpha = 0.85f),
+                    color = neutral.copy(alpha = AppAlpha.PULSE_IDLE),
                     radius = radius * 0.93f,
                     center = center,
                     style = Stroke(width = radius * 0.13f)
                 )
             }
-            // 高光点（玻璃质感的最小暗示）
+            // 高光点（玻璃质感的最小暗示）—— #269 豁免：白高光是镜面反射的
+            // 物理语义（同 GlassStyle 白高光），刻意非语义色
             drawCircle(
                 color = Color.White.copy(alpha = if (active) 0.5f else 0.28f),
                 radius = radius * 0.15f,

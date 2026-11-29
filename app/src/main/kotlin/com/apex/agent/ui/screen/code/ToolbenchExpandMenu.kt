@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 工具台面板 —— 展开菜单收编的五件套（2026-10 用户规格：工作区/模型/
@@ -99,7 +100,7 @@ fun ToolbenchExpandButton(
             .clip(CircleShape)
             .background(
                 color = if (menuOpen || activePanel != null || anyActive) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 },

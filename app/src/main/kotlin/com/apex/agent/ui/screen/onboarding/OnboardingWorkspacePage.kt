@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 新手引导第 4 页 —— 配置工作区（引导序号 8，可跳过）。
@@ -158,7 +159,7 @@ internal fun OnboardingWorkspacePage(
                 MaterialTheme.colorScheme.surfaceContainer
             },
             border = if (mode == WorkspaceScopes.FOLDER) {
-                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.BORDER_WEAK))
             } else null,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -207,7 +208,7 @@ internal fun OnboardingWorkspacePage(
                     Spacer(Modifier.height(12.dp))
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT_FAINT)
                     ) {
                         Text(
                             stringResource(R.string.onboarding_ws_current_folder, folderName),
@@ -272,7 +273,7 @@ private fun WorkspaceOptionCard(
             MaterialTheme.colorScheme.surfaceContainer
         },
         border = if (selected) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.BORDER_WEAK))
         } else null,
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick

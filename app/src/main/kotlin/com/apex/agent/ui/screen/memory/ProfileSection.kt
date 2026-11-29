@@ -43,6 +43,7 @@ import com.apex.agent.R
 import com.apex.agent.ui.screen.memory.profile.ProfileAspect
 import com.apex.agent.ui.screen.memory.profile.ProfileAspectEntry
 import com.apex.agent.ui.screen.memory.profile.UserProfileItem
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 「用户画像」分区 —— 跨会话五维度长期特征的可见性与管理入口。
@@ -338,7 +339,7 @@ private fun ProfileAspectBadge(aspect: ProfileAspect) {
     }
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.14f)
+        color = color.copy(alpha = AppAlpha.ICON_TINT)
     ) {
         Text(
             stringResource(profileAspectLabelRes(aspect)),

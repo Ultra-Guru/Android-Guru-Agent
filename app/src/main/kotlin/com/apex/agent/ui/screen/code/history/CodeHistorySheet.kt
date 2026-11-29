@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.apex.agent.ui.theme.AppAlpha
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Coding 历史对话面板（ModalBottomSheet）+ 工作区条入口按钮。
@@ -233,7 +234,7 @@ private fun CodeHistoryRow(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Surface(
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ICON_TINT),
                 shape = CircleShape,
                 modifier = Modifier.size(26.dp)
             ) {

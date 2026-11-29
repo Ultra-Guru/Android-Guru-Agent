@@ -57,6 +57,7 @@ import com.apex.agent.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 新手引导第 3 页 —— 权限全量引导（v2）。
@@ -163,7 +164,7 @@ internal fun OnboardingPermissionsPage() {
         if (applicable.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT_FAINT)
             ) {
                 Text(
                     stringResource(
@@ -373,7 +374,7 @@ private fun StepStatusPill(text: String?, accent: Color) {
     if (text == null) return
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = accent.copy(alpha = 0.14f)
+        color = accent.copy(alpha = AppAlpha.ICON_TINT)
     ) {
         Text(
             text,

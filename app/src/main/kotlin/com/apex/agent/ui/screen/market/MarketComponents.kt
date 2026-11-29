@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +38,10 @@ import com.apex.agent.R
 import com.apex.agent.ui.component.EmptyState
 import com.apex.agent.ui.component.ReliabilityTier
 import com.apex.agent.ui.component.reliabilityTierOf
+import com.apex.agent.ui.theme.statusError
+import com.apex.agent.ui.theme.statusInfo
+import com.apex.agent.ui.theme.statusSuccess
+import com.apex.agent.ui.theme.statusWarning
 
 /**
  * ═══ 市场共享 UI 件 ═══
@@ -219,7 +222,9 @@ internal fun MarketStatusChip(text: String, positive: Boolean) {
 
 /**
  * 能量条 —— 显示技能的 cs-mem 能量值 [0.01, 10.0]。
- * 颜色分级：≥8 橙（接近结晶）/ ≥4 绿（健康）/ ≥1 蓝（正常）/ ≥0.5 橙黄（低能）/ <0.5 红（危险）。
+ * 颜色分级（#268 起走 ui/theme/StatusColors 语义档，明暗成对）：
+ * ≥8 第三色（结晶同族，见 MarketCrystallizedBadge 的 tertiary 容器先例）/
+ * ≥4 成功绿（健康）/ ≥1 信息蓝（正常）/ ≥0.5 警告琥珀（低能）/ <0.5 危险红。
  */
 @Composable
 internal fun MarketEnergyBar(
@@ -227,11 +232,11 @@ internal fun MarketEnergyBar(
     modifier: Modifier = Modifier
 ) {
     val color = when {
-        energy >= 8.0f -> Color(0xFFFF6B35)
-        energy >= 4.0f -> Color(0xFF4CAF50)
-        energy >= 1.0f -> Color(0xFF2196F3)
-        energy >= 0.5f -> Color(0xFFFF9800)
-        else -> Color(0xFFF44336)
+        energy >= 8.0f -> MaterialTheme.colorScheme.tertiary // 接近结晶：与结晶徽章同族
+        energy >= 4.0f -> statusSuccess()
+        energy >= 1.0f -> statusInfo()
+        energy >= 0.5f -> statusWarning()
+        else -> statusError()
     }
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 设置抽屉内容（两级分层）。
@@ -116,7 +117,7 @@ private fun CategoryItem(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = if (expanded || containsActive) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+            MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT_FAINT)
         } else {
             MaterialTheme.colorScheme.surface
         },

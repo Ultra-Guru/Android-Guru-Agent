@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.agent.core.code.thinking.CodeThinkingLevel
 import kotlin.math.roundToInt
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Code Thinking Selector — Coding 模式思考档位选择器（v4 滑块版）
@@ -173,7 +174,7 @@ internal fun CodeThinkingSelector(
                         // 预算徽标（8dp 圆角小票）
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
                         ) {
                             Text(
                                 text = codeThinkingBudgetLabel(shownLevel),
@@ -244,7 +245,7 @@ internal fun CodeThinkingSelector(
 
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.BORDER_WEAK)
                 )
 
                 // ── AUTO 元档（发送前预检 + 运行中深水区升级，coding 自治）──
@@ -259,7 +260,7 @@ internal fun CodeThinkingSelector(
 
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.BORDER_WEAK)
                 )
 
                 // ── 档位指南（阶梯总表 + 逐档卡片的 ModalBottomSheet）──
@@ -323,7 +324,7 @@ private fun AutoTierRow(
         // 图标井（16dp 圆角 tertiary 调）
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f)
+            color = MaterialTheme.colorScheme.tertiary.copy(alpha = AppAlpha.ICON_TINT)
         ) {
             Icon(
                 Icons.Default.AutoAwesome,

@@ -66,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import com.apex.agent.ui.theme.AppAlpha
 
 /** Markdown 重解析合窗（毫秒）：流式 token 风暴下窗口内的变更塌缩为一次解析。 */
 private const val MARKDOWN_PARSE_DEBOUNCE_MS = 50L
@@ -114,7 +115,7 @@ fun MarkdownText(
                     // AnnotatedString（流式期间同卡其它段落/父级任何重组都会
                     // 连带重建全部段落的行内样式串）。键 = 段落内容 + 主题色，
                     // 未变段落零重建。
-                    val codeBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                    val codeBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppAlpha.SURFACE_SOFT)
                     val codeFg = MaterialTheme.colorScheme.onPrimaryContainer
                     val linkColor = MaterialTheme.colorScheme.primary
                     val boldColor = MaterialTheme.colorScheme.onSurface
@@ -391,12 +392,12 @@ private fun PendingMediaCard() {
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_TINT),
         modifier = Modifier
             .fillMaxWidth()
             .drawBehind {
                 drawRoundRect(
-                    color = borderColor.copy(alpha = 0.5f),
+                    color = borderColor.copy(alpha = AppAlpha.BORDER_WEAK),
                     style = Stroke(width = 1.dp.toPx()),
                     cornerRadius = CornerRadius(12.dp.toPx())
                 )
@@ -507,7 +508,7 @@ private fun CodeBlock(lang: String, code: String) {
                 Box(
                     modifier = Modifier
                         .width(3.dp)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.BORDER_WEAK))
                 )
                 Text(
                     text = code,

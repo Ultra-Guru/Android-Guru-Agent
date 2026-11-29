@@ -48,6 +48,10 @@ import androidx.compose.ui.unit.sp
 import com.apex.agent.R
 import com.apex.agent.ui.component.ReliabilityTier
 import com.apex.agent.ui.component.reliabilityTierOf
+import com.apex.agent.ui.theme.statusError
+import com.apex.agent.ui.theme.statusInfo
+import com.apex.agent.ui.theme.statusSuccess
+import com.apex.agent.ui.theme.statusWarning
 
 /**
  * # 技能详情对话框
@@ -652,13 +656,16 @@ private fun TraceSpanRow(span: TraceRow) {
     }
 }
 
+@Composable
 private fun energyColor(energy: Float): Color {
+    // #268：走 ui/theme/StatusColors 语义档（明暗成对）—— 与 MarketEnergyBar 同一口径；
+    // ≥8 用 tertiary（结晶同族，见 CrystallizedBadge 容器先例）
     return when {
-        energy >= 8.0f -> Color(0xFFFF6B35)  // 橙色 = 高能/接近结晶
-        energy >= 4.0f -> Color(0xFF4CAF50)  // 绿色 = 健康
-        energy >= 1.0f -> Color(0xFF2196F3)  // 蓝色 = 正常
-        energy >= 0.5f -> Color(0xFFFF9800)  // 橙黄 = 低能警告
-        else -> Color(0xFFF44336)            // 红色 = 危险（即将折叠）
+        energy >= 8.0f -> MaterialTheme.colorScheme.tertiary // 高能/接近结晶
+        energy >= 4.0f -> statusSuccess()  // 绿色 = 健康
+        energy >= 1.0f -> statusInfo()  // 蓝色 = 正常
+        energy >= 0.5f -> statusWarning()  // 琥珀 = 低能警告
+        else -> statusError()            // 红色 = 危险（即将折叠）
     }
 }
 

@@ -67,9 +67,11 @@ import com.apex.agent.core.code.stream.StreamToolCall
 import com.apex.agent.core.code.stream.ToolCallStatus
 import com.apex.agent.core.code.stream.ToolKind
 import com.apex.agent.ui.theme.LocalExtendedColors
+import com.apex.agent.ui.theme.statusInfo
 import com.apex.agent.ui.glass.PartSurface
 import com.apex.agent.ui.theme.CodingPart
 import androidx.compose.foundation.layout.PaddingValues
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Code Capsule — 工具调用胶囊（规格书【2】胶囊层）
@@ -503,7 +505,7 @@ private fun CapsuleIconWell(call: StreamToolCall, style: CapsuleStyle) {
             )
         else -> Surface(
             shape = RoundedCornerShape(7.dp),
-            color = style.color.copy(alpha = 0.14f)
+            color = style.color.copy(alpha = AppAlpha.ICON_TINT)
         ) {
             Icon(
                 imageVector = style.icon,
@@ -575,7 +577,8 @@ internal fun statusColor(status: ToolCallStatus): Color {
         ToolCallStatus.RUNNING -> MaterialTheme.colorScheme.primary
         ToolCallStatus.SUCCESS -> extended.success
         ToolCallStatus.FAILED -> MaterialTheme.colorScheme.error
-        ToolCallStatus.APPLIED -> Color(0xFF2563EB)
+        // #268：APPLIED 是「已落盘」信息档 —— 蓝族走 statusInfo（明暗成对）
+        ToolCallStatus.APPLIED -> statusInfo()
         ToolCallStatus.PARTIAL -> extended.warning
     }
 }
@@ -638,7 +641,7 @@ private fun GroupHistoryStrip(calls: List<StreamToolCall>, kindColor: Color) {
                         when (call.status) {
                             ToolCallStatus.WAITING, ToolCallStatus.RUNNING ->
                                 kindColor.copy(alpha = pulse)
-                            else -> statusColor(call.status).copy(alpha = 0.75f)
+                            else -> statusColor(call.status).copy(alpha = AppAlpha.CONTENT_STRONG)
                         }
                     )
             )

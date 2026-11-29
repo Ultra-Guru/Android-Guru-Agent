@@ -68,6 +68,7 @@ import com.apex.agent.core.logging.LogLevel
 import com.apex.agent.ui.theme.statusError
 import com.apex.agent.ui.theme.statusInfo
 import com.apex.agent.ui.theme.statusNeutral
+import com.apex.agent.ui.theme.statusOnContainer
 import com.apex.agent.ui.theme.statusSuccess
 import com.apex.agent.ui.theme.statusWarning
 import com.apex.agent.core.logging.LogRecord
@@ -470,7 +471,9 @@ private fun levelColor(level: LogLevel): Color = when (level) {
 @Composable
 private fun LevelChip(level: LogLevel, active: Boolean, onClick: () -> Unit) {
     val container = if (active) levelColor(level) else MaterialTheme.colorScheme.surfaceContainer
-    val content = if (active) Color.White else levelColor(level)
+    // #269：彩底 chip 的成对前景 —— 亮容器配深字/暗容器配白字（原裸白字
+    // 在深色主题亮琥珀/亮绿底上仅约 1.8-2.2:1，浅色主题深底上才成立）
+    val content = if (active) statusOnContainer(container) else levelColor(level)
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = container,

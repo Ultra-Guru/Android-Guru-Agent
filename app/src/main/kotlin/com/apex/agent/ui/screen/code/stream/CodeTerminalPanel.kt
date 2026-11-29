@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.agent.ui.glass.TerminalGlassSurface
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Code Terminal Panel — 终端面板（规格书：终端日志 + 独立锚定）
@@ -124,7 +125,7 @@ internal fun CodeTerminalPanel(
                 }
                 val dotAlpha = rememberLiveBreathAlpha(
                     live = busy,
-                    idleValue = 0.85f,
+                    idleValue = AppAlpha.PULSE_IDLE,
                     durationMillis = 420,
                     label = "terminalPulse"
                 ).value
@@ -194,6 +195,11 @@ internal fun CodeTerminalPanel(
         }
     }
 }
+
+// #268 例外（终端配色板族）：本面板是内嵌终端 —— 载体 TerminalGlassSurface
+// 恒定深色、不随主题翻转（见 TerminalGlass 文件头），VT 风格的固定色族
+// （6B7280 / 34D399 / F87171 / 9CA3AF / D1D5DB / 1A2027）按 issue 纪律保留
+// hex：换用主题语义档会在浅色主题下给出「浅色变体」，在恒深底上不可读。
 
 /** 终端面板强调色（图标与运行态标签）。 */
 private val TerminalAccent = Color(0xFF7C3AED)

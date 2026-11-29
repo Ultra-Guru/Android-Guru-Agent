@@ -45,6 +45,10 @@ import com.apex.agent.ui.glass.GlassShapes
 import com.apex.agent.ui.glass.GlassStyle
 import com.apex.agent.ui.glass.PartSurface
 import com.apex.agent.ui.theme.CodingPart
+import com.apex.agent.ui.theme.statusError
+import com.apex.agent.ui.theme.statusNeutral
+import com.apex.agent.ui.theme.statusSuccess
+import com.apex.agent.ui.theme.statusWarning
 
 /**
  * # Agent Fleet Dashboard — 子 Agent / 终端命令轻量浮层（Spec §2.2–2.4）
@@ -64,8 +68,9 @@ import com.apex.agent.ui.theme.CodingPart
  *
  * ## 内容 = P0 只读状态列表（双 Tab + 空态）
  * 上方 M3 TabRow 切「子 Agent / 命令」（计数随行）；列表每行 ≤2 行文字 +
- * 状态点（颜色口径对齐 CodeTerminalPanel：绿 34D399 / 红 F87171 / 灰
- * 6B7280）。**无 stdout 全文、无复制/搜索/过滤、无终止/重试/跳转**——
+ * 状态点（#268 起改用 ui/theme/StatusColors 语义档：成功绿 / 失败红 /
+ * 超时琥珀 / 排队与取消中性 / 运行中 primary —— 与 CodeCapsule.statusColor
+ * 同一语义口径）。**无 stdout 全文、无复制/搜索/过滤、无终止/重试/跳转**——
  * 显示「运行中」不意味着可以终止（只读观察层红线）。
  */
 @Composable
@@ -318,7 +323,8 @@ private fun commandMeta(command: FleetCommandState, subAgents: List<FleetSubAgen
     return parts.joinToString(" · ")
 }
 
-// ── 状态 → 标签 / 颜色（颜色口径对齐 CodeTerminalPanel 终端面板）────
+// ── 状态 → 标签 / 颜色（#268：语义色统一经 ui/theme/StatusColors 取词，
+// 深浅明暗成对 —— 浅色主题对比度由主题控制）────
 
 private fun statusLabelOf(status: FleetSubAgentStatus): Int = when (status) {
     FleetSubAgentStatus.QUEUED -> R.string.code_fleet_status_queued
@@ -337,19 +343,21 @@ private fun statusLabelOf(status: FleetCommandStatus): Int = when (status) {
     FleetCommandStatus.PARTIAL -> R.string.code_fleet_status_partial
 }
 
+@Composable
 private fun statusColorOf(status: FleetSubAgentStatus): Color = when (status) {
-    FleetSubAgentStatus.QUEUED -> Color(0xFF6B7280)
-    FleetSubAgentStatus.RUNNING -> Color(0xFF7C3AED)
-    FleetSubAgentStatus.SUCCESS -> Color(0xFF34D399)
-    FleetSubAgentStatus.FAILED -> Color(0xFFF87171)
-    FleetSubAgentStatus.TIMEOUT -> Color(0xFFF59E0B)
-    FleetSubAgentStatus.CANCELLED -> Color(0xFF9CA3AF)
+    FleetSubAgentStatus.QUEUED -> statusNeutral()
+    FleetSubAgentStatus.RUNNING -> MaterialTheme.colorScheme.primary
+    FleetSubAgentStatus.SUCCESS -> statusSuccess()
+    FleetSubAgentStatus.FAILED -> statusError()
+    FleetSubAgentStatus.TIMEOUT -> statusWarning()
+    FleetSubAgentStatus.CANCELLED -> statusNeutral()
 }
 
+@Composable
 private fun statusColorOf(status: FleetCommandStatus): Color = when (status) {
-    FleetCommandStatus.WAITING -> Color(0xFF6B7280)
-    FleetCommandStatus.RUNNING -> Color(0xFF7C3AED)
-    FleetCommandStatus.SUCCESS -> Color(0xFF34D399)
-    FleetCommandStatus.FAILED -> Color(0xFFF87171)
-    FleetCommandStatus.PARTIAL -> Color(0xFF9CA3AF)
+    FleetCommandStatus.WAITING -> statusNeutral()
+    FleetCommandStatus.RUNNING -> MaterialTheme.colorScheme.primary
+    FleetCommandStatus.SUCCESS -> statusSuccess()
+    FleetCommandStatus.FAILED -> statusError()
+    FleetCommandStatus.PARTIAL -> statusWarning()
 }

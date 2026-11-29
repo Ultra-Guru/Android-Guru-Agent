@@ -67,6 +67,7 @@ import com.apex.agent.ui.glass.PartSurface
 import com.apex.agent.ui.theme.CodingPart
 import androidx.compose.foundation.layout.PaddingValues
 import kotlinx.coroutines.delay
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Rikka Cards — Rikka 风格的时间轴卡片族
@@ -584,7 +585,7 @@ private fun RikkaErrorCard(entry: StreamEntry.ErrorEntry, onRetryRun: (() -> Uni
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                    color = MaterialTheme.colorScheme.error.copy(alpha = AppAlpha.STATUS_ROW_BG),
                     modifier = Modifier
                         // 圆角反馈修复：clip 先于 clickable —— 涟漪跟随 10dp 圆角
                         .clip(RoundedCornerShape(10.dp))

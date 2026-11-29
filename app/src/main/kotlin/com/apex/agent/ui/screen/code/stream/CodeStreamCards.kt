@@ -56,6 +56,7 @@ import com.apex.agent.ui.glass.PartSurface
 import com.apex.agent.ui.theme.CodingPart
 import com.apex.agent.ui.theme.LocalExtendedColors
 import androidx.compose.foundation.layout.PaddingValues
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Code Stream Cards — 时间轴卡片族
@@ -238,7 +239,7 @@ private fun ThinkingCard(
                             formatRetryDelayLabel(llmRetry.delayMs)
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
+                        color = MaterialTheme.colorScheme.error.copy(alpha = AppAlpha.CONTENT_STRONG)
                     )
                 }
             } else {
@@ -588,7 +589,7 @@ private fun ErrorCard(entry: StreamEntry.ErrorEntry, onRetryRun: (() -> Unit)? =
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                    color = MaterialTheme.colorScheme.error.copy(alpha = AppAlpha.STATUS_ROW_BG),
                     modifier = Modifier
                         // 圆角反馈修复：clip 先于 clickable —— 涟漪跟随 8dp 圆角
                         .clip(RoundedCornerShape(8.dp))

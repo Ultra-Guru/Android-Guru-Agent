@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Fleet Dashboard Button — 工具栏行右端的仪表盘小按钮（Spec §2.1）
@@ -56,7 +57,7 @@ fun FleetDashboardButton(
                 .clip(CircleShape)
                 .background(
                     color = if (active) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHigh
                     },

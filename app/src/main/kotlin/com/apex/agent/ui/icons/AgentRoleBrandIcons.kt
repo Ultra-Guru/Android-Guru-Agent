@@ -1,5 +1,8 @@
 package com.apex.agent.ui.icons
 
+// （#269 例外：本文件的 Color.White/Black 是矢量图标美术（品牌图形的
+// 白色高光/深色阴影笔画），与语言品牌色同理 —— 非界面语义色，不接主题槽。）
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

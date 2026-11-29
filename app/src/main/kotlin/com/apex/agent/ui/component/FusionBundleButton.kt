@@ -74,6 +74,7 @@ import com.apex.agent.ui.icons.FusionCrownCanvas
 import com.apex.agent.ui.chatkit.PendingPipelineCommand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # FusionBundle 王冠入口（输入栏工具栏）
@@ -151,7 +152,7 @@ fun FusionBundleButton(
                     // 激活态换金冠底色光环；常态与同行按钮统一 primary 12% 圆底
                     .background(
                         color = if (isActive) CrownGold.copy(alpha = 0.15f)
-                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        else MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT),
                         shape = CircleShape
                     )
                     // 修复：原实现漏挂 clickable —— 点击王冠无任何反应（showMenu
@@ -481,7 +482,7 @@ private fun FusionSystemHeaderItem(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
         color = if (expanded) {
-            CrownGold.copy(alpha = 0.10f)
+            CrownGold.copy(alpha = AppAlpha.ACCENT_TINT_FAINT)
         } else Color.Transparent
     ) {
         Row(
@@ -553,7 +554,7 @@ private fun FusionBundleMenuRow(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
         color = if (isActive) {
-            CrownGold.copy(alpha = 0.12f)
+            CrownGold.copy(alpha = AppAlpha.ACCENT_TINT)
         } else Color.Transparent
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -685,7 +686,7 @@ fun FusionBundleActiveBanner(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = CrownGold.copy(alpha = 0.10f),
+        color = CrownGold.copy(alpha = AppAlpha.ACCENT_TINT_FAINT),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

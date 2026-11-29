@@ -97,6 +97,7 @@ import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.R
 import com.apex.agent.changelog.ChangelogHistoryDialog
 import com.apex.agent.ui.glass.GlassStyle
+import com.apex.agent.ui.theme.statusWarning
 import com.apex.agent.ui.glass.GlassSurface
 import com.apex.agent.ui.glass.borderBeam
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -105,6 +106,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -140,8 +142,8 @@ private const val RELEASE_URL = "https://github.com/Ultra-Guru/Android-Guru-Agen
 /** 官方后端（Guru API）同域官网 —— 相关链接区的第一位。 */
 private const val WEBSITE_URL = GURU_API_BASE_URL
 
-/** Star 引导行图标色：琥珀色，与 M3 主色拉开距离，白/深底上都醒目。 */
-private val StarAmber = Color(0xFFF59E0B)
+// （#268 收编）Star 引导行图标色与烟花琥珀粒改走 statusWarning 语义档
+// （F59E0B 本就是旧警告琥珀族的一员），明暗成对、深浅主题下都醒目。
 
 @Composable
 fun AboutScreen() {
@@ -165,9 +167,8 @@ fun AboutScreen() {
         }
     }
 
-    // Hero 可见性门控：页面非 lazy 滚动，滚出视口后无限动画仍在逐帧
-    // invalidate + 重录（含 backdrop 采样重绘）——CPU 空转。Hero 滚出
-    // 视口 1.5 倍高度后切静态降级帧，滚回自动恢复
+    // Hero 可见性门控：非 lazy 滚动下滚出视口后无限动画仍逐帧 invalidate + 重录
+    // （含 backdrop 采样重绘）—— CPU 空转；滚出 1.5 倍高度切静态降级帧，滚回自动恢复
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val heroGatePx = with(density) { 252.dp.toPx() * 1.5f }
@@ -438,8 +439,7 @@ fun AboutScreen() {
 private fun AboutHero(modifier: Modifier = Modifier, animated: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
     // 极简黑白风格：装饰动画层（极光 / 流光边框 / 镜面扫掠 / 呼吸光晕）
-    // 整体停用 —— 静音克制是风格语义的一部分；Hero 卡本身由 GlassSurface
-    // 的风格短路分支自动扁平化。
+    // 整体停用 —— 静音克制是风格语义；Hero 卡由 GlassSurface 短路分支自动扁平化。
     val minimal = com.apex.agent.ui.theme.LocalUiStyle.current ==
         com.apex.agent.ui.theme.UiStyle.MINIMAL
     val heroBackdrop = rememberLayerBackdrop()
@@ -483,16 +483,14 @@ private fun AboutHero(modifier: Modifier = Modifier, animated: Boolean = true) {
             label = "specular_sweep"
         )
     } else {
-        // 静态降级帧：极光取中位相位、光眼熄灭（负相位只留常驻基环）、
-        // 光带停在卡外（不可见）
+        // 静态降级帧：极光中位相位、光眼熄灭（负相位只留常驻基环）、光带停卡外（不可见）
         drift = remember { mutableStateOf(0.5f) }
         borderAngle = remember { mutableStateOf(-1f) }
         breath = remember { mutableStateOf(0.5f) }
         sheen = remember { mutableStateOf(-0.4f) }
     }
 
-    // #262：呼吸光晕的渐变 Brush 提升出 draw 作用域 —— 颜色 stops 固定，
-    // 脉动只改半径（半径是 drawCircle 的参数而非 Brush 内部状态）。
+    // #262：呼吸光晕 Brush 提升出 draw 作用域 —— stops 固定，脉动只改 drawCircle 半径参数。
     val breathBrush = remember(scheme.primary) {
         Brush.radialGradient(
             colors = listOf(scheme.primary.copy(alpha = 0.42f), Color.Transparent)
@@ -551,7 +549,7 @@ private fun AboutHero(modifier: Modifier = Modifier, animated: Boolean = true) {
                     Surface(
                         modifier = Modifier.size(64.dp),
                         shape = CircleShape,
-                        color = scheme.primary.copy(alpha = 0.14f)
+                        color = scheme.primary.copy(alpha = AppAlpha.ICON_TINT)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -613,6 +611,7 @@ private fun AboutHero(modifier: Modifier = Modifier, animated: Boolean = true) {
                         density = this
                     )
                     // 规范位（bandX=0）的光带渐变；动画只平移不重建
+                    // （#269 豁免：白色扫掠光带是玻璃受光的物理光语义）
                     val sheenBrush = Brush.linearGradient(
                         colors = listOf(
                             Color.Transparent,
@@ -848,7 +847,7 @@ private fun FeatureRow(icon: ImageVector, title: String, desc: String, accent: C
     ) {
         Surface(
             shape = CircleShape,
-            color = accent.copy(alpha = 0.12f)
+            color = accent.copy(alpha = AppAlpha.ACCENT_TINT)
         ) {
             Box(
                 Modifier.size(36.dp),
@@ -914,7 +913,7 @@ private fun TechStackCard() {
 private fun StackChip(name: String, accent: Color) {
     Surface(
         shape = RoundedCornerShape(7.dp),
-        color = accent.copy(alpha = 0.10f),
+        color = accent.copy(alpha = AppAlpha.ACCENT_TINT_FAINT),
         modifier = Modifier.drawBehind {
             drawRoundRect(
                 color = accent.copy(alpha = 0.28f),
@@ -938,7 +937,7 @@ private fun StackChip(name: String, accent: Color) {
 private fun LinkRow(icon: ImageVector, label: String, url: String, open: (String) -> Unit) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.60f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_TINT),
         modifier = Modifier
             .fillMaxWidth()
             // 圆角反馈修复：clip 先于 clickable —— 涟漪跟随 10dp 圆角
@@ -1027,7 +1026,7 @@ private fun StarCard(onOpen: () -> Unit) {
             Icon(
                 Icons.Filled.Star,
                 contentDescription = null,
-                tint = StarAmber,
+                tint = statusWarning(),
                 modifier = Modifier.size(
                     (26 * starScale).dp
                 )
@@ -1099,7 +1098,7 @@ private fun HighlightsCard() {
         // 版本徽章行：发丝分隔线上方的当前版本胶囊
         Surface(
             shape = RoundedCornerShape(8.dp),
-            color = scheme.primary.copy(alpha = 0.12f)
+            color = scheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
         ) {
             Text(
                 "v${BuildConfig.VERSION_NAME}",
@@ -1144,7 +1143,7 @@ private fun HighlightsCard() {
  * - 粒子表按 trigger 键 remember（每次触发换一批随机初速/色相），
  *   动画相位走 Animatable 单值驱动 Canvas 重绘 —— 零逐帧重组；
  * - 72 粒 × 径向爆散 + 重力下坠 + 尾段淡出；色相取主题三强调色
- *   + StarAmber 旋转，深浅主题下都醒目；
+ *   + 警告琥珀（statusWarning）旋转，深浅主题下都醒目；
  * - 播放结束自动隐藏（progress >= 1 不再绘制，层不可见也不拦截
  *   触摸 —— 指针穿透，页面照常可用）。
  */
@@ -1152,8 +1151,9 @@ private fun HighlightsCard() {
 private fun FireworksOverlay(trigger: Int) {
     if (trigger <= 0) return
     val scheme = MaterialTheme.colorScheme
-    val palette = remember(scheme) {
-        listOf(scheme.primary, scheme.tertiary, scheme.secondary, StarAmber)
+    val starAmber = statusWarning()
+    val palette = remember(scheme, starAmber) {
+        listOf(scheme.primary, scheme.tertiary, scheme.secondary, starAmber)
     }
     // 粒子表：角度/初速/半径抖动/色相序号 —— trigger 变化即换一批
     val particles = remember(trigger) {

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apex.agent.R
 import com.apex.agent.ui.glass.GlassButton
+import com.apex.agent.ui.theme.AppAlpha
 import kotlin.math.sin
 
 /**
@@ -258,7 +259,7 @@ private fun StormHudBar(hud: StormHud) {
 private fun HudChip(label: String, value: String, accent: Boolean = false) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_SOLID)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),

@@ -13,6 +13,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Stream Live Pulse — live 态门控的呼吸透明度（Issue #866）
@@ -45,7 +46,7 @@ import androidx.compose.runtime.remember
 internal fun rememberLiveBreathAlpha(
     live: Boolean,
     idleValue: Float = 1f,
-    minValue: Float = 0.35f,
+    minValue: Float = AppAlpha.PULSE_DIM,
     maxValue: Float = 1f,
     durationMillis: Int = 700,
     easing: Easing = FastOutSlowInEasing,

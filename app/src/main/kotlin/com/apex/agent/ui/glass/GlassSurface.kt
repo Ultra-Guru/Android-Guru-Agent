@@ -223,6 +223,7 @@ fun GlassSurface(
             InnerShadow(
                 radius = 6.dp,
                 offset = DpOffset(0.dp, 3.dp),
+                // #269 豁免：黑内影是投影的物理语义（黑 = 阴影，跨主题恒定）
                 color = Color.Black.copy(
                     alpha = if (palette.dark) 0.35f else 0.18f
                 ),

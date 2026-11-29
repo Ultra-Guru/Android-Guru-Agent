@@ -69,6 +69,7 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 保险库屏（#167）—— 人工储放加密密钥（GitHub token / AI API key 等）。
@@ -257,7 +258,7 @@ private fun SecurityNoteCard() {
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ICON_TINT)
             ) {
                 Icon(
                     Icons.Default.Lock,

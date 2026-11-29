@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.memkit.core.model.GraphEntity
 import com.apex.memkit.core.model.GraphRelation
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 「知识图谱」分区（记忆页 v2，v3 单列扁平化）—— 实体/关系的文字化
@@ -189,7 +190,7 @@ private fun relationLine(rel: EntityRelationView): String =
 private fun EntityTypeBadge(entityType: String) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
+        color = MaterialTheme.colorScheme.secondary.copy(alpha = AppAlpha.ICON_TINT)
     ) {
         Text(
             entityType,

@@ -113,6 +113,7 @@ fun TerminalGlassSurface(
                 blurRadius = 1.dp,
                 alpha = 0.45f,
                 style = HighlightStyle.Plain(
+                    // #269 豁免：白高光是玻璃受光的物理语义（同 GlassStyle）
                     color = Color.White.copy(alpha = 0.10f),
                     blendMode = androidx.compose.ui.graphics.BlendMode.Plus
                 )
@@ -124,6 +125,7 @@ fun TerminalGlassSurface(
             InnerShadow(
                 radius = 6.dp,
                 offset = androidx.compose.ui.unit.DpOffset(0.dp, 3.dp),
+                // #269 豁免：黑内影是投影的物理语义（同 GlassStyle）
                 color = Color.Black.copy(alpha = 0.40f),
                 alpha = 0.6f
             )
@@ -161,6 +163,9 @@ fun TerminalGlassSurface(
         content()
     }
 }
+
+// #268 例外（终端配色板族）：以下固定色阶是终端材质本体（恒定深色、
+// 不随主题翻转 —— 见文件头），非语义状态色，不收编主题语义档。
 
 /** 终端基底（与 CodeTerminalPanel 既有恒定深底同源）。 */
 private val TERMINAL_BASE = Color(0xFF101418)

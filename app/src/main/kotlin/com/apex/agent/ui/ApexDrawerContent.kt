@@ -49,6 +49,7 @@ import com.apex.agent.ui.glass.GlassNavigationItem
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -172,7 +173,7 @@ fun ApexDrawerContent(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.BORDER_WEAK)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -224,7 +225,7 @@ fun ApexDrawerContent(
                 // 不随导航列表滚动（版本号已在品牌头部徽章展示）。
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.BORDER_WEAK)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 GlassNavigationItem(
@@ -331,7 +332,7 @@ private fun GithubStatusRow(
 ) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_SOLID)
     ) {
         Row(
             modifier = Modifier
@@ -375,7 +376,7 @@ private fun GithubStatusRow(
 private fun StatusChip(label: String, value: String) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_SOLID)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

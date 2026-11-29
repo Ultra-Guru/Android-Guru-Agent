@@ -36,6 +36,7 @@ import com.apex.agent.R
 import com.apex.agent.core.code.thinking.CodeThinkingLevel
 import com.apex.agent.core.code.thinking.CodeThinkingProfile
 import com.apex.agent.core.llm.ReasoningEffort
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Code Thinking Guide Sheet — Coding 屏思考档位指南（coding 专属七档）
@@ -276,7 +277,7 @@ private fun TierCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
         border = if (isCurrent) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.BORDER_WEAK))
         } else {
             null
         },
@@ -348,7 +349,7 @@ private fun TierBadge(level: CodeThinkingLevel) {
         CodeThinkingLevel.MAXIMUM, CodeThinkingLevel.DEEP -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(shape = RoundedCornerShape(4.dp), color = color.copy(alpha = 0.12f)) {
+    Surface(shape = RoundedCornerShape(4.dp), color = color.copy(alpha = AppAlpha.ACCENT_TINT)) {
         Text(
             // 本地化短名（同触发胶囊/下拉/总表；旧版渲染裸枚举名）
             text = codeThinkingShortName(level),
@@ -372,7 +373,7 @@ private fun TierBadge(level: CodeThinkingLevel) {
 private fun GuideFooter() {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppAlpha.SURFACE_SOFT),
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 2.dp, bottom = 24.dp)

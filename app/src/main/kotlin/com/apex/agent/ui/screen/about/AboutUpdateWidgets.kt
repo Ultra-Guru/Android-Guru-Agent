@@ -43,6 +43,7 @@ import com.apex.agent.update.DownloadMirror
 import com.apex.agent.update.HotUpdateEngine
 import com.apex.agent.update.PatchIndex
 import com.apex.agent.update.PatchUpdateEngine
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -94,7 +95,7 @@ internal fun PatchFlowProgress(flow: PatchUpdateEngine.State) {
                 Text(
                     stringResource(R.string.about_update_patch_background_note),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.CONTENT_STRONG)
                 )
             }
 
@@ -114,7 +115,7 @@ internal fun PatchFlowProgress(flow: PatchUpdateEngine.State) {
                 Text(
                     stringResource(R.string.about_update_patch_background_note),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.CONTENT_STRONG)
                 )
             }
 
@@ -184,7 +185,7 @@ internal fun MirrorSelectionRow(
     val fastest = speeds.minByOrNull { it.value }?.key
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.60f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_TINT),
         modifier = Modifier
             .fillMaxWidth()
             // 圆角反馈修复：clip 先于 clickable —— 涟漪跟随 10dp 圆角
@@ -387,7 +388,7 @@ internal fun HotFlowProgress(flow: HotUpdateEngine.State) {
                 Text(
                     stringResource(R.string.about_update_patch_background_note),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.CONTENT_STRONG)
                 )
             }
 
@@ -401,7 +402,7 @@ internal fun HotFlowProgress(flow: HotUpdateEngine.State) {
                 Text(
                     stringResource(R.string.about_update_patch_background_note),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.CONTENT_STRONG)
                 )
             }
 
@@ -459,7 +460,7 @@ internal fun LocalApkInventorySection(
                 )
                 Surface(
                     shape = RoundedCornerShape(5.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ICON_TINT)
                 ) {
                     Text(
                         "${entries.size}",

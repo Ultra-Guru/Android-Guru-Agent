@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.memkit.core.model.ChatFact
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 「聊天记忆」分区（#219 隐私合规，v2 账本化，v3 单列扁平化）——
@@ -169,7 +170,7 @@ private fun ChatMemoryTypeBadge(kind: ChatFact.Kind) {
     }
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.14f)
+        color = color.copy(alpha = AppAlpha.ICON_TINT)
     ) {
         Text(
             label,

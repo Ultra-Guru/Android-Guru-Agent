@@ -61,6 +61,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.launch
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 网络搜索通道 —— Coding 工位输入栏「🌐 网络搜索」按钮的三选一语义
@@ -293,7 +294,7 @@ fun WebSearchMenuButton(
             // （background(CircleShape) 只裁底色，裁不住 clickable 的 ripple）。
             .clip(CircleShape)
             .background(
-                color = if (channel != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                color = if (channel != null) MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
                 else MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = CircleShape
             )
