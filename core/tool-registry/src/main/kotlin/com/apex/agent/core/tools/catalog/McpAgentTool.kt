@@ -124,9 +124,24 @@ class McpAgentTool(
         }
     }
 
+    /**
+     * 超长结果的截断（2026-11 输出完整性修复）：头尾双窗 —— 头 2/3 交上下文，
+     * 尾 1/3 保结论（构建/搜索类结果的关键信息常在尾部，旧实现只留头部）。
+     *
+     * 旧实现「头部 16k + 告示」之后引擎 smartTruncate 还会按 2k/8k 再截一次
+     * —— 双重截断语义打架（模型看到「截断于 16000」却只拿到 2k）。头尾双窗
+     * 后单一截断点、尾部永在，smartTruncate 的字段级裁剪可在此基础上收敛。
+     */
     private fun clamp(content: String, max: Int = MAX_RESULT_CHARS): String =
         if (content.length <= max) content
-        else content.take(max) + "\n[MCP result truncated at $MAX_RESULT_CHARS chars]"
+        else {
+            val headLen = max * 2 / 3
+            val tailLen = max - headLen
+            val omitted = content.length - max
+            content.take(headLen) +
+                "\n[... $omitted chars omitted (middle elided, tail kept) ...]\n" +
+                content.takeLast(tailLen)
+        }
 
     internal companion object {
 
