@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
@@ -430,18 +432,51 @@ internal fun KeyValueEditor(
     }
 }
 
-/** 叶子页面通用容器：滚动列布局（16dp 边距 + 12dp 间距）。 */
+/**
+ * 叶子滚动容器是否已在当前组合子树内激活。
+ *
+ * 把「一个区域只能有一个滚动源」从注释纪律变成运行时兜底：见
+ * [SettingsLeafColumn]。
+ */
+private val LocalInSettingsLeafColumn = staticCompositionLocalOf { false }
+
+/**
+ * 叶子页面通用容器：滚动列布局（16dp 边距 + 12dp 间距）。
+ *
+ * **单滚动源纪律**：本容器自带 `fillMaxSize + verticalScroll`，调用方不得再
+ * 用 [SettingsLeafColumn]（或任何 `verticalScroll` 父容器）包一层 —— 外层会
+ * 以 `maxHeight = Constraints.Infinity` 量测内层，Compose 在
+ * `ScrollNode.measure`（Scroll.kt:440）抛
+ * `IllegalStateException: Vertically scrollable component was measured with an
+ * infinity maximum height constraints`，整屏崩溃（crash-1795883379953）。
+ * 自带滚动的叶子页（NotificationsPage / UpdatePage / MemoryCaptureSection /
+ * TerminalCommandPolicyPage 等）由路由层直接调用，不再二次包裹。
+ *
+ * 误嵌套时降级为普通列（保留分组间距、不再叠加第二层滚动），把崩溃降级为
+ * 「少一层无意义滚动」。
+ */
 @Composable
 internal fun SettingsLeafColumn(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(
-        modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content
-    )
+    val alreadyScrolling = LocalInSettingsLeafColumn.current
+    CompositionLocalProvider(LocalInSettingsLeafColumn provides true) {
+        if (alreadyScrolling) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content
+            )
+        } else {
+            Column(
+                modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content
+            )
+        }
+    }
 }
