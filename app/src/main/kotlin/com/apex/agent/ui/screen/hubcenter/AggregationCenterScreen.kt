@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -153,8 +156,15 @@ fun AggregationCenterScreen(viewModel: MarketViewModel = hiltViewModel()) {
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // ═══ #243 大屏适配：可用宽超过上限值时主内容列限宽（840dp 居中）═══
+        // 窄屏零约束零变化；Snackbar 与对话框层不受影响。
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .hubContentWidth(maxWidth)
+                .align(Alignment.CenterHorizontally)
+        ) {
             // ═══ 第一层：融合面板 hero ═══
             FusionHeroCard(
                 onCompose = {
@@ -573,3 +583,15 @@ private fun AggregationCard(
         }
     }
 }
+
+// ═══ #243 大屏适配：主内容列阅读宽度 ═══
+
+/** #243 主内容列上限：可用宽超过此值时限宽（840dp）并居中；窄屏零变化。 */
+private val HUB_CONTENT_MAX_DP = 840.dp
+
+/**
+ * #243 主内容列宽度：可用宽超过 [HUB_CONTENT_MAX_DP] 时给内容列上限
+ * （配合调用方 align 居中）；窄屏零约束，视觉 100% 不变。
+ */
+private fun Modifier.hubContentWidth(maxWidth: Dp): Modifier =
+    then(if (maxWidth > HUB_CONTENT_MAX_DP) Modifier.widthIn(max = HUB_CONTENT_MAX_DP) else Modifier)
