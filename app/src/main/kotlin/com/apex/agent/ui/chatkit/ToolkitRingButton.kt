@@ -73,6 +73,7 @@ import com.apex.agent.core.tools.ToolDomain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.apex.agent.ui.theme.AppAlpha
 
 /** 工具菜单中展示用的工具引用（id + 显示名 + v2 元数据：类别/风险）。 */
 data class ToolRef(
@@ -131,7 +132,7 @@ fun ToolkitRingButton(
         selectedFunctionIds.isNotEmpty() || outputFormat != OutputFormat.NONE ||
         rules.any { it.enabled }
     val ringColor = if (showMenu || anyActive) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppAlpha.CONTENT_SECONDARY)
 
     Box(modifier = modifier) {
         // ── 圆环按钮（triggerHidden = 锚点模式：不画触发钮仅留锚点）──
@@ -401,7 +402,7 @@ private fun ToolCheckboxRow(
         if (tool.highRisk) {
             Spacer(modifier = Modifier.width(6.dp))
             Surface(
-                color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                color = MaterialTheme.colorScheme.error.copy(alpha = AppAlpha.ACCENT_TINT),
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text(
@@ -737,7 +738,7 @@ private fun ToolkitChip(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+        color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

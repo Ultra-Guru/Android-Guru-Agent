@@ -88,6 +88,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
+import com.apex.agent.ui.theme.AppAlpha
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  ViewModel
@@ -328,7 +329,7 @@ private fun SummaryCard(totals: UsageTotals, models: List<UsageModelStat>) {
                 StatCell(stringResource(R.string.usage_stat_7d), totals.last7dTokens, statusWarning(), Modifier.weight(1f))
                 StatCell(stringResource(R.string.usage_stat_30d), totals.last30dTokens, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.BORDER_WEAK))
             Row(Modifier.fillMaxWidth()) {
                 StatCell(
                     label = stringResource(R.string.usage_stat_requests),
@@ -390,7 +391,7 @@ private fun StatCell(
         Text(formatTokens(value), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = valueColor, fontFamily = FontFamily.Monospace, maxLines = 1)
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (caption != null) {
-            Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
+            Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppAlpha.CONTENT_STRONG))
         }
     }
 }

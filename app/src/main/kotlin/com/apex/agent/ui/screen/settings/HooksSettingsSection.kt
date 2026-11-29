@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.agent.core.tools.hook.HookEventType
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * ═══ 钩子分区（设置 → Agent 页，Issue #165）═══
@@ -163,7 +164,7 @@ private fun BuiltinBadge() {
     val foreground = MaterialTheme.colorScheme.primary // B3-BUG-29:主题语义色
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = foreground.copy(alpha = 0.12f),
+        color = foreground.copy(alpha = AppAlpha.ACCENT_TINT),
         contentColor = foreground
     ) {
         Text(
@@ -179,7 +180,7 @@ private fun BuiltinBadge() {
 private fun EventBadge(eventLabel: String) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT_FAINT),
         contentColor = MaterialTheme.colorScheme.primary
     ) {
         Text(

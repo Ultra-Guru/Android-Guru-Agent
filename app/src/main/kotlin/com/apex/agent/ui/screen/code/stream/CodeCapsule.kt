@@ -71,6 +71,7 @@ import com.apex.agent.ui.theme.statusInfo
 import com.apex.agent.ui.glass.PartSurface
 import com.apex.agent.ui.theme.CodingPart
 import androidx.compose.foundation.layout.PaddingValues
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Code Capsule — 工具调用胶囊（规格书【2】胶囊层）
@@ -504,7 +505,7 @@ private fun CapsuleIconWell(call: StreamToolCall, style: CapsuleStyle) {
             )
         else -> Surface(
             shape = RoundedCornerShape(7.dp),
-            color = style.color.copy(alpha = 0.14f)
+            color = style.color.copy(alpha = AppAlpha.ICON_TINT)
         ) {
             Icon(
                 imageVector = style.icon,
@@ -640,7 +641,7 @@ private fun GroupHistoryStrip(calls: List<StreamToolCall>, kindColor: Color) {
                         when (call.status) {
                             ToolCallStatus.WAITING, ToolCallStatus.RUNNING ->
                                 kindColor.copy(alpha = pulse)
-                            else -> statusColor(call.status).copy(alpha = 0.75f)
+                            else -> statusColor(call.status).copy(alpha = AppAlpha.CONTENT_STRONG)
                         }
                     )
             )

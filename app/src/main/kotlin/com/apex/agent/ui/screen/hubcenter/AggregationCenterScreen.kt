@@ -79,6 +79,7 @@ import com.apex.agent.ui.screen.market.MarketUiState
 import com.apex.agent.ui.screen.market.MarketViewModel
 import com.apex.agent.ui.screen.market.McpStartupProgressDialog
 import kotlinx.coroutines.launch
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # 工具聚合中心（取代旧「市场」顶层的聚合优先体验）
@@ -386,7 +387,7 @@ private fun FusionHeroCard(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = CrownGold.copy(alpha = 0.10f),
+        color = CrownGold.copy(alpha = AppAlpha.ACCENT_TINT_FAINT),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -457,8 +458,8 @@ private fun AggregationCard(
     Surface(
         shape = RoundedCornerShape(12.dp),
         tonalElevation = 2.dp,
-        color = if (isActive) CrownGold.copy(alpha = 0.12f)
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        color = if (isActive) CrownGold.copy(alpha = AppAlpha.ACCENT_TINT)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppAlpha.SURFACE_SOFT),
         modifier = Modifier.width(264.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {

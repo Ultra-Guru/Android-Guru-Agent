@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.agent.tools.ToolAuditLogger
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 诊断中心「Agent 能力区」行组件（从 DiagnosticsScreen 按职责缝拆出，
@@ -89,7 +90,7 @@ internal fun McpServerListRow(row: McpServerRow) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (row.enabled) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppAlpha.CONTENT_SECONDARY)
                 )
                 Text(
                     buildString {

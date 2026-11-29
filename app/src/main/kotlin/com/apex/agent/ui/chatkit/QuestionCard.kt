@@ -32,6 +32,7 @@ import com.apex.agent.ui.glass.PartSurface
 import com.kyant.backdrop.Backdrop
 import com.apex.agent.ui.theme.CodingPart
 import androidx.compose.foundation.layout.PaddingValues
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 工具/权限门的结构化提问卡（Agent 屏历史形态 + Coding 屏 v6 玻璃接线）。
@@ -114,7 +115,7 @@ private fun QuestionCardBody(
                 )
                 if (multiSelect) {
                     Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ICON_TINT),
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(

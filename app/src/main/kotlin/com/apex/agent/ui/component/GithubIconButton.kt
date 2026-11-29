@@ -45,6 +45,7 @@ import com.apex.agent.R
 import com.apex.agent.github.GithubRepoNormalizer
 import com.apex.agent.github.GithubTokenManager
 import kotlinx.coroutines.launch
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * GitHub 图标按钮（输入栏中，/ 和 + 之间）
@@ -92,7 +93,7 @@ fun GithubIconButton(
             Surface(
                 shape = CircleShape,
                 color = if (connectionState.isConnected)
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
                 else
                     MaterialTheme.colorScheme.surfaceContainerHigh,
                 // UI-012：48dp 触区红线（原 40dp，与输入行全列按钮统一 48 系）

@@ -106,6 +106,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -166,9 +167,8 @@ fun AboutScreen() {
         }
     }
 
-    // Hero 可见性门控：页面非 lazy 滚动，滚出视口后无限动画仍在逐帧
-    // invalidate + 重录（含 backdrop 采样重绘）——CPU 空转。Hero 滚出
-    // 视口 1.5 倍高度后切静态降级帧，滚回自动恢复
+    // Hero 可见性门控：非 lazy 滚动下滚出视口后无限动画仍逐帧 invalidate + 重录
+    // （含 backdrop 采样重绘）—— CPU 空转；滚出 1.5 倍高度切静态降级帧，滚回自动恢复
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val heroGatePx = with(density) { 252.dp.toPx() * 1.5f }
@@ -439,8 +439,7 @@ fun AboutScreen() {
 private fun AboutHero(modifier: Modifier = Modifier, animated: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
     // 极简黑白风格：装饰动画层（极光 / 流光边框 / 镜面扫掠 / 呼吸光晕）
-    // 整体停用 —— 静音克制是风格语义的一部分；Hero 卡本身由 GlassSurface
-    // 的风格短路分支自动扁平化。
+    // 整体停用 —— 静音克制是风格语义；Hero 卡由 GlassSurface 短路分支自动扁平化。
     val minimal = com.apex.agent.ui.theme.LocalUiStyle.current ==
         com.apex.agent.ui.theme.UiStyle.MINIMAL
     val heroBackdrop = rememberLayerBackdrop()
@@ -484,16 +483,14 @@ private fun AboutHero(modifier: Modifier = Modifier, animated: Boolean = true) {
             label = "specular_sweep"
         )
     } else {
-        // 静态降级帧：极光取中位相位、光眼熄灭（负相位只留常驻基环）、
-        // 光带停在卡外（不可见）
+        // 静态降级帧：极光中位相位、光眼熄灭（负相位只留常驻基环）、光带停卡外（不可见）
         drift = remember { mutableStateOf(0.5f) }
         borderAngle = remember { mutableStateOf(-1f) }
         breath = remember { mutableStateOf(0.5f) }
         sheen = remember { mutableStateOf(-0.4f) }
     }
 
-    // #262：呼吸光晕的渐变 Brush 提升出 draw 作用域 —— 颜色 stops 固定，
-    // 脉动只改半径（半径是 drawCircle 的参数而非 Brush 内部状态）。
+    // #262：呼吸光晕 Brush 提升出 draw 作用域 —— stops 固定，脉动只改 drawCircle 半径参数。
     val breathBrush = remember(scheme.primary) {
         Brush.radialGradient(
             colors = listOf(scheme.primary.copy(alpha = 0.42f), Color.Transparent)
@@ -552,7 +549,7 @@ private fun AboutHero(modifier: Modifier = Modifier, animated: Boolean = true) {
                     Surface(
                         modifier = Modifier.size(64.dp),
                         shape = CircleShape,
-                        color = scheme.primary.copy(alpha = 0.14f)
+                        color = scheme.primary.copy(alpha = AppAlpha.ICON_TINT)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -850,7 +847,7 @@ private fun FeatureRow(icon: ImageVector, title: String, desc: String, accent: C
     ) {
         Surface(
             shape = CircleShape,
-            color = accent.copy(alpha = 0.12f)
+            color = accent.copy(alpha = AppAlpha.ACCENT_TINT)
         ) {
             Box(
                 Modifier.size(36.dp),
@@ -916,7 +913,7 @@ private fun TechStackCard() {
 private fun StackChip(name: String, accent: Color) {
     Surface(
         shape = RoundedCornerShape(7.dp),
-        color = accent.copy(alpha = 0.10f),
+        color = accent.copy(alpha = AppAlpha.ACCENT_TINT_FAINT),
         modifier = Modifier.drawBehind {
             drawRoundRect(
                 color = accent.copy(alpha = 0.28f),
@@ -940,7 +937,7 @@ private fun StackChip(name: String, accent: Color) {
 private fun LinkRow(icon: ImageVector, label: String, url: String, open: (String) -> Unit) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.60f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_TINT),
         modifier = Modifier
             .fillMaxWidth()
             // 圆角反馈修复：clip 先于 clickable —— 涟漪跟随 10dp 圆角
@@ -1101,7 +1098,7 @@ private fun HighlightsCard() {
         // 版本徽章行：发丝分隔线上方的当前版本胶囊
         Surface(
             shape = RoundedCornerShape(8.dp),
-            color = scheme.primary.copy(alpha = 0.12f)
+            color = scheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
         ) {
             Text(
                 "v${BuildConfig.VERSION_NAME}",

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.agent.ui.glass.TerminalGlassSurface
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Code Terminal Panel — 终端面板（规格书：终端日志 + 独立锚定）
@@ -124,7 +125,7 @@ internal fun CodeTerminalPanel(
                 }
                 val dotAlpha = rememberLiveBreathAlpha(
                     live = busy,
-                    idleValue = 0.85f,
+                    idleValue = AppAlpha.PULSE_IDLE,
                     durationMillis = 420,
                     label = "terminalPulse"
                 ).value

@@ -48,6 +48,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apex.agent.R
 import kotlinx.coroutines.flow.StateFlow
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 斜杠指令按钮（成品版 · 数据驱动）
@@ -129,7 +130,7 @@ fun SlashCommandButton(
                     // （原 background(CircleShape) 只裁底色，裁不住 clickable 的 ripple）。
                     .clip(CircleShape)
                     .background(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT),
                         shape = CircleShape // 精修：与 Attach/Github/Toolkit 统一圆形剪裁（原 10dp 方角，行内独树一帜）
                     )
                     .semantics { contentDescription = openMenuCd }
@@ -393,7 +394,7 @@ private fun SlashItemRow(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(6.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppAlpha.CONTAINER_TINT)
         else Color.Transparent
     ) {
         Row(

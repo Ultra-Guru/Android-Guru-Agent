@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apex.agent.R
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Code 屏编辑器面板 —— 当前文件查看（Issue #154）
@@ -181,7 +182,7 @@ private fun CodeLinesBody(file: EditorFile, filePath: String, onLineClick: (Int)
                     textAlign = TextAlign.End,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.CONTENT_SECONDARY),
                     modifier = Modifier.width(gutterWidth)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -227,7 +228,7 @@ private fun codeLineAnnotated(line: String, extension: String): AnnotatedString 
 private fun spanColor(kind: HighlightKind): Color = when (kind) {
     HighlightKind.KEYWORD -> MaterialTheme.colorScheme.primary
     HighlightKind.STRING -> Color(0xFF1B8A5A)
-    HighlightKind.COMMENT -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    HighlightKind.COMMENT -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppAlpha.CONTENT_SECONDARY)
     HighlightKind.NUMBER -> Color(0xFFB03A3A)
     HighlightKind.ANNOTATION -> MaterialTheme.colorScheme.tertiary
     HighlightKind.TAG -> MaterialTheme.colorScheme.primary

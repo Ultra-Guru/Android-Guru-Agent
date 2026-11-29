@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apex.agent.R
 import com.apex.agent.ui.glass.GlassCard
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -229,7 +230,7 @@ private fun StormStatsCard(
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_SOLID),
         modifier = modifier
     ) {
         Column(
@@ -289,7 +290,7 @@ private fun PretextShowcaseSection() {
                 widths.forEach { (sample, widthPx) ->
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = AppAlpha.SURFACE_SOLID),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(

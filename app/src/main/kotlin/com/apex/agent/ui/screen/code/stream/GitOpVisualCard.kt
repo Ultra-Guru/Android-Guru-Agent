@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.agent.core.code.stream.GitOpSummary
 import com.apex.agent.core.code.stream.StreamEntry
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * # Git Op Visual Card — 流水式输出的 Git 操作可视化卡（v2：含失败态）
@@ -247,7 +248,7 @@ private fun CommitBody(s: GitOpSummary) {
         s.commitHash?.let { hash ->
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
             ) {
                 Text(
                     text = hash,
@@ -345,7 +346,7 @@ private fun LogBody(s: GitOpSummary) {
 private fun StatChip(text: String, color: androidx.compose.ui.graphics.Color) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.10f)
+        color = color.copy(alpha = AppAlpha.ACCENT_TINT_FAINT)
     ) {
         Text(
             text = text,

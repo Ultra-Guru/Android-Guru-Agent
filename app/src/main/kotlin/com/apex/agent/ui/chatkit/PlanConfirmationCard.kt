@@ -44,6 +44,7 @@ import com.apex.agent.R
 import com.apex.agent.core.engine.ExecutionPlan
 import com.apex.agent.ui.glass.PartSurface
 import com.apex.agent.ui.theme.CodingPart
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * #169 计划确认卡（人控；v4 升级三规格区块 + Goal 流转入口）：
@@ -100,7 +101,7 @@ internal fun PlanConfirmationCard(
             )
             // 规划期只读徽标（#169）：Agent 处于只读规划阶段，尚未执行任何操作
             Surface(
-                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f),
+                color = MaterialTheme.colorScheme.secondary.copy(alpha = AppAlpha.ICON_TINT),
                 shape = RoundedCornerShape(6.dp)
             ) {
                 Text(

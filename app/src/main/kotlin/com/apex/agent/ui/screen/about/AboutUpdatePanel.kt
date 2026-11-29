@@ -77,6 +77,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 关于页「软件更新」面板 —— 双仓库发布架构的完整客户端侧闭环。
@@ -427,7 +428,7 @@ internal fun UpdatePanel() {
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT)
                 ) {
                     Box(
                         Modifier.size(38.dp),
@@ -802,7 +803,7 @@ internal fun UpdatePanel() {
                                                 Surface(
                                                     shape = RoundedCornerShape(5.dp),
                                                     color = MaterialTheme.colorScheme.primary
-                                                        .copy(alpha = 0.14f)
+                                                        .copy(alpha = AppAlpha.ICON_TINT)
                                                 ) {
                                                     Text(
                                                         stringResource(R.string.about_update_hot_badge),
@@ -930,7 +931,7 @@ internal fun UpdatePanel() {
                                                     shape = RoundedCornerShape(5.dp),
                                                     color = if (chain.steps.size == 1) {
                                                         MaterialTheme.colorScheme.primary
-                                                            .copy(alpha = 0.14f)
+                                                            .copy(alpha = AppAlpha.ICON_TINT)
                                                     } else {
                                                         MaterialTheme.colorScheme
                                                             .secondaryContainer.copy(alpha = 0.7f)

@@ -52,6 +52,7 @@ import com.apex.memkit.core.model.MacroSkill
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * 记忆页列表视图的卡片族（记忆页 v3 从 MemoryScreen 拆出 —— 单列列表
@@ -80,7 +81,7 @@ internal fun StatCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
-    val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+    val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.BORDER_WEAK)
     Surface(
         modifier = modifier
             // 圆角反馈修复：clip 先于 clickable —— 涟漪跟随 12dp 圆角卡面，
@@ -95,7 +96,7 @@ internal fun StatCard(
                 )
             },
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppAlpha.CONTAINER_TINT)
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -216,7 +217,7 @@ private fun EpisodeStatusBadge(status: EpisodeStatus) {
     val color = episodeStatusColor(status)
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.14f)
+        color = color.copy(alpha = AppAlpha.ICON_TINT)
     ) {
         Text(
             episodeStatusLabel(status),
@@ -285,7 +286,7 @@ internal fun MacroCard(
                     ReliabilityTier.UNUSED -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Surface(
-                    color = tierColor.copy(alpha = 0.12f),
+                    color = tierColor.copy(alpha = AppAlpha.ACCENT_TINT),
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
@@ -463,7 +464,7 @@ internal fun SearchTypeBadge(type: MemorySearchHitType) {
     }
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.14f)
+        color = color.copy(alpha = AppAlpha.ICON_TINT)
     ) {
         Text(
             label,
@@ -560,7 +561,7 @@ internal fun MemoryHealthCard(
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 14.dp),
                 thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.BORDER_WEAK)
             )
 
             Row(

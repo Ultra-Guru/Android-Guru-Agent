@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import kotlinx.coroutines.launch
+import com.apex.agent.ui.theme.AppAlpha
 
 /** 引导流程版本与工作区范围常量（MainActivity 门控 / 持久化两侧共用）。 */
 object OnboardingFlow {
@@ -348,7 +349,7 @@ private fun CapabilityCard(cap: Capability) {
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ICON_TINT),
                 modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -445,7 +446,7 @@ private fun ReadyPage(
                     // 工作区选择摘要（第 4 页的选择即时持久化，这里只是回显）
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.ACCENT_TINT_FAINT)
                     ) {
                         Text(
                             text = if (workspaceScope == WorkspaceScopes.FOLDER &&

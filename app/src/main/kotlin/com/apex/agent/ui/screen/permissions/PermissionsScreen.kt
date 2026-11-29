@@ -73,6 +73,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.apex.agent.ui.theme.AppAlpha
 
 /**
  * #210：权限页 ViewModel —— 把 PrivilegeManager.refreshStatus() 接进 UI 生命周期。
@@ -513,7 +514,7 @@ private fun PermissionCard(
 private fun StatusPill(status: Status, accent: androidx.compose.ui.graphics.Color) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = accent.copy(alpha = 0.14f)
+        color = accent.copy(alpha = AppAlpha.ICON_TINT)
     ) {
         Text(
             statusLabel(status),

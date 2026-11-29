@@ -55,6 +55,7 @@ import com.apex.browser.chrome.BrowserChrome
 import com.apex.browser.chrome.BrowserEngineGateway
 import com.apex.browser.chrome.InAppChromeHost
 import com.apex.browser.engine.BrowserEngine
+import com.apex.agent.ui.theme.AppAlpha
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  App 内嵌浏览器页签（v1.5.1）——「内置浏览器到底有没有」的正面回答
@@ -247,7 +248,7 @@ private fun InAppHandoffBanner(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(statusWarning().copy(alpha = 0.14f))
+            .background(statusWarning().copy(alpha = AppAlpha.ICON_TINT))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
