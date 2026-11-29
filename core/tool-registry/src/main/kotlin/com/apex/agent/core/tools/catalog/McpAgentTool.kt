@@ -42,10 +42,17 @@ class McpAgentTool(
      * 命名避开 [ToolMetadata.Builder] 的同名私有字段，防止元数据
      * lambda 内引用它时的名字解析歧义。
      */
-    private val serverScope: String = "all"
+    private val serverScope: String = "all",
+    /**
+     * 注册方撞名去重后的最终 id（2026-11 可见性修复）：默认 null =
+     * [McpToolNaming.toolId] 现算；`foo_bar` 与 `foo-bar` 归一到同一
+     * PascalCase id 时由 [McpToolRegistrar] 加确定性数字后缀传入 ——
+     * 后缀只追加在尾部，`serverIdPrefix` 前缀匹配不受影响。
+     */
+    private val idOverride: String? = null
 ) : AgentTool {
 
-    override val id: String = McpToolNaming.toolId(serverName, toolDef.name)
+    override val id: String = idOverride ?: McpToolNaming.toolId(serverName, toolDef.name)
     override val name: String = "MCP $serverName/${toolDef.name}"
     override val description: String = buildString {
         append("MCP tool '${toolDef.name}' from server '$serverName'. ")
