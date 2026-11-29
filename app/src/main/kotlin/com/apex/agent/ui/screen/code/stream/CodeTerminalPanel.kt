@@ -195,6 +195,11 @@ internal fun CodeTerminalPanel(
     }
 }
 
+// #268 例外（终端配色板族）：本面板是内嵌终端 —— 载体 TerminalGlassSurface
+// 恒定深色、不随主题翻转（见 TerminalGlass 文件头），VT 风格的固定色族
+// （6B7280 / 34D399 / F87171 / 9CA3AF / D1D5DB / 1A2027）按 issue 纪律保留
+// hex：换用主题语义档会在浅色主题下给出「浅色变体」，在恒深底上不可读。
+
 /** 终端面板强调色（图标与运行态标签）。 */
 private val TerminalAccent = Color(0xFF7C3AED)
 

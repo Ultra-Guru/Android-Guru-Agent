@@ -36,7 +36,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -79,8 +78,9 @@ import java.util.concurrent.atomic.AtomicLong
  * 给 @StringRes，控制器经 [FeedbackHost] 注入的 context 按当前语言解析。
  *
  * 视觉语言对齐 GlassComponents：INFO 走 surfaceVariant 中性档（轻、不抢焦点），
- * SUCCESS/ERROR 用固定语义容器色；WARNING 与 OfflineBanner 共用主题
- * 容器/文字配对（深色亮琥珀配深字，浅色深琥珀配白字）。
+ * SUCCESS/ERROR/WARNING 三档全部走主题成对容器色（#268 收编：success
+ * 容器入 ExtendedColors，error 复用 colorScheme.error/onError —— 深色亮
+ * 容器配深字、浅色深容器配白字，对比度统一由主题控制）。
  *
  * 与既有 `_uiFeedback`（AgentChatViewModel）的关系：语义重叠，迁移由主控完成
  * —— Screen 层收集后改调 `LocalFeedbackController.current.show(...)`，收敛后旁路可移除。
@@ -97,14 +97,8 @@ enum class FeedbackSeverity(@StringRes val labelRes: Int) {
     ERROR(R.string.feedback_severity_error)
 }
 
-/**
- * SUCCESS/ERROR 存量局部容器色（本 PR 不处理）；WARNING 的容器与文字
- * 已统一走 ExtendedColors（与 OfflineBanner 同一锚点），不在这里复制。
- */
-private val SuccessContainerDark = Color(0xFF3FB27F)
-private val ErrorContainerDark = Color(0xFFE5533D)
-private val SuccessContainerLight = Color(0xFF15803D)
-private val ErrorContainerLight = Color(0xFFBA1A4A)
+// （#268 收编完成）SUCCESS/ERROR 容器色已入主题：success 成对容器见
+// ExtendedColors，error 复用 colorScheme.error/onError —— 本文件不再持有私有 hex。
 
 /**
  * severity 的载体：消息本体/actionLabel/时长走标准 [SnackbarVisuals] 字段
@@ -258,13 +252,9 @@ private fun FeedbackSnackbar(data: SnackbarData) {
     val visuals = data.visuals as? FeedbackVisuals
     val severity = visuals?.severity ?: FeedbackSeverity.INFO
     val scheme = MaterialTheme.colorScheme
-    val warningColors = LocalExtendedColors.current
-    // SUCCESS/ERROR 的存量选色逻辑不变；WARNING 改用主题明暗配对。
-    val light = scheme.background.luminance() > 0.5f
+    val extended = LocalExtendedColors.current
 
     val containerColor: Color
-    // 存量 SUCCESS/ERROR 的白字，仅服务于两档局部容器；WARNING 不再复用它。
-    val onStatusContent = Color.White
     val contentColor: Color
     val actionColor: Color
     val icon: ImageVector
@@ -276,21 +266,23 @@ private fun FeedbackSnackbar(data: SnackbarData) {
             icon = Icons.Outlined.Info
         }
         FeedbackSeverity.SUCCESS -> {
-            containerColor = if (light) SuccessContainerLight else SuccessContainerDark
-            contentColor = onStatusContent
-            actionColor = onStatusContent
+            // #268：成对容器色入主题（深亮绿配深字 / 浅深绿配白字）
+            containerColor = extended.successContainer
+            contentColor = extended.onSuccessContainer
+            actionColor = extended.onSuccessContainer
             icon = Icons.Filled.CheckCircle
         }
         FeedbackSeverity.WARNING -> {
-            containerColor = warningColors.warningContainer
-            contentColor = warningColors.onWarningContainer
-            actionColor = warningColors.onWarningContainer
+            containerColor = extended.warningContainer
+            contentColor = extended.onWarningContainer
+            actionColor = extended.onWarningContainer
             icon = Icons.Outlined.Warning
         }
         FeedbackSeverity.ERROR -> {
-            containerColor = if (light) ErrorContainerLight else ErrorContainerDark
-            contentColor = onStatusContent
-            actionColor = onStatusContent
+            // #268：error 不新建槽 —— 复用 colorScheme.error/onError 成对
+            containerColor = scheme.error
+            contentColor = scheme.onError
+            actionColor = scheme.onError
             icon = Icons.Filled.Error
         }
     }

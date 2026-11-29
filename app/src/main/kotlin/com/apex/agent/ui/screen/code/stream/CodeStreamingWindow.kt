@@ -257,12 +257,15 @@ private fun tailLines(content: String, maxLines: Int): String =
 private fun String.prependMinus(): String = lineSequence().joinToString("\n") { "− $it" }
 private fun String.prependPlus(): String = lineSequence().joinToString("\n") { "+ $it" }
 
-/** ═══ 恒定色（深底亮变体；跨主题一致，与终端详情体同规）═══ */
+/** ═══ 恒定色（深底亮变体；跨主题一致，与终端详情体同规）═══
+ * #268 例外（终端配色板族）：本窗载体 STREAM_BG 恒定深底（终端语义不随
+ * 主题翻转），亮变体固定色与 CodeTerminalPanel 同规保留 hex；主题语义
+ * 档（明暗成对）在恒深底上会切到浅色变体导致不可读，故不适用。 */
 
 /** 深底（恒定，同 TerminalDetailBody）。 */
 internal val STREAM_BG = Color(0xFF101418)
 
-/** 写入/新增：亮绿（深底可读变体，浅底 Diff 用 0xFF059669）。 */
+/** 写入/新增：亮绿（深底可读变体；随主题表面的 Diff 已改走 statusSuccess 语义档）。 */
 internal val STREAM_ADD = Color(0xFF4ADE80)
 
 /** 删除/旧串：亮红。 */

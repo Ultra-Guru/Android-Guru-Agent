@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
+import com.apex.agent.ui.theme.statusSuccess
 import com.apex.agent.core.code.stream.UnifiedDiffParser
 
 /**
@@ -144,9 +145,12 @@ private fun DiffHunkCard(hunk: UnifiedDiffParser.DiffHunk) {
 
 @Composable
 private fun DiffLineRow(line: UnifiedDiffParser.DiffLine) {
+    // #268：ADD/REMOVE 走成对语义色（与 REMOVE 的 colorScheme.error 同构，
+    // ADD 走 success —— 深浅明暗成对，浅色主题对比度由主题控制）
+    val diffAdd = statusSuccess()
     val (bg, sign, noColor) = when (line.kind) {
         UnifiedDiffParser.LineKind.ADD ->
-            Triple(Color(0xFF059669).copy(alpha = 0.10f), "+", Color(0xFF059669))
+            Triple(diffAdd.copy(alpha = 0.10f), "+", diffAdd)
         UnifiedDiffParser.LineKind.REMOVE ->
             Triple(MaterialTheme.colorScheme.error.copy(alpha = 0.10f), "-", MaterialTheme.colorScheme.error)
         UnifiedDiffParser.LineKind.CONTEXT ->

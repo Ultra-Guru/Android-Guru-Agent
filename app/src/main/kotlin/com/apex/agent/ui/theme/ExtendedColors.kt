@@ -23,6 +23,13 @@ import androidx.compose.ui.graphics.Color
  *
  * 注入见 Theme.kt（ApexTheme 内 CompositionLocalProvider），dynamicColor
  * 路径同样适用 —— 扩展色独立于 accent 派生，不随 Material You 漂移。
+ *
+ * ## #268 容器档收编：successContainer / onSuccessContainer
+ *
+ * 反馈组件（Feedback.kt）此前私有 4 枚容器 hex（3FB27F / 15803D），
+ * 按警告容器的同一纪律收编成对：深色亮容器配深字、浅色深容器配白字
+ * （对比度见 SuccessContainerContrastTest）；error 容器不新建 ——
+ * 直接复用 colorScheme.error / onError（成对纪律见 StatusColors）。
  */
 @Immutable
 data class ExtendedColors(
@@ -30,7 +37,10 @@ data class ExtendedColors(
     val warning: Color,
     /** 警告底色与前景色必须成对使用；不能把 warning 文字色直接当背景色。 */
     val warningContainer: Color,
-    val onWarningContainer: Color
+    val onWarningContainer: Color,
+    /** 成功底色与前景色必须成对使用（#268 收编，同警告容器纪律）。 */
+    val successContainer: Color,
+    val onSuccessContainer: Color
 ) {
     companion object {
         /** 深色基底（近黑带蓝）：亮字色，视觉延续既有品牌观感（去霓虹重调后保持同族）。 */
@@ -38,7 +48,9 @@ data class ExtendedColors(
             success = Color(0xFF4ADE80), // 语法高亮既有绿，深底 10.6:1
             warning = Color(0xFFFFB454), // 终端琥珀 = 品牌 amber 身份
             warningContainer = Color(0xFFE8A33D), // 旧横幅/反馈背景
-            onWarningContainer = Color.Black // 亮琥珀底用深色字
+            onWarningContainer = Color.Black, // 亮琥珀底用深色字
+            successContainer = Color(0xFF3FB27F), // 旧反馈成功容器（明暗收编）
+            onSuccessContainer = Color.Black // 亮绿底用深色字，8.9:1
         )
 
         /** 浅色基底：深一档的同族色，对浅底达 AA。 */
@@ -46,7 +58,9 @@ data class ExtendedColors(
             success = Color(0xFF15803D), // Mint 浅色族绿，5.0:1
             warning = Color(0xFFB45309), // 琥珀深档，5.0:1
             warningContainer = Color(0xFFB45309),
-            onWarningContainer = Color.White
+            onWarningContainer = Color.White,
+            successContainer = Color(0xFF15803D),
+            onSuccessContainer = Color.White // 深绿底用白字，5.0:1
         )
     }
 }

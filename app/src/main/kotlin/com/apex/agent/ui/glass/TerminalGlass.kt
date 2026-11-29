@@ -162,6 +162,9 @@ fun TerminalGlassSurface(
     }
 }
 
+// #268 例外（终端配色板族）：以下固定色阶是终端材质本体（恒定深色、
+// 不随主题翻转 —— 见文件头），非语义状态色，不收编主题语义档。
+
 /** 终端基底（与 CodeTerminalPanel 既有恒定深底同源）。 */
 private val TERMINAL_BASE = Color(0xFF101418)
 

@@ -67,6 +67,7 @@ import com.apex.agent.core.code.stream.StreamToolCall
 import com.apex.agent.core.code.stream.ToolCallStatus
 import com.apex.agent.core.code.stream.ToolKind
 import com.apex.agent.ui.theme.LocalExtendedColors
+import com.apex.agent.ui.theme.statusInfo
 import com.apex.agent.ui.glass.PartSurface
 import com.apex.agent.ui.theme.CodingPart
 import androidx.compose.foundation.layout.PaddingValues
@@ -575,7 +576,8 @@ internal fun statusColor(status: ToolCallStatus): Color {
         ToolCallStatus.RUNNING -> MaterialTheme.colorScheme.primary
         ToolCallStatus.SUCCESS -> extended.success
         ToolCallStatus.FAILED -> MaterialTheme.colorScheme.error
-        ToolCallStatus.APPLIED -> Color(0xFF2563EB)
+        // #268：APPLIED 是「已落盘」信息档 —— 蓝族走 statusInfo（明暗成对）
+        ToolCallStatus.APPLIED -> statusInfo()
         ToolCallStatus.PARTIAL -> extended.warning
     }
 }

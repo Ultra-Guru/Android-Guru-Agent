@@ -249,7 +249,9 @@ internal data class PalePalette(
 
 /**
  * 当前主题下的浅白玻璃调色板（§6.3 表格逐项落地）。跟随 Dynamic Color /
- * 预设强调色 —— 光晕从 colorScheme 派生，霜面用固定色相保证跨主题一致。
+ * 预设强调色 —— 光晕从 colorScheme 派生，霜面用固定色相保证跨主题一致
+ * （F3F5FF / E9EDFF / F2F5FF 系材质固定色相，#268 例外：非语义状态色，
+ * 是玻璃材质的「乳白霜面」物理观感，跨主题刻意不变）。
  */
 @Composable
 internal fun palePalette(): PalePalette {

@@ -218,6 +218,9 @@ private fun codeLineAnnotated(line: String, extension: String): AnnotatedString 
 /**
  * 着色映射（主题安全色，避开蓝紫系）：关键字/标签 → 主色；字符串 → 仓库
  * diff 绿；注释 → 表面弱化 60%；数字 → 仓库 diff 红；注解/属性 → 第三色。
+ * （#268 例外：字符串/数字的 1B8A5A / B03A3A 是语法配色板 —— 内容域
+ * 着色（同终端 VT 色域性质），刻意恒定以保证同一段代码跨主题观感一致，
+ * 不随明暗切换；非语义状态色，不收编 StatusColors。）
  */
 @ReadOnlyComposable
 @Composable

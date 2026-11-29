@@ -97,6 +97,7 @@ import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.R
 import com.apex.agent.changelog.ChangelogHistoryDialog
 import com.apex.agent.ui.glass.GlassStyle
+import com.apex.agent.ui.theme.statusWarning
 import com.apex.agent.ui.glass.GlassSurface
 import com.apex.agent.ui.glass.borderBeam
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -140,8 +141,8 @@ private const val RELEASE_URL = "https://github.com/Ultra-Guru/Android-Guru-Agen
 /** 官方后端（Guru API）同域官网 —— 相关链接区的第一位。 */
 private const val WEBSITE_URL = GURU_API_BASE_URL
 
-/** Star 引导行图标色：琥珀色，与 M3 主色拉开距离，白/深底上都醒目。 */
-private val StarAmber = Color(0xFFF59E0B)
+// （#268 收编）Star 引导行图标色与烟花琥珀粒改走 statusWarning 语义档
+// （F59E0B 本就是旧警告琥珀族的一员），明暗成对、深浅主题下都醒目。
 
 @Composable
 fun AboutScreen() {
@@ -1027,7 +1028,7 @@ private fun StarCard(onOpen: () -> Unit) {
             Icon(
                 Icons.Filled.Star,
                 contentDescription = null,
-                tint = StarAmber,
+                tint = statusWarning(),
                 modifier = Modifier.size(
                     (26 * starScale).dp
                 )
@@ -1144,7 +1145,7 @@ private fun HighlightsCard() {
  * - 粒子表按 trigger 键 remember（每次触发换一批随机初速/色相），
  *   动画相位走 Animatable 单值驱动 Canvas 重绘 —— 零逐帧重组；
  * - 72 粒 × 径向爆散 + 重力下坠 + 尾段淡出；色相取主题三强调色
- *   + StarAmber 旋转，深浅主题下都醒目；
+ *   + 警告琥珀（statusWarning）旋转，深浅主题下都醒目；
  * - 播放结束自动隐藏（progress >= 1 不再绘制，层不可见也不拦截
  *   触摸 —— 指针穿透，页面照常可用）。
  */
@@ -1152,8 +1153,9 @@ private fun HighlightsCard() {
 private fun FireworksOverlay(trigger: Int) {
     if (trigger <= 0) return
     val scheme = MaterialTheme.colorScheme
-    val palette = remember(scheme) {
-        listOf(scheme.primary, scheme.tertiary, scheme.secondary, StarAmber)
+    val starAmber = statusWarning()
+    val palette = remember(scheme, starAmber) {
+        listOf(scheme.primary, scheme.tertiary, scheme.secondary, starAmber)
     }
     // 粒子表：角度/初速/半径抖动/色相序号 —— trigger 变化即换一批
     val particles = remember(trigger) {
