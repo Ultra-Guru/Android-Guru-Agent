@@ -47,3 +47,12 @@ fun statusInfo(): Color =
 /** 中性（已取消 / 挂起等弱状态）—— onSurfaceVariant 明暗随主题。 */
 @Composable
 fun statusNeutral(): Color = MaterialTheme.colorScheme.onSurfaceVariant
+
+/**
+ * 彩色状态容器上的成对前景色（#269）：亮容器（深色主题档的 success / warning
+ * / error 亮变体）配深字，暗容器（浅色主题档的深变体）配白字 —— 与
+ * ExtendedColors 的容器/内容成对纪律同源；散落的「状态彩底上裸白字」
+ * （浅色亮底对比度不足）统一从这里取词。
+ */
+fun statusOnContainer(container: Color): Color =
+    if (container.luminance() > 0.5f) Color.Black else Color.White

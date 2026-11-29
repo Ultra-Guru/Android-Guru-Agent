@@ -113,6 +113,7 @@ fun TerminalGlassSurface(
                 blurRadius = 1.dp,
                 alpha = 0.45f,
                 style = HighlightStyle.Plain(
+                    // #269 豁免：白高光是玻璃受光的物理语义（同 GlassStyle）
                     color = Color.White.copy(alpha = 0.10f),
                     blendMode = androidx.compose.ui.graphics.BlendMode.Plus
                 )
@@ -124,6 +125,7 @@ fun TerminalGlassSurface(
             InnerShadow(
                 radius = 6.dp,
                 offset = androidx.compose.ui.unit.DpOffset(0.dp, 3.dp),
+                // #269 豁免：黑内影是投影的物理语义（同 GlassStyle）
                 color = Color.Black.copy(alpha = 0.40f),
                 alpha = 0.6f
             )

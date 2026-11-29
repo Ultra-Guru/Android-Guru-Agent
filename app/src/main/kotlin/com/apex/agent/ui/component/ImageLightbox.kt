@@ -163,7 +163,7 @@ fun ImageLightbox(
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(
-                            color = Color.White,
+                            color = Color.White, // #269 豁免：恒黑遮罩上的白控件
                             modifier = Modifier.size(40.dp)
                         )
                     }
@@ -171,6 +171,8 @@ fun ImageLightbox(
                 // #227：失败态 —— 图标 + 重试提示；点击整个区域重试（成功内容
                 // 仍走默认 success 槽，缩放/手势行为不变）。错误内容的 clickable
                 // 会消费点击，外层 onTap 不会双触发关闭。
+                // （#269 豁免：本组件全体 Color.White/Black 均刻意非语义 ——
+                // 恒黑遮罩（上）+ 其上的白控件，影棚暗房语义跨主题恒定）
                 error = {
                     // #778：失败态 stateDescription + 重试区按钮语义（原裸 clickable
                     // 无角色无标签，TalkBack 只念「图片加载失败」不说能点）
@@ -224,6 +226,7 @@ fun ImageLightbox(
                     .padding(16.dp)
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .background(
+                        // #269 豁免：恒黑遮罩上的半透明黑控底 + 白图标
                         Color.Black.copy(alpha = 0.6f),
                         MaterialTheme.shapes.small
                     )

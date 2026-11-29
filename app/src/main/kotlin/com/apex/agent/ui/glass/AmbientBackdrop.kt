@@ -61,6 +61,7 @@ private fun DrawScope.drawAmbientTexture(palette: GlassPalette) {
     )
 
     // 主受光带：左上 → 右下的宽斜带（真实玻璃面板的受光方向）
+    // （#269 豁免：白受光带是玻璃受光的物理语义，与主题明暗无关）
     drawRect(
         brush = Brush.linearGradient(
             colors = listOf(
@@ -73,7 +74,7 @@ private fun DrawScope.drawAmbientTexture(palette: GlassPalette) {
         )
     )
 
-    // 交叉细亮带：与主带交叉的窄反光带（玻璃中层内反射）
+    // 交叉细亮带：与主带交叉的窄反光带（玻璃中层内反射；#269 豁免同上）
     drawRect(
         brush = Brush.linearGradient(
             colors = listOf(

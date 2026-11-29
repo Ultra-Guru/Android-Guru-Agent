@@ -253,6 +253,7 @@ private fun UiStyleOptionCard(
                 }
             } else {
                 // 玻璃预览：白色斜向光带（玻璃受光的标志性语言）
+                // （#269 豁免：白受光带是物理光语义，非界面前景色）
                 Box(
                     Modifier
                         .fillMaxSize()

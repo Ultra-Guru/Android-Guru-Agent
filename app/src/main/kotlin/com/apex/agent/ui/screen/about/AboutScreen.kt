@@ -614,6 +614,7 @@ private fun AboutHero(modifier: Modifier = Modifier, animated: Boolean = true) {
                         density = this
                     )
                     // 规范位（bandX=0）的光带渐变；动画只平移不重建
+                    // （#269 豁免：白色扫掠光带是玻璃受光的物理光语义）
                     val sheenBrush = Brush.linearGradient(
                         colors = listOf(
                             Color.Transparent,

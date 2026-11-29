@@ -219,6 +219,7 @@ private fun WelcomePage() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 品牌吉祥物 —— 与启动器图标同源的像素侵略者（Viro），白底圆角卡呼应自适应图标白盘
+            // （#269 豁免：这里的纯白是品牌图标白盘语义 —— 刻意非语义色）
             Surface(
                 shape = RoundedCornerShape(36.dp),
                 color = Color.White,

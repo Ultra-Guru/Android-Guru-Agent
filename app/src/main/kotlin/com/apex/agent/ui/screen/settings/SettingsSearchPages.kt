@@ -250,8 +250,10 @@ internal fun SearchLocalPage(viewModel: SearxngViewModel = hiltViewModel()) {
                 onClick = { showClearDialog = true },
                 enabled = canClear,
                 colors = ButtonDefaults.buttonColors(
+                    // #269：error 填充按钮的成对前景 —— onError（浅色白字不变，
+                    // 深色随 error 槽配深红字），不再裸用 Color.White
                     containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = Color.White
+                    contentColor = MaterialTheme.colorScheme.onError
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {

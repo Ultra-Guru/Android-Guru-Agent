@@ -160,6 +160,8 @@ internal fun ContextUsageRingButton(
                     )
 
                     // ── 白色进度弧（用量百分比填充）──
+                    // （#269 豁免：白弧为用户指定的设计决策 —— 外晕/深色描边
+                    // 均为白弧的可见性兜底，刻意非语义色）
                     drawArc(
                         color = Color.White,
                         startAngle = -90f,

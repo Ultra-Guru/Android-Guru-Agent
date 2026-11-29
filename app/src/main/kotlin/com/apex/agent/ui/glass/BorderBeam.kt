@@ -79,6 +79,7 @@ fun Modifier.borderBeam(
         center = Offset.Zero,
         radius = headR
     )
+    // #269 豁免：光头核心向白色过渡 —— 发光体的热核本来就是白（物理光语义）
     val coreColor = lerp(tint, Color.White, 0.72f)
     // 拖尾与光头共用同一支径向笔刷：逐枚亮度/半径衰减绘制期经
     // drawCircle 的 alpha 参数施加（笔刷本体满强度缓存 —— 包络与
