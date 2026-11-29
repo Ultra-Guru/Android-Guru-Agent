@@ -438,7 +438,7 @@ fun parseRootfsManifest(): Map<String, String> {
         .toMap()
 }
 
-/** 本次构建需要的 ABI 集（apexAbi 收窄，缺省全量）。 */
+/** 本次构建需要的 ABI 集（apexAbi 收窄，缺省全量）。仅配置期使用。 */
 fun requiredRootfsAbis(): Set<String> {
     val all = parseRootfsManifest().keys
     val narrowed = (project.findProperty("apexAbi") as String?)
@@ -447,26 +447,57 @@ fun requiredRootfsAbis(): Set<String> {
     return all.intersect(narrowed.toSet()).ifEmpty { all }
 }
 
+// ── #790 configuration-cache 兼容快照 ──
+// task action 里绝不能调脚本级函数 / Project API（parseRootfsManifest、
+// file()、findProperty 都是对脚本实例 this$0 的方法调用，CC 序列化后
+// 置 null，执行期直接 NPE —— 2026-11-29 PR #984 首跑实测：warnBundledRootfs
+// 在 preBuild 链上必炸（this$0 is null）。配置期解析为纯值 String；任务内
+// 解析逻辑内联为 doLast 局部函数（只捕获动作作用域，CC 安全）。
+val rootfsManifestPathCc = rootfsManifest.absolutePath
+val rootfsJniLibsBaseCc = rootfsJniLibsBase.asFile.absolutePath
+val rootfsSkipCheckCc = (project.findProperty("apexSkipRootfsCheck") as String?) == "true"
+val rootfsNarrowAbiCc = (project.findProperty("apexAbi") as String?)
+    ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+
 tasks.register("checkBundledRootfs") {
     group = "verification"
     description = "P0 guard: bundled Ubuntu rootfs archives must exist and match rootfs-bundle.sha256 (release-critical)."
     doLast {
-        if ((project.findProperty("apexSkipRootfsCheck") as String?) == "true") {
+        // CC 安全局部函数：解析逻辑只吃纯值入参，不携脚本引用
+        fun parseManifest(path: String): Map<String, String> {
+            val f = java.io.File(path)
+            if (!f.isFile) return emptyMap()
+            return f.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .mapNotNull { line ->
+                    val parts = line.split(Regex("\\s+"), limit = 2)
+                    val sha = parts.getOrNull(0) ?: return@mapNotNull null
+                    val filePart = parts.getOrNull(1) ?: return@mapNotNull null
+                    val abi = filePart.split("/").firstOrNull {
+                        it.startsWith("arm") || it.startsWith("x86")
+                    } ?: return@mapNotNull null
+                    abi to sha
+                }
+                .toMap()
+        }
+        if (rootfsSkipCheckCc) {
             logger.lifecycle("[rootfs-guard] skipped via -PapexSkipRootfsCheck=true")
             return@doLast
         }
-        val manifest = parseRootfsManifest()
+        val manifest = parseManifest(rootfsManifestPathCc)
         if (manifest.isEmpty()) {
             throw GradleException(
-                "[rootfs-guard] rootfs-bundle.sha256 缺失或不可解析：${rootfsManifest.absolutePath} —— " +
+                "[rootfs-guard] rootfs-bundle.sha256 缺失或不可解析：$rootfsManifestPathCc —— " +
                     "清单是内置 rootfs 的指纹真值表，缺失意味着仓库损坏，请检查 git 状态。"
             )
         }
-        val required = requiredRootfsAbis()
+        val required = if (rootfsNarrowAbiCc == null) manifest.keys
+            else manifest.keys.intersect(rootfsNarrowAbiCc.toSet()).ifEmpty { manifest.keys }
         val problems = mutableListOf<String>()
         for (abi in required.sorted()) {
             val expected = manifest.getValue(abi)
-            val f = rootfsJniLibsBase.file("$abi/libubuntu-rootfs.so").asFile
+            val f = java.io.File(rootfsJniLibsBaseCc, "$abi/libubuntu-rootfs.so")
             if (!f.isFile) {
                 problems += "$abi: 档案缺失（${f.absolutePath}）"
                 continue
@@ -505,10 +536,30 @@ tasks.register("warnBundledRootfs") {
     group = "verification"
     description = "Debug-friendly existence check: loudly warn when bundled rootfs archives are missing (no hash, no fail)."
     doLast {
-        val manifest = parseRootfsManifest()
+        // CC 安全局部函数：解析逻辑只吃纯值入参，不携脚本引用（同 checkBundledRootfs）
+        fun parseManifest(path: String): Map<String, String> {
+            val f = java.io.File(path)
+            if (!f.isFile) return emptyMap()
+            return f.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .mapNotNull { line ->
+                    val parts = line.split(Regex("\\s+"), limit = 2)
+                    val sha = parts.getOrNull(0) ?: return@mapNotNull null
+                    val filePart = parts.getOrNull(1) ?: return@mapNotNull null
+                    val abi = filePart.split("/").firstOrNull {
+                        it.startsWith("arm") || it.startsWith("x86")
+                    } ?: return@mapNotNull null
+                    abi to sha
+                }
+                .toMap()
+        }
+        val manifest = parseManifest(rootfsManifestPathCc)
         if (manifest.isEmpty()) return@doLast
-        val missing = requiredRootfsAbis().filter { abi ->
-            !rootfsJniLibsBase.file("$abi/libubuntu-rootfs.so").asFile.isFile
+        val required = if (rootfsNarrowAbiCc == null) manifest.keys
+            else manifest.keys.intersect(rootfsNarrowAbiCc.toSet()).ifEmpty { manifest.keys }
+        val missing = required.filter { abi ->
+            !java.io.File(rootfsJniLibsBaseCc, "$abi/libubuntu-rootfs.so").isFile
         }
         if (missing.isNotEmpty()) {
             logger.warn(
@@ -534,9 +585,12 @@ tasks.register("warnBundledRootfs") {
 tasks.register("checkReleaseSigningCredentials") {
     group = "verification"
     description = "S-01 guard: release signing credentials must be injected via env/Gradle properties (no defaults since keystore left VCS)."
+    // #790：CC 兼容 —— file() 是 Project API（doLast 内调用 = 脚本实例捕获），
+    // 配置期解析为绝对路径 String，动作内只吃纯值。
+    val keystoreFileCc = file(releaseKeystorePath).absolutePath
     doLast {
         val problems = mutableListOf<String>()
-        if (!file(releaseKeystorePath).isFile) {
+        if (!java.io.File(keystoreFileCc).isFile) {
             problems += "keystore 文件不存在：$releaseKeystorePath（设 APEX_KEYSTORE_FILE 或 -PapexKeystoreFile）"
         }
         if (releaseStorePassword.isNullOrBlank()) {
