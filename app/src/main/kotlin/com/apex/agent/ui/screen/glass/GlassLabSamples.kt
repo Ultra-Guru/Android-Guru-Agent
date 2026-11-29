@@ -1,6 +1,7 @@
 package com.apex.agent.ui.screen.glass
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -50,6 +51,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
@@ -59,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.apex.agent.R
 import com.apex.agent.ui.glass.GlassRecipe
 import com.apex.agent.ui.glass.GlassRecipeBook
 import com.apex.agent.ui.glass.GlassShapes
@@ -141,7 +144,7 @@ private data class StreakStyle(val degrees: Float = 15f, val color: Color)
  */
 private data class GlassSpec(
     val recipe: GlassRecipe,
-    val name: String,
+    @StringRes val nameRes: Int = 0,  // 标本名资源（#775 i18n 模式 a）；0 = 无标签（非陈列标本不解析）
     val code: String = "",
     val tint: Color,
     val tintTop: Color = Color.Unspecified,     // Frosted 顶部提亮；缺省由 tint 派生
@@ -167,8 +170,8 @@ private data class GlassSpec(
 internal fun SamplesSection(mode: GlassLabMode) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeader(
-            title = "样品陈列馆 · Sample Gallery",
-            hint = "液态玻璃材质标本陈列 —— 只在玻璃实验室验收，不进入任何正式界面；满意后再提炼为正式组件"
+            title = stringResource(R.string.glasslab_samples_title),
+            hint = stringResource(R.string.glasslab_samples_hint)
         )
         RecipeShelf(mode = mode)
         EdgeStudySection(mode = mode)
@@ -210,8 +213,8 @@ private fun RecipeShelf(mode: GlassLabMode) {
     val shelfBackdrop = rememberLayerBackdrop()
 
     StudyHeader(
-        title = "标本 01 · 材质配方",
-        hint = "六种配方 × 实时采样 —— 抽屉底衬为专属采样源（独立 LayerBackdrop），按压标本感受材质"
+        title = stringResource(R.string.glasslab_specimen_01_title),
+        hint = stringResource(R.string.glasslab_specimen_01_hint)
     )
     Box(
         modifier = Modifier
@@ -267,7 +270,7 @@ private fun recipeSpecs(night: Boolean, scheme: ColorScheme): List<GlassSpec> {
                 tintAlpha = if (night) 0.08f else 0.12f,
                 edgeAlpha = if (night) 0.45f else 0.28f
             ),
-            name = "水晶清透", code = "CRYSTAL", noise = 0.03f, sheen = 0.10f,
+            nameRes = R.string.glasslab_recipe_crystal, code = "CRYSTAL", noise = 0.03f, sheen = 0.10f,
             tint = Color.White.copy(alpha = if (night) 0.08f else 0.12f),
             background = bg, fallback = scrim.copy(alpha = 0.30f),
             edge = edgeHairline(night, scheme, 0.45f, 0.28f)
@@ -280,7 +283,7 @@ private fun recipeSpecs(night: Boolean, scheme: ColorScheme): List<GlassSpec> {
                 tintAlpha = if (night) 0.34f else 0.58f,
                 cornerDp = 14f
             ),
-            name = "磨砂乳白", code = "FROSTED_MILK", noise = 0.12f, sheen = 0.14f,
+            nameRes = R.string.glasslab_recipe_frosted_milk, code = "FROSTED_MILK", noise = 0.12f, sheen = 0.14f,
             tint = MilkWhite.copy(alpha = if (night) 0.34f else 0.58f),
             background = bg, fallback = scrim.copy(alpha = 0.62f),
             edge = EdgeStyle.Gradient(
@@ -294,7 +297,7 @@ private fun recipeSpecs(night: Boolean, scheme: ColorScheme): List<GlassSpec> {
                 id = "lab-tinted",
                 tintAlpha = if (night) 0.24f else 0.15f
             ),
-            name = "主色浸染", code = "TINTED", noise = 0.08f, sheen = 0.08f,
+            nameRes = R.string.glasslab_recipe_tinted, code = "TINTED", noise = 0.08f, sheen = 0.08f,
             tint = scheme.primary.copy(alpha = if (night) 0.24f else 0.15f),
             background = bg, fallback = scrim.copy(alpha = 0.45f),
             edge = EdgeStyle.Hairline(color = scheme.primary.copy(alpha = if (night) 0.35f else 0.30f))
@@ -306,7 +309,7 @@ private fun recipeSpecs(night: Boolean, scheme: ColorScheme): List<GlassSpec> {
                 blurRadiusDp = 20f,
                 tintAlpha = if (night) 0.78f else 0.55f
             ),
-            name = "深空墨黑", code = "OBSIDIAN", noise = 0.05f, sheen = 0.18f,
+            nameRes = R.string.glasslab_recipe_obsidian, code = "OBSIDIAN", noise = 0.05f, sheen = 0.18f,
             tint = if (night) Color(0xFF05070D).copy(alpha = 0.78f) else Color(0xFF232A38).copy(alpha = 0.55f),
             background = bg, fallback = scrim.copy(alpha = 0.80f),
             edge = EdgeStyle.Gradient(top = Color.White.copy(alpha = 0.55f), bottom = Color.White.copy(alpha = 0.08f))
@@ -319,7 +322,7 @@ private fun recipeSpecs(night: Boolean, scheme: ColorScheme): List<GlassSpec> {
                 tintAlpha = if (night) 0.05f else 0.09f,
                 edgeAlpha = if (night) 0.12f else 0.10f
             ),
-            name = "薄雾轻纱", code = "VEIL", noise = 0.02f, sheen = 0.04f,
+            nameRes = R.string.glasslab_recipe_veil, code = "VEIL", noise = 0.02f, sheen = 0.04f,
             tint = Color.White.copy(alpha = if (night) 0.05f else 0.09f),
             background = bg, fallback = scrim.copy(alpha = 0.20f),
             edge = edgeHairline(night, scheme, 0.12f, 0.10f)
@@ -331,7 +334,7 @@ private fun recipeSpecs(night: Boolean, scheme: ColorScheme): List<GlassSpec> {
                 blurRadiusDp = 18f,
                 tintAlpha = if (night) 0.16f else 0.20f
             ),
-            name = "双层夹胶", code = "LAMINATED", laminated = true,
+            nameRes = R.string.glasslab_recipe_laminated, code = "LAMINATED", laminated = true,
             tint = Color.White.copy(alpha = if (night) 0.16f else 0.20f),
             background = bg, fallback = scrim.copy(alpha = 0.40f)
         )
@@ -344,7 +347,8 @@ private fun edgeHairline(night: Boolean, scheme: ColorScheme, nightAlpha: Float,
     return EdgeStyle.Hairline(color = c)
 }
 
-/** 单件标本卡：玻璃片 + 悬挂式参数标签（实验室标本卡样式）。 */
+/** 单件标本卡：玻璃片 + 悬挂式参数标签（实验室标本卡样式）。标本名经
+ * stringResource 于展示点解析（#775 i18n 模式 a）。 */
 @Composable
 private fun SpecimenUnit(spec: GlassSpec, state: Backdrop, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -352,7 +356,7 @@ private fun SpecimenUnit(spec: GlassSpec, state: Backdrop, modifier: Modifier = 
             spec = spec, state = state,
             modifier = Modifier.fillMaxWidth().height(SpecChipHeight)
         ) { SpecimenCodeLabel(code = spec.code) }
-        SpecimenTag(name = spec.name, lines = spec.paramLines())
+        SpecimenTag(name = stringResource(spec.nameRes), lines = spec.paramLines())
     }
 }
 
@@ -366,7 +370,7 @@ private fun LaminatedUnit(state: Backdrop, mode: GlassLabMode, modifier: Modifie
         recipe = GlassRecipeBook.Navigation.copy(
             id = "lab-lam-back", blurRadiusDp = 10f, tintAlpha = 0.10f, cornerDp = 10f
         ),
-        name = "", code = "L1", noise = 0.03f, tint = Color.White.copy(alpha = 0.10f),
+        nameRes = 0, code = "L1", noise = 0.03f, tint = Color.White.copy(alpha = 0.10f),
         background = scheme.background, fallback = scheme.surfaceContainerHigh.copy(alpha = 0.35f),
         edge = EdgeStyle.Hairline(color = Color.White.copy(alpha = 0.22f))
     )
@@ -375,7 +379,7 @@ private fun LaminatedUnit(state: Backdrop, mode: GlassLabMode, modifier: Modifie
             id = "lab-lam-front", blurRadiusDp = 18f,
             tintAlpha = if (night) 0.16f else 0.20f, cornerDp = 10f
         ),
-        name = "", code = "L2", noise = 0.08f, sheen = 0.12f,
+        nameRes = 0, code = "L2", noise = 0.08f, sheen = 0.12f,
         tint = Color.White.copy(alpha = if (night) 0.16f else 0.20f),
         background = scheme.background, fallback = scheme.surfaceContainerHigh.copy(alpha = 0.45f),
         edge = EdgeStyle.Gradient(top = Color.White.copy(alpha = 0.30f), bottom = Color.White.copy(alpha = 0.08f))
@@ -391,7 +395,10 @@ private fun LaminatedUnit(state: Backdrop, mode: GlassLabMode, modifier: Modifie
                 modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.80f).height(40.dp)
             ) { SpecimenCodeLabel(code = "L2") }
         }
-        SpecimenTag(name = "双层夹胶", lines = listOf("L1 b=10 α0.10", "L2 b=18 α0.16", "错位·双层深度"))
+        SpecimenTag(
+            name = stringResource(R.string.glasslab_recipe_laminated),
+            lines = listOf("L1 b=10 α0.10", "L2 b=18 α0.16", stringResource(R.string.glasslab_laminated_depth_note))
+        )
     }
 }
 
@@ -438,8 +445,8 @@ private fun EdgeStudySection(mode: GlassLabMode) {
     val scheme = MaterialTheme.colorScheme
     val night = mode == GlassLabMode.NIGHT
     StudyHeader(
-        title = "标本 02 · 边缘光变研究",
-        hint = "同一 Frosted 基材 × 四种边缘处理 —— 厚度感主要来自边缘受光，而非模糊本身"
+        title = stringResource(R.string.glasslab_specimen_02_title),
+        hint = stringResource(R.string.glasslab_specimen_02_hint)
     )
     // 控制变量：四片共用同一基材配方（骨架：Card）
     val frost = GlassSpec(
@@ -447,19 +454,20 @@ private fun EdgeStudySection(mode: GlassLabMode) {
             id = "lab-edge-study",
             tintAlpha = if (night) 0.55f else 0.78f
         ),
-        name = "", noise = 0.08f, sheen = 0.08f,
+        nameRes = 0, noise = 0.08f, sheen = 0.08f,
         tint = if (night) scheme.surfaceContainerHigh.copy(alpha = 0.55f)
         else scheme.surfaceVariant.copy(alpha = 0.78f),
         tintTop = if (night) scheme.surfaceContainerHighest.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.50f)
     )
     val edges: List<Pair<String, EdgeStyle>> = listOf(
-        "无边缘" to EdgeStyle.None,
-        "亮线 1dp" to edgeHairline(night, scheme, 0.50f, 0.32f),
-        "渐变描边" to EdgeStyle.Gradient(
+        stringResource(R.string.glasslab_edge_none) to EdgeStyle.None,
+        stringResource(R.string.glasslab_edge_hairline) to edgeHairline(night, scheme, 0.50f, 0.32f),
+        stringResource(R.string.glasslab_edge_gradient) to EdgeStyle.Gradient(
             top = if (night) Color.White.copy(alpha = 0.60f) else scheme.onSurface.copy(alpha = 0.40f),
             bottom = if (night) Color.White.copy(alpha = 0.08f) else scheme.onSurface.copy(alpha = 0.06f)
         ),
-        "外发光" to EdgeStyle.Glow(color = scheme.primary.copy(alpha = if (night) 0.45f else 0.40f))
+        stringResource(R.string.glasslab_edge_glow) to
+            EdgeStyle.Glow(color = scheme.primary.copy(alpha = if (night) 0.45f else 0.40f))
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         edges.forEach { (label, edge) ->
@@ -474,11 +482,15 @@ private fun EdgeStudySection(mode: GlassLabMode) {
     }
 }
 
-// 边缘研究的标签行 —— 简短等宽，窄列不换行
+// 边缘研究的标签行 —— 简短等宽，窄列不换行（#775 i18n：组合期在展示点解析）
+@Composable
 private fun edgeTagLines(edge: EdgeStyle): List<String> = when (edge) {
-    EdgeStyle.None -> listOf("edge=none", "轮廓=明度差")
-    is EdgeStyle.Hairline -> listOf("edge=${edge.width.value.toInt()}dp", "亮线 α${"%.2f".format(edge.color.alpha)}")
-    is EdgeStyle.Gradient -> listOf("edge=grad", "上亮下暗")
+    EdgeStyle.None -> listOf("edge=none", stringResource(R.string.glasslab_edge_tag_none))
+    is EdgeStyle.Hairline -> listOf(
+        "edge=${edge.width.value.toInt()}dp",
+        stringResource(R.string.glasslab_edge_tag_hairline, "%.2f".format(edge.color.alpha))
+    )
+    is EdgeStyle.Gradient -> listOf("edge=grad", stringResource(R.string.glasslab_edge_tag_gradient))
     is EdgeStyle.Glow -> listOf("edge=glow", "halo=primary")
 }
 
@@ -495,27 +507,31 @@ private fun StreakStudySection(mode: GlassLabMode) {
     val scheme = MaterialTheme.colorScheme
     val night = mode == GlassLabMode.NIGHT
     StudyHeader(
-        title = "标本 03 · 表面反射条纹",
-        hint = "静态 15° 倾斜高光带（Canvas 渐变 · 无循环动画）—— 与现有顶缘扫掠对照"
+        title = stringResource(R.string.glasslab_specimen_03_title),
+        hint = stringResource(R.string.glasslab_specimen_03_hint)
     )
     val base = GlassSpec(
         recipe = GlassRecipeBook.Card.copy(
             id = "lab-streak",
             tintAlpha = if (night) 0.30f else 0.52f
         ),
-        name = "", noise = 0.10f,
+        nameRes = 0, noise = 0.10f,
         tint = MilkWhite.copy(alpha = if (night) 0.30f else 0.52f),
         tintTop = Color.White.copy(alpha = if (night) 0.18f else 0.42f),
         edge = edgeHairline(night, scheme, 0.30f, 0.22f)
     )
     val slabs = listOf(
-        Triple("顶缘扫掠 · 现状", base.copy(sheen = 0.22f), listOf("sheen=0.22", "竖向 0→45%")),
         Triple(
-            "15° 条纹 · 提案",
+            stringResource(R.string.glasslab_streak_sweep),
+            base.copy(sheen = 0.22f),
+            listOf("sheen=0.22", stringResource(R.string.glasslab_streak_sweep_note))
+        ),
+        Triple(
+            stringResource(R.string.glasslab_streak_band),
             base.copy(
                 streak = StreakStyle(degrees = 15f, color = Color.White.copy(alpha = if (night) 0.32f else 0.62f))
             ),
-            listOf("streak=15°", "白带 α" + if (night) "0.32" else "0.62")
+            listOf("streak=15°", stringResource(R.string.glasslab_streak_band_note, if (night) "0.32" else "0.62"))
         )
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -541,8 +557,8 @@ private fun PressMorphSection(mode: GlassLabMode) {
     val scheme = MaterialTheme.colorScheme
     val night = mode == GlassLabMode.NIGHT
     StudyHeader(
-        title = "标本 04 · 按压形变反馈",
-        hint = "按住：scale 0.96 + 高光带下移；松开：弹簧回弹 —— 液态玻璃的果冻感验证"
+        title = stringResource(R.string.glasslab_specimen_04_title),
+        hint = stringResource(R.string.glasslab_specimen_04_hint)
     )
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -598,7 +614,7 @@ private fun PressMorphSection(mode: GlassLabMode) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "按住我 · 果冻回弹", style = MaterialTheme.typography.labelLarge,
+                    text = stringResource(R.string.glasslab_press_morph_cta), style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium, color = scheme.onSurface
                 )
                 Spacer(modifier = Modifier.weight(1f))
@@ -610,8 +626,11 @@ private fun PressMorphSection(mode: GlassLabMode) {
             }
         }
         SpecimenTag(
-            name = "按压形变 · PRESS MORPH",
-            lines = listOf("scale 1.00→0.96 · sheen +8dp", "spring bouncy · 单次触发")
+            name = stringResource(R.string.glasslab_press_morph_name),
+            lines = listOf(
+                "scale 1.00→0.96 · sheen +8dp",
+                stringResource(R.string.glasslab_press_morph_note)
+            )
         )
     }
 }
@@ -632,8 +651,8 @@ private fun LiveVsStaticSection(mode: GlassLabMode) {
     val compareBackdrop = rememberLayerBackdrop()
 
     StudyHeader(
-        title = "标本 05 · 采样真伪对照",
-        hint = "左 = kyant0 实时采样（可拖动 · 双击复位）｜右 = 同参数静态色块 —— 看网格：真玻璃糊，假玻璃锐"
+        title = stringResource(R.string.glasslab_specimen_05_title),
+        hint = stringResource(R.string.glasslab_specimen_05_hint)
     )
     Box(
         modifier = Modifier
@@ -660,11 +679,14 @@ private fun LiveVsStaticSection(mode: GlassLabMode) {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "假 · 静态色块", style = MaterialTheme.typography.labelMedium,
+                    text = stringResource(R.string.glasslab_fake_chip_label), style = MaterialTheme.typography.labelMedium,
                     fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface
                 )
-                Text(text = "blur=0 · 纯遮罩", style = SpecimenTagMono, color = scheme.onSurfaceVariant)
+                Text(
+                    text = stringResource(R.string.glasslab_fake_chip_note), style = SpecimenTagMono,
+                    color = scheme.onSurfaceVariant
+                )
             }
         }
 
@@ -683,7 +705,7 @@ private fun LiveVsStaticSection(mode: GlassLabMode) {
 
         // 底部判读标签
         Text(
-            text = "判读：真玻璃把网格糊成漫射 · 假玻璃下网格依旧锐利",
+            text = stringResource(R.string.glasslab_verdict_note),
             style = SpecimenTagMono, color = scheme.onSurfaceVariant,
             modifier = Modifier
                 .align(Alignment.BottomCenter).padding(bottom = 8.dp)
@@ -715,7 +737,7 @@ private fun DraggableLiveChip(state: Backdrop, mode: GlassLabMode, zoneSize: Int
             tintAlpha = if (night) 0.34f else 0.58f,
             cornerDp = 14f
         ),
-        name = "", noise = 0.10f, sheen = 0.12f,
+        nameRes = 0, noise = 0.10f, sheen = 0.12f,
         tint = MilkWhite.copy(alpha = if (night) 0.34f else 0.58f),
         background = scheme.background,
         fallback = scheme.surfaceContainerHigh.copy(alpha = 0.55f),
@@ -758,11 +780,14 @@ private fun DraggableLiveChip(state: Backdrop, mode: GlassLabMode, zoneSize: Int
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "真 · 实时采样", style = MaterialTheme.typography.labelMedium,
+                text = stringResource(R.string.glasslab_live_chip_label), style = MaterialTheme.typography.labelMedium,
                 fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface
             )
-            Text(text = "拖我 · 双击复位", style = SpecimenTagMono, color = scheme.onSurfaceVariant)
+            Text(
+                text = stringResource(R.string.glasslab_live_chip_note), style = SpecimenTagMono,
+                color = scheme.onSurfaceVariant
+            )
         }
     }
 }

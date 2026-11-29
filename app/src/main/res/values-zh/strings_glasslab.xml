@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glass Lab 双语文案（中文镜像）—— Issue #775：收编实验室页仍直书的中文文案。
+     键集与 values/strings_glasslab.xml 严格同键同占位符；早期 Glass Lab 键
+     （Dark 栏 / 并排台 / 导出）仍在 strings_ui.xml。 -->
+<resources>
+    <!-- GlassLabScreen.kt -->
+    <string name="glasslab_mode_night">夜间模式</string>
+    <string name="glasslab_mode_day">白天模式</string>
+    <string name="glasslab_switcher_note">两个实验室各自强制对应深浅主题（不影响系统设置）—— 夜间验证暗底发光材质，白天验证白霜精修材质。</string>
+    <string name="glasslab_title">玻璃实验室 · Liquid Glass</string>
+    <string name="glasslab_header_subtitle_night">夜间实验室：近黑基底上的发光玻璃 —— tint 霜面提亮 + 主色浸染，彩色光斑验证实时采样。终端与页面背景本身不是玻璃，不做冒充。</string>
+    <string name="glasslab_header_subtitle_day">白天实验室：白基底上的乳白霜面玻璃 —— 冷灰衬底 + 浮雕细网 + 明暗成对光带，玻璃靠透射与明暗差立质感，不靠灰边硬描。</string>
+    <string name="glasslab_zone_title">Backdrop 真实采样</string>
+    <string name="glasslab_zone_hint_night">拖动玻璃片扫过网格、文字与彩色光斑 —— 玻璃内部画面必须实时变化</string>
+    <string name="glasslab_zone_hint_day">拖动玻璃片扫过细网、文字与粉彩光斑 —— 白霜玻璃下的画面必须实时变化</string>
+    <string name="glasslab_zone_button">玻璃按钮</string>
+    <string name="glasslab_badge_gpu">RenderEffect GPU 模糊（API 31+）</string>
+    <string name="glasslab_badge_frosted">API %1$d · Frosted 霜面兜底</string>
+    <string name="glasslab_zone_badge_night">夜间采样验证区</string>
+    <string name="glasslab_zone_badge_day">白天采样验证区</string>
+    <string name="glasslab_chip_drag">拖动我 · 双击复位</string>
+
+    <!-- GlassLabSamples.kt -->
+    <string name="glasslab_samples_title">样品陈列馆 · Sample Gallery</string>
+    <string name="glasslab_samples_hint">液态玻璃材质标本陈列 —— 只在玻璃实验室验收，不进入任何正式界面；满意后再提炼为正式组件</string>
+    <string name="glasslab_specimen_01_title">标本 01 · 材质配方</string>
+    <string name="glasslab_specimen_01_hint">六种配方 × 实时采样 —— 抽屉底衬为专属采样源（独立 LayerBackdrop），按压标本感受材质</string>
+    <string name="glasslab_recipe_crystal">水晶清透</string>
+    <string name="glasslab_recipe_frosted_milk">磨砂乳白</string>
+    <string name="glasslab_recipe_tinted">主色浸染</string>
+    <string name="glasslab_recipe_obsidian">深空墨黑</string>
+    <string name="glasslab_recipe_veil">薄雾轻纱</string>
+    <string name="glasslab_recipe_laminated">双层夹胶</string>
+    <string name="glasslab_laminated_depth_note">错位·双层深度</string>
+    <string name="glasslab_specimen_02_title">标本 02 · 边缘光变研究</string>
+    <string name="glasslab_specimen_02_hint">同一 Frosted 基材 × 四种边缘处理 —— 厚度感主要来自边缘受光，而非模糊本身</string>
+    <string name="glasslab_edge_none">无边缘</string>
+    <string name="glasslab_edge_hairline">亮线 1dp</string>
+    <string name="glasslab_edge_gradient">渐变描边</string>
+    <string name="glasslab_edge_glow">外发光</string>
+    <string name="glasslab_edge_tag_none">轮廓=明度差</string>
+    <string name="glasslab_edge_tag_hairline">亮线 α%1$s</string>
+    <string name="glasslab_edge_tag_gradient">上亮下暗</string>
+    <string name="glasslab_specimen_03_title">标本 03 · 表面反射条纹</string>
+    <string name="glasslab_specimen_03_hint">静态 15° 倾斜高光带（Canvas 渐变 · 无循环动画）—— 与现有顶缘扫掠对照</string>
+    <string name="glasslab_streak_sweep">顶缘扫掠 · 现状</string>
+    <string name="glasslab_streak_sweep_note">竖向 0→45%</string>
+    <string name="glasslab_streak_band">15° 条纹 · 提案</string>
+    <string name="glasslab_streak_band_note">白带 α%1$s</string>
+    <string name="glasslab_specimen_04_title">标本 04 · 按压形变反馈</string>
+    <string name="glasslab_specimen_04_hint">按住：scale 0.96 + 高光带下移；松开：弹簧回弹 —— 液态玻璃的果冻感验证</string>
+    <string name="glasslab_press_morph_cta">按住我 · 果冻回弹</string>
+    <string name="glasslab_press_morph_name">按压形变 · PRESS MORPH</string>
+    <string name="glasslab_press_morph_note">spring bouncy · 单次触发</string>
+    <string name="glasslab_specimen_05_title">标本 05 · 采样真伪对照</string>
+    <string name="glasslab_specimen_05_hint">左 = kyant0 实时采样（可拖动 · 双击复位）｜右 = 同参数静态色块 —— 看网格：真玻璃糊，假玻璃锐</string>
+    <string name="glasslab_fake_chip_label">假 · 静态色块</string>
+    <string name="glasslab_fake_chip_note">blur=0 · 纯遮罩</string>
+    <string name="glasslab_verdict_note">判读：真玻璃把网格糊成漫射 · 假玻璃下网格依旧锐利</string>
+    <string name="glasslab_live_chip_label">真 · 实时采样</string>
+    <string name="glasslab_live_chip_note">拖我 · 双击复位</string>
+
+    <!-- GlassLabEffects.kt -->
+    <string name="glasslab_effects_title">特效工坊 · Effects Workshop</string>
+    <string name="glasslab_effects_hint">轮廓光系扩展陈列 —— 光眼恒速沿边、双生相向、按压涟漪、星尘透射、品牌色相流转</string>
+    <string name="glasslab_fx_border_beam">轮廓光轨 · Border Beam</string>
+    <string name="glasslab_fx_twin_beam">双生光轨 · Twin Beam</string>
+    <string name="glasslab_fx_ripple_pool">镜池涟漪 · Ripple Pool</string>
+    <string name="glasslab_fx_stardust">星尘悬浮 · Stardust Veil</string>
+    <string name="glasslab_fx_hue_orbit">色相流转 · Hue Orbit</string>
+    <string name="glasslab_fx_border_beam_title">光眼沿边缘恒速流动</string>
+    <string name="glasslab_fx_border_beam_note">常驻循环 6.5s 一圈 —— 几何恒定光走路径，长边短边同速</string>
+    <string name="glasslab_fx_twin_title">双生光轨 · 相向而行</string>
+    <string name="glasslab_fx_ripple_title">按压任意位置</string>
+    <string name="glasslab_fx_ripple_note">三环交错扩散 · 事件驱动 —— 空闲零动画成本</string>
+    <string name="glasslab_fx_stardust_title">星尘在玻璃后面上升</string>
+    <string name="glasslab_fx_stardust_note">玻璃实时采样身后的微尘 —— 透过霜面看星轨流动</string>
+    <string name="glasslab_fx_hue_title">色相流转 · 品牌色闭环</string>
+    <string name="glasslab_fx_hue_note">边光沿 primary→tertiary→secondary 缓慢轮转 —— 品牌色系内流转，不走全谱彩虹</string>
+
+    <!-- GlassLabDynamics.kt -->
+    <string name="glasslab_dynamics_title">顶阶动态 · Pro Dynamics</string>
+    <string name="glasslab_dynamics_hint">两件套动态语言 —— 动效预算内运行：光眼事件触发沿边流动，呼吸为唯一常驻律动（镜面扫掠已随 kyant0 迁移退役）</string>
+    <string name="glasslab_dyn_border_beam">边界光轨 · Border Beam</string>
+    <string name="glasslab_dyn_border_beam_title">光眼沿边缘流动</string>
+    <string name="glasslab_dyn_border_beam_note">进入 / 点击触发单圈 —— 几何恒定光走路径，恒定弧长速度零接缝</string>
+    <string name="glasslab_dyn_breathing">呼吸光晕 · Breathing Glow</string>
+
+    <!-- GlassLabSections.kt -->
+    <string name="glasslab_daylight_title">日间精修 · 光影细节</string>
+    <string name="glasslab_daylight_hint">白天实验室独有 —— 白霜材质 × 强调色浸染 × 发丝边缘，克制而精致</string>
+    <string name="glasslab_daylight_mint">薄荷浸染</string>
+    <string name="glasslab_daylight_amber">琥珀浸染</string>
+    <string name="glasslab_daylight_magenta">品红浸染</string>
+    <string name="glasslab_daylight_hairline">发丝边缘</string>
+    <string name="glasslab_daylight_hairline_note">浅色分支边缘高光转向冷灰 —— 白底上白描边不可见，0.5dp 发丝线保持轮廓</string>
+    <string name="glasslab_daylight_summary">白天玻璃是\"白霜\"而非\"发光\"：tint 为乳白底 + 主色 4% 倾向浸染；镜面高光强度 ×1.5 补偿白底漫射。整体观感应比夜间更轻盈、更精致。</string>
+    <string name="glasslab_ambient_title">Ambient 材质对照</string>
+    <string name="glasslab_ambient_hint">聊天气泡材质：程序化光带源经 GPU RenderEffect blur + AGSL lens 折射（API 31/33+，低版本 Frosted 霜面降级）—— 程序化材质，非背景采样</string>
+    <string name="glasslab_ambient_caption">左：Ambient 玻璃 —— 程序化光带经 GPU blur + lens 折射成柔和发光磨砂，气泡无需背景采样即获统一材质语言；右：不透明 M3 ElevatedCard 实心参照。文字永不被模糊：玻璃只作用于材质层。</string>
+    <string name="glasslab_ambient_body">磨砂玻璃的质感来自光影纵深。\nThe quick brown fox jumps.</string>
+    <string name="glasslab_interaction_title">交互状态</string>
+    <string name="glasslab_interaction_hint">选中提亮 / 禁用降权 / 按压受光 —— 材质对状态即时响应</string>
+    <string name="glasslab_interaction_selected">选中项 · Selected</string>
+    <string name="glasslab_interaction_normal">常态项 · Normal</string>
+    <string name="glasslab_interaction_disabled">禁用项 · Disabled</string>
+    <string name="glasslab_interaction_button">玻璃按钮 · 按压我</string>
+    <string name="glasslab_interaction_note">聚焦态见下方输入控件 —— 焦点驱动材质亮度</string>
+    <string name="glasslab_tier_title">玻璃档位阶梯</string>
+    <string name="glasslab_tier_hint">七档材质强度递进 + 各档真实业务落点 —— 全部为 Frosted 档铺在页面背景上，不冒充 backdrop</string>
+    <string name="glasslab_tier_subtle_usage">玻璃徽标 / 状态 chip</string>
+    <string name="glasslab_tier_control_usage">图标按钮 / 输入控件</string>
+    <string name="glasslab_tier_card_usage">消息卡 / 工具卡 / 任务卡</string>
+    <string name="glasslab_tier_navigation_usage">抽屉导航项</string>
+    <string name="glasslab_tier_floating_usage">FAB / 聊天输入栏</string>
+    <string name="glasslab_tier_dialog_usage">玻璃对话框面板</string>
+    <string name="glasslab_tier_strong_usage">低频高聚焦场景（预留）</string>
+    <string name="glasslab_tools_title">工具卡状态</string>
+    <string name="glasslab_tools_hint">四种状态驱动着色 —— 低饱和浸染，不用强色刷屏</string>
+    <string name="glasslab_tools_running">正在执行 · adb shell pm list packages</string>
+    <string name="glasslab_tools_completed">已完成 · 3.4s · 退出码 0</string>
+    <string name="glasslab_tools_failed">已失败 · 权限不足，执行被拒绝</string>
+    <string name="glasslab_tools_waiting">等待确认 · 用户授权挂起中</string>
+    <string name="glasslab_input_title">输入控件</string>
+    <string name="glasslab_input_hint">聚焦驱动玻璃亮度 —— 获得焦点时材质受光上升，失焦回落</string>
+    <string name="glasslab_input_note">尝试聚焦上方输入框 —— 玻璃卡片的高光与边缘亮度随之上升，失焦后回落。</string>
+    <string name="glasslab_dialog_title">玻璃对话框</string>
+    <string name="glasslab_dialog_hint">对话框面板为 Ambient 材质（程序化光带经 GPU blur+lens），跨窗口采样已随 Haze 移除</string>
+    <string name="glasslab_dialog_open">打开玻璃对话框</string>
+    <string name="glasslab_dialog_body">对话框面板为 Ambient 材质（程序化光带经 GPU blur+lens），跨窗口采样已随 Haze 移除：Dialog 独立窗口采不到主窗口内容，面板以程序化材质呈现、不冒充采样。面板内容保持清晰 —— 玻璃只作用于材质本身，不冒充内容模糊。</string>
+    <string name="glasslab_dialog_close">关闭</string>
+    <string name="glasslab_checklist_title">诚实验收清单 · 运行时探针</string>
+    <string name="glasslab_checklist_hint">探针实测优先，未运行如实 NOT RUN —— 本设备 SDK %1$d，当前 %2$s（强制主题）；八项 G0 验收以本清单 + Gate-0 CI 双绿为准</string>
+    <string name="glasslab_check_deltae_note">采样层两相位均值 ΔE %1$s（阈值 ≥ %2$s 判活）—— 并排台「ΔE 探针」实测</string>
+    <string name="glasslab_check_deltae_pending">并排台运行「ΔE 探针」后回填（抓玻璃真正采样的 GraphicsLayer）</string>
+    <string name="glasslab_check_contrast_note">夜 %1$s / 日 %2$s —— Frosted 最劣情况 WCAG（NFR-6 ≥ 4.5:1），并排台实时合成</string>
+    <string name="glasslab_check_blur_fallback">API &lt; 31: Frosted 霜面降级，无 blur</string>
+    <string name="glasslab_check_lens_ok">AGSL lens 折射/色散（API 33+）</string>
+    <string name="glasslab_check_lens_fallback">API &lt; 33: lens 不生效，仅 blur + tint</string>
+    <string name="glasslab_check_ladder_hit">实际命中 %1$s（blur=%2$s lens=%3$s</string>
+    <string name="glasslab_check_power_save">省电</string>
+    <string name="glasslab_check_reduced_motion">减少动效</string>
+    <string name="glasslab_check_ladder_close">）</string>
+    <string name="glasslab_check_ladder_pending">读 SDK / 省电 / 动效设置后回填（进入实验室自动采集）</string>
+    <string name="glasslab_check_frame_note">滚动期 %1$s（active/idle P95，预算 %2$dms）—— FrameClock 实测</string>
+    <string name="glasslab_check_frame_pending">并排台运行「帧时间探针」后回填</string>
+    <string name="glasslab_check_container_note">Dock 底边像素扫描 %1$s —— 双底边（DEF-1）即红</string>
+    <string name="glasslab_check_container_pending">Dark 栏运行「容器完整性扫描」后回填</string>
+    <string name="glasslab_check_interaction_note">程序化遍历 8 项可达 %1$s（D-2 回归）</string>
+    <string name="glasslab_check_interaction_pending">Dark 栏运行「遍历 8 项」后回填</string>
+    <string name="glasslab_check_noise_note">噪声通道已随旧引擎移除 —— kyant0 管线无等效物</string>
+    <string name="glasslab_check_theme_note">调色板组合期派生自 MaterialTheme —— 本页为强制 %1$s，并排台同屏双态对照</string>
+    <string name="glasslab_check_crosswindow_note">Dialog 独立窗口采不到主窗口源 —— Ambient 面板降级，拒绝冒充</string>
+</resources>

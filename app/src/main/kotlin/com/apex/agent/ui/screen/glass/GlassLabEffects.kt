@@ -47,8 +47,10 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.apex.agent.R
 import com.apex.agent.ui.glass.GlassStyle
 import com.apex.agent.ui.glass.GlassSurface
 import com.apex.agent.ui.glass.borderBeam
@@ -91,8 +93,8 @@ import kotlin.math.sin
 @Composable
 internal fun EffectsWorkshopSection() {
     SectionHeader(
-        title = "特效工坊 · Effects Workshop",
-        hint = "轮廓光系扩展陈列 —— 光眼恒速沿边、双生相向、按压涟漪、星尘透射、品牌色相流转"
+        title = stringResource(R.string.glasslab_effects_title),
+        hint = stringResource(R.string.glasslab_effects_hint)
     )
     val scheme = MaterialTheme.colorScheme
 
@@ -123,19 +125,19 @@ internal fun EffectsWorkshopSection() {
         label = "hue_loop"
     )
 
-    DynamicsFrame(label = "轮廓光轨 · Border Beam", icon = Icons.Filled.Bolt) {
+    DynamicsFrame(label = stringResource(R.string.glasslab_fx_border_beam), icon = Icons.Filled.Bolt) {
         BorderBeamDemo(phase = beamPhase, tint = scheme.primary)
     }
-    DynamicsFrame(label = "双生光轨 · Twin Beam", icon = Icons.Filled.Sync) {
+    DynamicsFrame(label = stringResource(R.string.glasslab_fx_twin_beam), icon = Icons.Filled.Sync) {
         TwinBeamDemo(twin = twinPhase, tintA = scheme.primary, tintB = scheme.tertiary)
     }
-    DynamicsFrame(label = "镜池涟漪 · Ripple Pool", icon = Icons.Filled.Waves) {
+    DynamicsFrame(label = stringResource(R.string.glasslab_fx_ripple_pool), icon = Icons.Filled.Waves) {
         RippleDemo(tint = scheme.primary)
     }
-    DynamicsFrame(label = "星尘悬浮 · Stardust Veil", icon = Icons.Filled.Grain) {
+    DynamicsFrame(label = stringResource(R.string.glasslab_fx_stardust), icon = Icons.Filled.Grain) {
         StardustDemo(dust = dustPhase, tint = scheme.primary)
     }
-    DynamicsFrame(label = "色相流转 · Hue Orbit", icon = Icons.Filled.Palette) {
+    DynamicsFrame(label = stringResource(R.string.glasslab_fx_hue_orbit), icon = Icons.Filled.Palette) {
         HueOrbitDemo(hue = huePhase)
     }
 }
@@ -179,12 +181,12 @@ private fun BorderBeamDemo(phase: State<Float>, tint: Color) {
                 )
                 Column {
                     Text(
-                        "光眼沿边缘恒速流动",
+                        stringResource(R.string.glasslab_fx_border_beam_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "常驻循环 6.5s 一圈 —— 几何恒定光走路径，长边短边同速",
+                        stringResource(R.string.glasslab_fx_border_beam_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant
                     )
@@ -229,7 +231,7 @@ private fun TwinBeamDemo(twin: State<Float>, tintA: Color, tintB: Color) {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
-                    "双生光轨 · 相向而行",
+                    stringResource(R.string.glasslab_fx_twin_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface
@@ -292,12 +294,12 @@ private fun RippleDemo(tint: Color) {
                 )
                 Column {
                     Text(
-                        "按压任意位置",
+                        stringResource(R.string.glasslab_fx_ripple_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "三环交错扩散 · 事件驱动 —— 空闲零动画成本",
+                        stringResource(R.string.glasslab_fx_ripple_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant
                     )
@@ -432,12 +434,12 @@ private fun StardustDemo(dust: State<Float>, tint: Color) {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "星尘在玻璃后面上升",
+                        stringResource(R.string.glasslab_fx_stardust_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "玻璃实时采样身后的微尘 —— 透过霜面看星轨流动",
+                        stringResource(R.string.glasslab_fx_stardust_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant
                     )
@@ -529,12 +531,12 @@ private fun HueOrbitDemo(hue: State<Float>) {
         }
         Column {
             Text(
-                "色相流转 · 品牌色闭环",
+                stringResource(R.string.glasslab_fx_hue_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                "边光沿 primary→tertiary→secondary 缓慢轮转 —— 品牌色系内流转，不走全谱彩虹",
+                stringResource(R.string.glasslab_fx_hue_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant
             )
