@@ -35,6 +35,14 @@ work = "2.10.0"
 #（旧式 2.2.21-2.0.5 是最后的合并版本号），2.3.x KSP 支持全部 2.3.x Kotlin。
 ksp = "2.3.12"
 coil = "2.6.0"
+# security-crypto 1.1.0-alpha06（#802：alpha 构件锁定理由）——
+# EncryptedSharedPreferences 承载 GitHub token 等凭据与备份密钥，是安全
+# 边界组件：锁定的不是「alpha 凑合用」，而是指纹固定（凭据链组件不随上游
+# 发版节奏漂移）。上游对 EncryptedSharedPreferences 无演进的 stable 线
+#（1.1.0 stable 即 2025-07 终版，且该 API 已在 1.1.0 被官方弃用，指向回退
+# 普通 SharedPreferences / 自管密钥路线）。升级检查点 = 迁移
+# androidx.datastore + AndroidKeyStore 直存的评估（届时重评整条凭据存储链，
+# 而不是逐 alpha 追新）。
 security-crypto = "1.1.0-alpha06"
 junit = "4.13.2"
 # DCP ToolAuditLogger 兼容测试：JVM 单测侧 org.json（android.jar 桩在单测抛 Stub!，

@@ -4,7 +4,8 @@ name: Release (Cross-Repo)
 # 双仓库发布流水线 —— 开发仓库出代码，发布仓库出产物：
 #
 #   PR 合并进 main（push main）→ 全自动构建发布，无需再手动打 tag：
-#       ├─ 版本号来自 app/build.gradle.kts（PR 里改版本号即发新版）
+#       ├─ 版本号来自 gradle.properties 的 apexVersionName/apexVersionCode
+#       │   （#792 单一事实源，PR 里改版本号即发新版）
 #       ├─ 版本号未变时自动追加构建序号（v1.4.2 → v1.4.2.1…）
 #       │   且 versionCode 自动递增 —— 客户端永远能收到更新
 #       └─ 双推防重：`git push origin main vX.Y.Z` 只发一次（同 commit 去重）
@@ -106,19 +107,26 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          # 提取模式适配 build.gradle.kts 的 CI 注入语法：
-          #   versionName = (project.findProperty("apexVersionName") as String?) ?: "1.4.2"
-          #   versionName：行内最后一个带引号串（源码默认值）；versionCode：= 后首个数字
-          # v1.4.8 加固：先剥离 // 注释行再提取 —— 注释里出现「versionCode 等号数字」
-          # 字样时 grep 会输出多行，多行值写入 GITHUB_OUTPUT 以 Invalid format
-          # 直接炸掉 resolve（v1.4.8 首跑事故：版本注释与代码行双匹配）。
-          GRADLE_SRC=$(grep -v '^[[:space:]]*//' app/build.gradle.kts)
-          BASE=$(grep -oP 'versionName\s*=.*"\K[^"]+' <<<"$GRADLE_SRC" | head -1)
-          VCODE_GRADLE=$(grep -oP 'versionCode\s*=[^0-9]*\K[0-9]+' <<<"$GRADLE_SRC" | head -1)
-          if [ -z "$BASE" ] || [ -z "$VCODE_GRADLE" ]; then
-            echo "::error::无法从 app/build.gradle.kts 提取 versionName/versionCode"
+          # 版本单一事实源（#792）：仓库根 gradle.properties 的
+          #   apexVersionName / apexVersionCode 两个简单键值 —— grep 直取，
+          #   无 PCRE、无注释剥离。
+          # v1.4.8 提取事故复盘：旧实现用 grep+PCRE 从 app/build.gradle.kts
+          # 「从代码反推常量」（versionName = findProperty(...) ?: "1.4.2" 的
+          # 行内最后一个引号串；versionCode 取 = 后首个数字），且必须先剥离
+          # // 注释行 —— 注释里出现「versionCode 等号数字」字样时 grep 输出
+          # 多行，多行值写入 GITHUB_OUTPUT 以 Invalid format 炸掉 resolve
+          # （v1.4.8 首跑事故：版本注释与代码行双匹配）。键值对真源让这类事故
+          # 结构性消失：properties 里每个键独占一行、无嵌套语义、无注释歧义。
+          BASE=$(grep '^apexVersionName=' gradle.properties | head -1 | cut -d= -f2- | tr -d '[:space:]')
+          VCODE_BASE=$(grep '^apexVersionCode=' gradle.properties | head -1 | cut -d= -f2- | tr -d '[:space:]')
+          if [ -z "$BASE" ] || [ -z "$VCODE_BASE" ]; then
+            echo "::error::无法从 gradle.properties 提取 apexVersionName/apexVersionCode（#792 单一事实源）"
             exit 1
           fi
+          # versionCode 参与整数比较/运算，非纯数字必须在此 fail fast
+          case "$VCODE_BASE" in
+            *[!0-9]*) echo "::error::gradle.properties 的 apexVersionCode 必须是纯数字（当前: $VCODE_BASE）"; exit 1 ;;
+          esac
           SHA8=$(echo "${{ github.sha }}" | cut -c1-8)
           PUBLISHING=$([[ "$GITHUB_EVENT_NAME" == "push" ]] && echo true || echo false)
           SKIP=false
@@ -167,7 +175,7 @@ jobs:
             # ── tag 触发：tag 必须与源码 versionName 一致（fail fast）──────
             TAG="$GITHUB_REF_NAME"
             if [ "v$BASE" != "$TAG" ]; then
-              echo "::error::tag($TAG) 与 versionName(v$BASE) 不一致 —— 先改 app/build.gradle.kts 再打 tag"
+              echo "::error::tag($TAG) 与 versionName(v$BASE) 不一致 —— 先改 gradle.properties 再打 tag"
               exit 1
             fi
             VERSION="$BASE"
@@ -194,7 +202,7 @@ jobs:
                 TAG="v${BASE}.${N}"
                 VERSION="${BASE}.${N}"
                 echo "⚠️  v${BASE} 已被占用 —— 本次自动升级为 ${TAG}"
-                echo "::notice::建议在 PR 中更新 app/build.gradle.kts 的 versionName/versionCode"
+                echo "::notice::建议在 PR 中更新 gradle.properties 的 apexVersionName/apexVersionCode"
               fi
             fi
           else
@@ -205,10 +213,10 @@ jobs:
 
           # versionCode 守卫：绝不回退 —— 忘 bump 时自动 = 上一版 + 1，
           # 保证客户端（versionCode 比对）始终能收到更新
-          VCODE="$VCODE_GRADLE"
+          VCODE="$VCODE_BASE"
           if [ "$VCODE" -le "$LAST_VCODE" ]; then
             VCODE=$((LAST_VCODE + 1))
-            echo "⚠️  versionCode($VCODE_GRADLE) ≤ 上一版($LAST_VCODE) —— 自动提升为 $VCODE"
+            echo "⚠️  versionCode($VCODE_BASE) ≤ 上一版($LAST_VCODE) —— 自动提升为 $VCODE"
           fi
 
           {
@@ -221,7 +229,7 @@ jobs:
             echo "prev_sha=${PREV_SHA:-}"
             echo "prev_vcode=${LAST_VCODE}"
           } >> "$GITHUB_OUTPUT"
-          echo "🏷️  $TAG（versionName=$VERSION versionCode=$VCODE ← gradle $VCODE_GRADLE / 上版 $LAST_VCODE）sha8=$SHA8 publishing=$PUBLISHING skip=$SKIP"
+          echo "🏷️  $TAG（versionName=$VERSION versionCode=$VCODE ← properties $VCODE_BASE / 上版 $LAST_VCODE）sha8=$SHA8 publishing=$PUBLISHING skip=$SKIP"
 
       - name: Summary (resolve)
         if: always()

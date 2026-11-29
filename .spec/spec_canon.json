@@ -38,7 +38,7 @@
     }
   },
   "source_baseline": {
-    "note": "README「版本口径」行里的 源码基线 versionName 与 versionCode 以 app/build.gradle.kts 源码值为唯一出处（findProperty 回退值），README 只允许等值复述。"
+    "note": "README「版本口径」行里的 源码基线 versionName 与 versionCode 以仓库根 gradle.properties 的 apexVersionName/apexVersionCode 为唯一出处（#792：app/build.gradle.kts 只经 project.property() 消费、不带字面量兜底），README 只允许等值复述。"
   },
   "github_about": {
     "description_must_contain": "238 tools",

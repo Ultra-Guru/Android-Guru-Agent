@@ -317,7 +317,7 @@ def cmd_build(args):
     if not VERSION_RE.match(args.version):
         print(
             f"::error::版本号非法：{args.version}（期望 X.Y[.Z[.N]]，"
-            "与 app/build.gradle.kts 的 versionName 同源）",
+            "与 gradle.properties 的 apexVersionName 同源）",
             file=sys.stderr,
         )
         return 1
@@ -474,7 +474,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("validate", help="校验 .changelog/unreleased 片段")
     b = sub.add_parser("build", help="聚合片段生成 changelog.json")
-    b.add_argument("--version", required=True, help="versionName（与 gradle 同源）")
+    b.add_argument("--version", required=True, help="versionName（与 gradle.properties 的 apexVersionName 同源）")
     b.add_argument("--code", type=int, required=True, help="versionCode")
     b.add_argument("--tag", default=None, help="发布 tag（缺省 v{version}）")
     b.add_argument("--date", default=None, help="发布日期 YYYY-MM-DD（缺省今天 UTC）")

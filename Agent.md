@@ -61,8 +61,8 @@ Coding 屏有两种流水式输出 UI（设置 → 工作区 → Coding 工位 �
 
 - 本仓库不发「纯文档 PR 也要动版本号」的规矩不存在，但**改用户可感知
   代码必须同时写 `.changelog/unreleased/` 片段**（changelog-gate CI 会拦）；
-- 版本号在 `app/build.gradle.kts`，发布流水线自动处理冲突序号与
-  versionCode 递增。
+- 版本号在仓库根 `gradle.properties`（`apexVersionName` / `apexVersionCode`，
+  #792 单一事实源），发布流水线自动处理冲突序号与 versionCode 递增。
 
 ## 五、任务收尾清单
 
