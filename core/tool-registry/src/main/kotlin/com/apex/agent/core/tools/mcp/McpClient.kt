@@ -347,10 +347,17 @@ class McpClient(
                     // 服务器把 name/description 序列化成 JSON null 时，`.content`
                     // 返回字面串 "null" —— 曾把工具注册成 Mcp{Srv}Null、目录里
                     // 出现 "MCP server/null"，模型跟随幻觉调用 null。视为缺席。
+                    // annotations（2026-11 确认疲劳修复）：保留服务器声明的
+                    // readOnlyHint / destructiveHint / title —— 旧实现整段丢弃，
+                    // 检索类工具也被当「副作用未知」一律弹窗。
+                    val ann = obj["annotations"]?.jsonObject
                     allTools += McpToolDef(
                         name = obj["name"]?.jsonPrimitive?.contentOrNull ?: "",
                         description = obj["description"]?.jsonPrimitive?.contentOrNull ?: "",
-                        inputSchema = obj["inputSchema"]?.toString() ?: "{}"
+                        inputSchema = obj["inputSchema"]?.toString() ?: "{}",
+                        readOnlyHint = ann?.get("readOnlyHint")?.jsonPrimitive?.booleanOrNull,
+                        destructiveHint = ann?.get("destructiveHint")?.jsonPrimitive?.booleanOrNull,
+                        title = ann?.get("title")?.jsonPrimitive?.contentOrNull
                     )
                 }
                 cursor = result?.get("nextCursor")?.jsonPrimitive?.contentOrNull
@@ -616,7 +623,18 @@ data class McpCapabilities(
 data class McpToolDef(
     val name: String,
     val description: String,
-    val inputSchema: String
+    val inputSchema: String,
+    /** 服务器声明的能力注解（MCP 规范 tools/list 的 annotations 字段）。
+     *
+     * null = 服务器未声明（保持旧保守行为）；非空则供 [McpAgentTool]
+     * 映射进 ToolMetadata —— readOnlyHint=true 的检索类工具不再进确认
+     * 弹窗（旧实现一律「MEDIUM 且非只读」= 每颗 MCP 工具都弹窗，一个
+     * 30 工具服务器 = 30 次弹窗，确认疲劳的根因）。
+     */
+    val readOnlyHint: Boolean? = null,
+    val destructiveHint: Boolean? = null,
+    /** 服务器声明的展示标题（人读，注入 description 备用）。 */
+    val title: String? = null
 )
 
 data class McpToolResult(
