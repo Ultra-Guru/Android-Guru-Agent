@@ -1,11 +1,6 @@
 package com.apex.agent.ui.screen.code.stream
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -114,24 +109,23 @@ internal fun CodeTerminalPanel(
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                // 状态点：运行中呼吸脉冲（与 ToolCallCapsule 状态点同款
-                // infiniteTransition 模式）；完成态 exit 0 绿 / 非零红 / 未知灰
+                // 状态点：运行中呼吸脉冲（与 ToolCallCapsule 状态点同款语义）；
+                // 完成态 exit 0 绿 / 非零红 / 未知灰。
+                // #866：busy 才组合无限过渡 —— 收束后的折叠胶囊常驻时间轴
+                // 回看 exit 码，旧无条件过渡让空闲态每帧空转；视觉不变：
+                // busy 呼吸（0.35↔1）/ idle 静态 0.85f 同口径。
                 val dotColor = when {
                     busy -> TerminalAccent
                     exitCode == null -> Color(0xFF6B7280)
                     exitCode == 0 -> Color(0xFF34D399)
                     else -> Color(0xFFF87171)
                 }
-                val pulse by rememberInfiniteTransition(label = "terminalPulse").animateFloat(
-                    initialValue = 0.35f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(420),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "terminalDot"
-                )
-                val dotAlpha = if (busy) pulse else 0.85f
+                val dotAlpha = rememberLiveBreathAlpha(
+                    live = busy,
+                    idleValue = 0.85f,
+                    durationMillis = 420,
+                    label = "terminalPulse"
+                ).value
                 Box(
                     modifier = Modifier
                         .size(7.dp)
