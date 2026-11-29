@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Playground (plugin arcade + Glyph Storm) strings (English default).
+     Chinese lives in values-zh/strings_playground.xml — the two files must
+     stay key-for-key mirrored (scripts/check_string_mirror.py gates this). -->
+<resources>
+    <!-- Arcade catalog screen -->
+    <string name="playground_title">Playground · Plugin Arcade</string>
+    <string name="playground_intro">Every game is a self-contained HTML plugin (chenglou/pretext inlined, MIT, zero network requests). The ten built-ins each anchor a different measuring API — width, line count, shrink-wrapping, per-line reflow routing. Any .html game file imports and plays instantly; the same HTML can even be packaged as an APK plugin (see the conversion guide in playground/README.md).</string>
+    <string name="playground_import_button">Import game HTML</string>
+    <string name="playground_arcade_section_fmt">PRETEXT PLUGIN ARCADE · %1$d built-in</string>
+
+    <!-- Import feedback (resolved in the activity-result callback via context.getString) -->
+    <string name="playground_import_read_fail">Couldn\'t read the selected file</string>
+    <string name="playground_import_installed_fmt">Installed game plugin “%1$s” — see it in the catalog</string>
+    <string name="playground_import_conflict_fmt">Plugin id “%1$s” clashes with a built-in or installed game — refused to overwrite</string>
+    <string name="playground_import_not_html">The selected file isn\'t HTML — can\'t install</string>
+    <string name="playground_import_io_error">Install failed while writing to disk (see the runtime log)</string>
+
+    <!-- Uninstall flow -->
+    <string name="playground_uninstall_title">Uninstall game plugin</string>
+    <string name="playground_uninstall_confirm_fmt">Uninstall “%1$s”? Its local folder and scores will be deleted.</string>
+    <string name="playground_uninstalled_fmt">Uninstalled “%1$s”</string>
+    <string name="playground_uninstall_fail">Uninstall failed (see the runtime log)</string>
+    <string name="playground_uninstall_action">Uninstall</string>
+    <string name="playground_cancel">Cancel</string>
+    <string name="playground_uninstall_game">Uninstall game</string>
+
+    <!-- Game cards -->
+    <string name="playground_source_builtin">Built-in</string>
+    <string name="playground_source_installed">Installed</string>
+    <string name="playground_native_badge">Native</string>
+    <string name="playground_native_card_desc">A word-physics arcade driven by real Compose TextMeasurer widths — the plugin arcade\'s native twin</string>
+    <string name="playground_enter">Open</string>
+
+    <!-- Plugin docs card -->
+    <string name="playground_docs_title">Turn games into plugins / plugins into APKs</string>
+    <string name="playground_docs_desc">The game plugin format (game.json + single-file index.html), install folders, and the “HTML → WebView-shell APK plugin” conversion template live in playground/ and docs/playground-plugin-arcade.md.</string>
+
+    <!-- HTML game screen (WebView host) -->
+    <string name="playground_exit_game">Exit game</string>
+    <string name="playground_reload_game">Reload game</string>
+    <string name="playground_html_plugin_badge">HTML plugin</string>
+
+    <!-- Imported-plugin manifest (game.json written at import time) + catalog logs -->
+    <string name="playground_imported_tagline_fmt">Imported HTML game plugin · %1$d chars · single file, self-contained</string>
+    <string name="playground_imported_controls">See in-game instructions</string>
+    <string name="playground_log_builtin_scan_fail_fmt">Failed to scan the built-in game catalog: %1$s</string>
+    <string name="playground_log_builtin_no_manifest_fmt">Built-in game %1$s has no valid game.json — skipped honestly</string>
+    <string name="playground_log_installed_scan_fail_fmt">Failed to scan the installed game catalog: %1$s</string>
+    <string name="playground_log_installed_incomplete_fmt">Installed game %1$s is malformed — skipped honestly</string>
+    <string name="playground_log_import_not_html">Import failed: content is not HTML</string>
+    <string name="playground_log_import_conflict_fmt">Import failed: id “%1$s” clashes with a built-in or installed game</string>
+    <string name="playground_log_import_write_fail_fmt">Import failed while writing to disk: %1$s</string>
+    <string name="playground_log_uninstall_fail_fmt">Uninstall failed: %1$s</string>
+
+    <!-- Glyph Storm · native arcade detail header -->
+    <string name="glyph_storm_title">GLYPH STORM</string>
+    <string name="glyph_storm_subtitle">Native arcade · physics driven by real Compose TextMeasurer widths</string>
+    <string name="glyph_storm_intro">Every glyph\'s physical radius is its real measured type width (i is narrow, W is wide, 你 spans a full cell) — the very same measuring contract as chenglou/pretext inside the WebView plugin games. Gravity wells, capture rings, bug-squashing and combos all play out in this true-size physics.</string>
+    <string name="glyph_storm_back">← Back to plugin catalog</string>
+    <string name="glyph_storm_mode_pretext">pretext measured</string>
+    <string name="glyph_storm_mode_mono">monospace approx</string>
+    <string name="glyph_storm_mode_pretext_desc">pretext measured: glyph width = real type width — target glyphs carry a dashed fake-width box for comparison</string>
+    <string name="glyph_storm_mode_mono_desc">monospace approx: every glyph gets a fake 0.6em width for physics — terminal-brain thinking, and the feel turns clumsy at once</string>
+
+    <!-- Scoreboard -->
+    <string name="glyph_storm_stats_title">Scoreboard</string>
+    <string name="glyph_storm_stat_high_score">Best</string>
+    <string name="glyph_storm_stat_games">Games</string>
+    <string name="glyph_storm_stat_words">Words</string>
+    <string name="glyph_storm_stat_combo">Combo</string>
+    <string name="glyph_storm_stats_note">Persisted on-device only (app-private storage) — clearing data or reinstalling resets it. An honest arcade scoreboard.</string>
+
+    <!-- pretext measurement showcase -->
+    <string name="glyph_storm_showcase_title">pretext measurement showcase</string>
+    <string name="glyph_storm_showcase_desc">At the same font size (20sp monospace), these glyphs measure differently — every bit of Glyph Storm\'s physics is built on this table:</string>
+    <string name="glyph_storm_showcase_note">Inspiration and the measuring contract come from chenglou/pretext (MIT) — a typesetting library that turns text measurement itself into an API; the ten HTML plugin games and the native arcade are its two sides.</string>
+
+    <!-- How to play -->
+    <string name="glyph_storm_howto_title">How to play</string>
+    <string name="glyph_storm_howto_1">Press and drag — your finger is the gravity well, glyphs get pulled toward the tip</string>
+    <string name="glyph_storm_howto_2">Pull the glowing target glyphs into the central capture ring; ghost letters in empty slots hint at what\'s missing</string>
+    <string name="glyph_storm_howto_3">Fill the whole word for a clear-the-board bonus + climbing difficulty (bugs faster and more plentiful)</string>
+    <string name="glyph_storm_howto_4">Bugs crawl for the ring and bite hearts (you have three); tap to squash one for +15</string>
+    <string name="glyph_storm_howto_5">Chain captures to stack the combo multiplier; a bite breaks the chain</string>
+
+    <!-- Target word list (split on the " · " separator, see GlyphStormEngine.WORD_LIST_SEPARATOR) -->
+    <string name="glyph_storm_words">TERMINAL · GLASS · LOGIC · REASON · GRAVITY · QUANTUM · STORM · PRETEXT · AGENT · TOKEN · PIXEL</string>
+
+    <!-- In-game HUD, overlays and controls -->
+    <string name="glyph_storm_ready_hint">Press and drag = gravity well; pull the glowing target glyphs into the central ring.\nTap bugs to squash them; a bug reaching the ring costs a heart. Fill a whole word for a big bonus.</string>
+    <string name="glyph_storm_start">Start game</string>
+    <string name="glyph_storm_start_short">Start</string>
+    <string name="glyph_storm_pause_short">Pause</string>
+    <string name="glyph_storm_paused">Paused</string>
+    <string name="glyph_storm_resume">Resume</string>
+    <string name="glyph_storm_restart">Restart</string>
+    <string name="glyph_storm_over">Game over</string>
+    <string name="glyph_storm_over_summary_fmt">%1$d points · %2$d words cleared</string>
+    <string name="glyph_storm_play_again">Play again</string>
+    <string name="glyph_storm_hint_running">The gravity well follows your finger — keep holding</string>
+    <string name="glyph_storm_hint_paused">Paused — the ring and glyphs stay put</string>
+    <string name="glyph_storm_hint_ready">PRETEXT-measured widths drive the physics — every glyph is its true typeset size</string>
+</resources>
