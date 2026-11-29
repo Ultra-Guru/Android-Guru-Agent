@@ -6,11 +6,13 @@ import com.apex.agent.core.tools.mcp.McpCapabilities
 import com.apex.agent.core.tools.mcp.McpManager
 import com.apex.agent.core.tools.mcp.McpServerConfig
 import com.apex.agent.core.tools.mcp.McpTransport
+import com.apex.agent.core.tools.network.SsrfGuard
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
  * MCP工具调用
@@ -219,6 +221,18 @@ class McpConnectTool(
         ) {
             is McpConnectConfigOutcome.Invalid -> return "Error: ${outcome.reason}"
             is McpConnectConfigOutcome.Ok -> outcome.config
+        }
+
+        // ═══ SSRF 防护（2026-11 修复，与下载工具 #341 同防线）═══
+        // McpConnect 是模型自由连 URL 的入口，内网/云元数据段此前无任何
+        // 拦截（prompt injection 可探测 169.254.169.254 / 内网服务）。
+        // 环回放行（本地桥接服务器是文档明示的合法用法，见工具描述示例）。
+        if (config.transport == McpTransport.HTTP || config.transport == McpTransport.SSE) {
+            try {
+                SsrfGuard.assertMcpEndpointUrl(config.url.toHttpUrl())
+            } catch (e: Exception) {
+                return "Error: MCP endpoint rejected (SSRF guard): ${e.message}"
+            }
         }
 
         if (existing != null) {

@@ -2,15 +2,20 @@ package com.apex.agent.core.tools.mcp
 
 import com.apex.agent.core.tools.network.BoundedReads
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * 远端 MCP 传输：`HTTP`（单次 JSON-RPC POST，即 Streamable HTTP 的无流式回退）
@@ -71,7 +76,7 @@ class McpHttpTransport(
         sessionId = null
     }
 
-    private fun post(id: Int?, body: String): JsonObject? {
+    private suspend fun post(id: Int?, body: String): JsonObject? {
         val builder = Request.Builder()
             .url(config.url)
             .addHeader("Content-Type", "application/json")
@@ -90,7 +95,7 @@ class McpHttpTransport(
             if (k.isNotBlank()) builder.addHeader(k, v)
         }
 
-        return httpClient.newCall(builder.build()).execute().use { response ->
+        return httpClient.newCall(builder.build()).await().use { response ->
             // 捕获服务端新分配/刷新的会话 id（initialize 响应携带；
             // 服务器也可能在会话续期时更新它）。
             response.header(SESSION_ID_HEADER)?.takeIf { it.isNotBlank() }?.let {
@@ -216,3 +221,31 @@ class McpHttpTransport(
         const val MAX_RESPONSE_BODY_BYTES = 16 * 1024 * 1024
     }
 }
+
+/**
+ * 可取消的 OkHttp 执行（2026-11 传输取消修复）：
+ *
+ * 旧实现 `execute()` 在 Dispatchers.IO 上同步阻塞 —— 上层 ToolRunPolicy 的
+ * withTimeout 取消协程后，IO 线程仍被钉死到 60s readTimeout（用户点「停止」
+ * 后最长卡 1 分钟才退出，取消无法送达）。enqueue + suspendCancellableCoroutine：
+ * 协程取消 → call.cancel() → onFailure → 立即返回；与仓内
+ * StreamingOpenAiClient.Call.await 同款纪律（llm 通道早已可取消，MCP 通道
+ * 此前是唯一死角）。
+ */
+private suspend fun Call.await(): okhttp3.Response =
+    suspendCancellableCoroutine { cont ->
+        enqueue(object : Callback {
+            override fun onResponse(call: Call, response: okhttp3.Response) {
+                cont.resume(response)
+            }
+
+            override fun onFailure(call: Call, e: java.io.IOException) {
+                if (!cont.isCancelled) {
+                    // 取消触发的 cancel() 不再包一层 —— 上层已折叠为 Result.failure，
+                    // 逐类包装只会把真实取消误报成网络故障。
+                    cont.resumeWithException(e)
+                }
+            }
+        })
+        cont.invokeOnCancellation { runCatching { cancel() } }
+    }
