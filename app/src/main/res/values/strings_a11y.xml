@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accessibility strings (English default) — ImageLightbox retry semantics + load-state
+     descriptions (#778). Chinese lives in values-zh/strings_a11y.xml; keys are mirrored 1:1
+     and placeholder-checked by scripts/check_string_mirror.py. -->
+<resources>
+    <!-- ═══ ImageLightbox (#778) ═══ -->
+    <string name="lightbox_full_image">Full image preview</string>
+    <string name="lightbox_state_loading">Loading image</string>
+    <string name="lightbox_state_load_failed">Image failed to load</string>
+    <string name="lightbox_load_failed_tap_retry">Image failed to load. Tap to retry</string>
+    <string name="lightbox_cd_retry">Retry</string>
+</resources>

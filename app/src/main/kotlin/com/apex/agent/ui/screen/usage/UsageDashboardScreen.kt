@@ -50,7 +50,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -59,6 +58,7 @@ import androidx.lifecycle.viewModelScope
 import com.apex.agent.R
 import com.apex.agent.core.logging.AppLogger
 import com.apex.agent.core.logging.LogCategory
+import com.apex.agent.ui.component.EmptyState
 import com.apex.agent.ui.glass.GlassButton
 import com.apex.agent.ui.glass.GlassCard
 import com.apex.agent.ui.glass.GlassIconButton
@@ -252,8 +252,21 @@ fun UsageDashboardScreen(viewModel: UsageDashboardViewModel = hiltViewModel()) {
                     Text(stringResource(R.string.usage_loading), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            // 全空态：账本一条记录都没有
-            totals.totalRequests == 0 -> UsageEmptyState()
+            // 全空态：账本一条记录都没有（#781：三套空态实现收敛为
+            // ui.component.EmptyState；原三行文案资源不变，合并为单一 hint）
+            totals.totalRequests == 0 -> EmptyState(
+                hint = stringResource(R.string.usage_empty_title) + "\n" +
+                    stringResource(R.string.usage_empty_desc) + "\n" +
+                    stringResource(R.string.usage_empty_local_note),
+                icon = {
+                    Icon(
+                        Icons.Outlined.TableChart,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                }
+            )
             else -> {
                 SummaryCard(totals, state.models)
                 DailyChartCard(state.daily)
@@ -279,19 +292,6 @@ fun UsageDashboardScreen(viewModel: UsageDashboardViewModel = hiltViewModel()) {
 // ═══════════════════════════════════════════════════════════════════════════
 //  区块组件
 // ═══════════════════════════════════════════════════════════════════════════
-
-/** 全空态 —— 居中图标 + 引导文案（诚实空态：只引导，不假装有数据）。 */
-@Composable
-private fun UsageEmptyState() {
-    Box(modifier = Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-            Text(stringResource(R.string.usage_empty_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.usage_empty_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
-            Text(stringResource(R.string.usage_empty_local_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-        }
-    }
-}
 
 /** 区块卡头：小图标 + 标题 + 副说明（四张数据卡的统一样式）。 */
 @Composable

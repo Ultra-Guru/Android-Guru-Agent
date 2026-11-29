@@ -125,6 +125,8 @@ fun MarkdownText(
                     }
                     var textLayout by remember(annotated) { mutableStateOf<TextLayoutResult?>(null) }
                     val context = LocalContext.current
+                    // #780：链接打开反馈走统一 Snackbar（不再旁路 Toast）
+                    val feedback = LocalFeedbackController.current
                     Text(
                         text = annotated,
                         style = MaterialTheme.typography.bodyMedium,
@@ -140,7 +142,7 @@ fun MarkdownText(
                                             .firstOrNull()
                                             ?.let { annotation ->
                                                 val handler = onLinkClick
-                                                    ?: { url: String -> FileOpener.openUrl(context, url) }
+                                                    ?: { url: String -> FileOpener.openUrl(context, url, feedback) }
                                                 handler(annotation.item)
                                             }
                                     }
@@ -297,6 +299,8 @@ private fun MarkdownImage(alt: String, url: String, onImageClick: (String) -> Un
 @Composable
 private fun VideoCard(url: String) {
     val context = LocalContext.current
+    // #780：打开反馈走统一 Snackbar（不再旁路 Toast）
+    val feedback = LocalFeedbackController.current
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -311,8 +315,8 @@ private fun VideoCard(url: String) {
                 )
             }
             .clickable {
-                if (url.startsWith("http")) FileOpener.openUrl(context, url)
-                else FileOpener.openFile(context, url, "video/mp4")
+                if (url.startsWith("http")) FileOpener.openUrl(context, url, feedback)
+                else FileOpener.openFile(context, url, "video/mp4", feedback)
             }
     ) {
         Column {
@@ -363,8 +367,8 @@ private fun VideoCard(url: String) {
                 // #271：48dp 触区红线（原 36dp，UI-012 同款修复）
                 IconButton(
                     onClick = {
-                        if (url.startsWith("http")) FileOpener.openUrl(context, url)
-                        else FileOpener.openFile(context, url, "video/mp4")
+                        if (url.startsWith("http")) FileOpener.openUrl(context, url, feedback)
+                        else FileOpener.openFile(context, url, "video/mp4", feedback)
                     },
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 ) {

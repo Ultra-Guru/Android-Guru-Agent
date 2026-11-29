@@ -31,12 +31,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -56,6 +59,8 @@ import coil.request.ImageRequest
  * - 单指拖动（仅在 scale > 1 时生效；scale == 1 时拖动直接被点击吞掉以触发关闭）
  * - 双击放大到 2.5x / 双击还原到 1x
  * - 单击空白处关闭
+ * - #778 a11y：遮罩点按与失败重试区补 Role.Button + onClickLabel；
+ *   加载/失败态补 stateDescription（读屏不再是纯黑屏）；本文件文案全部走资源
  * - 右上角 × 关闭按钮，带半透明黑色背景 + statusBarsPadding（沉浸式状态栏）
  * - decorFitsSystemWindows = false 让 Dialog 全屏
  *
@@ -95,14 +100,19 @@ fun ImageLightbox(
                 .fillMaxSize()
                 // #269 豁免说明：全屏看图的黑色遮罩是刻意设计（影棚暗房语义，跨主题恒黑）
                 .background(Color.Black.copy(alpha = 0.95f))
+                // #778：遮罩点按 = 关闭 —— 补 Role + onClickLabel（原裸 clickable
+                // 对 TalkBack 只是「可点」，不播报动作语义）
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.chat_cd_close)
                 ) { onDismiss() }
         ) {
             SubcomposeAsyncImage(
                 model = request,
-                contentDescription = "Full Image View",
+                // #778：原硬编码 "Full Image View" 收编 R.string（随系统语言）
+                contentDescription = stringResource(R.string.lightbox_full_image),
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer(
@@ -144,8 +154,12 @@ fun ImageLightbox(
                 contentScale = ContentScale.Fit,
                 // #227：加载态 —— 居中转圈（白色对深色遮罩，主题色不适用）
                 loading = {
+                    // #778：慢网转圈对读屏是纯黑屏 —— 补 stateDescription 播报加载中
+                    val loadingState = stringResource(R.string.lightbox_state_loading)
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .semantics { stateDescription = loadingState },
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(
@@ -158,12 +172,19 @@ fun ImageLightbox(
                 // 仍走默认 success 槽，缩放/手势行为不变）。错误内容的 clickable
                 // 会消费点击，外层 onTap 不会双触发关闭。
                 error = {
+                    // #778：失败态 stateDescription + 重试区按钮语义（原裸 clickable
+                    // 无角色无标签，TalkBack 只念「图片加载失败」不说能点）
+                    val failedState = stringResource(R.string.lightbox_state_load_failed)
+                    val retryLabel = stringResource(R.string.lightbox_cd_retry)
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .semantics { stateDescription = failedState }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null
+                                indication = null,
+                                role = Role.Button,
+                                onClickLabel = retryLabel
                             ) {
                                 // 重试同时复位缩放手势状态，避免失败态误触的
                                 // 双击放大在重试成功后残留
@@ -183,7 +204,8 @@ fun ImageLightbox(
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "图片加载失败，点击重试",
+                            // #778：原硬编码中文收编 R.string（英文用户不再看到中文）
+                            stringResource(R.string.lightbox_load_failed_tap_retry),
                             color = Color.White.copy(alpha = 0.85f),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center

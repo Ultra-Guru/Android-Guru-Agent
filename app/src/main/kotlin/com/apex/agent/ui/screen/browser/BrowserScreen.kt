@@ -51,6 +51,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apex.agent.R
+import com.apex.agent.ui.component.EmptyState
 import com.apex.agent.ui.component.FeedbackSeverity
 import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.ui.glass.GlassButton
@@ -318,7 +319,8 @@ private fun TabsCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CardHeader(icon = Icons.Outlined.Tab, title = stringResource(R.string.browser_screen_tabs_title))
             if (tabs.isEmpty()) {
-                EmptyHint(stringResource(R.string.browser_screen_tabs_empty))
+                // #781：统一空态（原裸 EmptyHint 文案资源不变）
+                EmptyState(hint = stringResource(R.string.browser_screen_tabs_empty))
             } else {
                 tabs.forEach { (id, url, title) ->
                     val switchCd = stringResource(R.string.browser_screen_cd_switch_tab, id)
@@ -368,7 +370,8 @@ private fun ActionsCard(actions: List<BrowserTracer.Entry>) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CardHeader(icon = Icons.Outlined.History, title = stringResource(R.string.browser_screen_actions_title))
             if (actions.isEmpty()) {
-                EmptyHint(stringResource(R.string.browser_screen_actions_empty))
+                // #781：统一空态（原裸 EmptyHint 文案资源不变）
+                EmptyState(hint = stringResource(R.string.browser_screen_actions_empty))
             } else {
                 actions.forEach { entry ->
                     val failed = entry.error != null
@@ -499,16 +502,6 @@ private fun CardHeader(icon: ImageVector, title: String) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
-}
-
-/** 空态提示：诚实空态（只引导，不假装有数据）。 */
-@Composable
-private fun EmptyHint(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
 }
 
 /** 状态 → 主题色（与悬浮球状态语义对齐：驾驶=主色 / 人工=琥珀 / 恢复=错误红 / 空闲=中性）。 */
