@@ -353,6 +353,30 @@ internal suspend fun ApexAgentEngine.executeToolCallStreamingCore(
 
         if (!hadStreamError) break
         retryAttempt++
+        // ═══ 非幂等不盲重试（2026-11 重试门控）═══
+        // 文案判定（TRANSIENT/TIMEOUT）不看工具性质：非幂等远端调用
+        //（MCP create_issue / 短信 / 支付类）超时后按阶梯盲重放最多 6 次 ——
+        // 超时可能已在服务器侧生效，重放 = 重复创建。registry 能解析到工具时
+        // 按 annotations.retrySafe（readOnly || idempotent）硬门；解析不到
+        //（未知名）保持旧行为。MCP 侧：服务器声明 readOnlyHint 的检索工具
+        // 可重试（PR-2 已透传），未声明的保守按不可重试处理。
+        if (toolRegistry.getTool(toolCall.name)?.metadata?.annotations?.retrySafe == false) {
+            AppLogger.instance.warn(
+                LogCategory.TOOL, "ApexAgentEngine",
+                "非幂等工具失败不自动重放（${toolCall.name}）: ${streamErrorMessage?.take(120)}"
+            )
+            emit(
+                AgentEvent.ToolOutputChunk(
+                    callId = toolCall.id,
+                    chunk = "\n[engine] 工具失败（非幂等，超时可能已在远端生效）— " +
+                        "不自动重放同一调用；请换参数或换路\n"
+                )
+            )
+            if (streamException != null) {
+                outputBuilder.append("Error: $streamErrorMessage")
+            }
+            break
+        }
         val retryDecision = resilience.onToolFailure(
             toolCall.name, toolCall.id, streamErrorMessage ?: "", retryAttempt
         )

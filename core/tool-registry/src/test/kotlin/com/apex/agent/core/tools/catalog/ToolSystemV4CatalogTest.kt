@@ -161,10 +161,76 @@ class ToolSystemV4CatalogTest {
     }
 
     @Test
-    fun `oversized schema collapses to skeleton`() {
+    fun `oversized schema clamps descriptions and keeps shape`() {
+        // 2026-11 形状保真：体积大头（单条超长 description）先被夹紧，
+        // 参数形状保留而非整塌为空骨架 —— 旧断言（整塌 ≤100 字符）随行为退役。
         val giant = """{"type":"object","properties":{"p":{"type":"string","description":"${"x".repeat(20_000)}"}}}"""
         val out = ToolSchemaSanitizer.sanitize(giant)
+        assertTrue(out.length <= ToolSchemaSanitizer.MAX_SCHEMA_CHARS)
+        assertTrue("参数形状保留", out.contains(""""type":"string""""))
+        assertTrue("属性键保留", out.contains(""""p""""))
+    }
+
+    @Test
+    fun `oversized schema beyond clamping still collapses to skeleton`() {
+        // 体积大头不是 description（海量属性节点）→ 夹紧后仍超预算 → 空骨架兜底
+        val manyProps = (1..3000).joinToString(",") { """"k$it":{"type":"string"}""" }
+        val giant = """{"type":"object","properties":{$manyProps}}"""
+        val out = ToolSchemaSanitizer.sanitize(giant)
         assertTrue(out.length <= 100)
+    }
+
+    @Test
+    fun `ref and defs are inlined with cycle cut`() {
+        // 2026-11：$ref/$defs 内联（Gemini/严格网关拒绝 $ref；旧实现整个丢弃
+        // → 节点变 {}，模型瞎猜参数）。同 def 双引用各自展开；自引用环切断。
+        val schema = """
+            {"type":"object","properties":{
+              "a":{"${'$'}ref":"#/${'$'}defs/T"},
+              "b":{"${'$'}ref":"#/${'$'}defs/T"},
+              "self":{"${'$'}ref":"#/properties/self"}},
+            "${'$'}defs":{"T":{"type":"object","properties":{"v":{"type":"string"}}}}}
+        """.trimIndent()
+        val out = ToolSchemaSanitizer.sanitize(schema)
+        assertFalse(out.contains("${'$'}ref"))
+        assertFalse(out.contains("${'$'}defs"))
+        assertTrue("被引用形状就位", out.contains(""""type":"string""""))
+        assertEquals("双引用各自展开", 2, Regex(""""v":"""").findAll(out).count())
+    }
+
+    @Test
+    fun `type array normalizes to anyOf and folds single variant`() {
+        // `["string","null"]` → anyOf 分支；未知类型值过滤
+        val out = ToolSchemaSanitizer.sanitize(
+            """{"type":"object","properties":{"p":{"type":["string","null"]},"q":{"type":["weird","integer"]}}}"""
+        )
+        assertTrue(out.contains(""""p"""))
+        assertTrue(out.contains(""""anyOf""""))
+        // 单一已知成员（weird 被滤掉，只剩 integer）折叠回标量
+        assertTrue(out.contains(""""type":"integer""""))
+    }
+
+    @Test
+    fun `oneOf becomes anyOf and allOf merges properties`() {
+        val out = ToolSchemaSanitizer.sanitize(
+            """{"type":"object","allOf":[{"properties":{"x":{"type":"string"},"y":{"type":"number"}},"required":["x"]},
+               {"properties":{"z":{"type":"boolean"}}}],"oneOf":[{"type":"object"},{"type":"array"}]}"""
+        )
+        assertTrue("allOf 摊平后属性就位", out.contains(""""x""""))
+        assertTrue("allOf 摊平后属性就位", out.contains(""""z""""))
+        assertFalse("allOf 关键字消失", out.contains(""""allOf""""))
+        assertTrue("oneOf 归一为 anyOf", out.contains(""""anyOf""""))
+        assertFalse(out.contains(""""oneOf""""))
+        assertTrue(out.contains(""""required":["x"]"""))
+    }
+
+    @Test
+    fun `const becomes enum of one`() {
+        val out = ToolSchemaSanitizer.sanitize(
+            """{"type":"object","properties":{"p":{"const":"fixed"}}}"""
+        )
+        assertTrue(out.contains(""""enum":["fixed"]"""))
+        assertFalse(out.contains(""""const""""))
     }
 
     @Test
