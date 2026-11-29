@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -132,7 +133,12 @@ internal fun RikkaStreamTimeline(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // ═══ #243 大屏阅读列：可用宽超过分档门槛时限宽条目内容（720dp 居中）═══
+        // 复用胶囊时间轴同款分档（timelineReadingCap + TimelineReadingColumn，
+        // 两风格同一阅读度量）；LazyColumn 自身保持满宽（玻璃采样源与
+        // 回底 FAB 覆盖域不缩水），窄屏零包裹零变化。
+        val itemCapWidth = timelineReadingCap(maxWidth)
         // ═══ 空态占位（与胶囊时间轴同判据：只看渲染素材）═══
         if (segments.isEmpty() && terminal == null && !completeActive) {
             Column(
@@ -172,12 +178,14 @@ internal fun RikkaStreamTimeline(
                         // 其余条目（含末条目增长拍）=== 命中、整体跳过。
                         val entry = segment.entry
                         item(key = entry.id) {
-                            RikkaStreamCard(
-                                entry = entry,
-                                onToolClick = onToolClick,
-                                llmRetry = llmRetry,
-                                onRetryRun = onRetryRun
-                            )
+                            TimelineReadingColumn(itemCapWidth) {
+                                RikkaStreamCard(
+                                    entry = entry,
+                                    onToolClick = onToolClick,
+                                    llmRetry = llmRetry,
+                                    onRetryRun = onRetryRun
+                                )
+                            }
                         }
                     }
 
@@ -185,10 +193,12 @@ internal fun RikkaStreamTimeline(
                         // 同上：捕获 calls（分段实例稳定时同实例）而非 segment。
                         val calls = segment.calls
                         item(key = segment.blockKey) {
-                            RikkaToolBlock(
-                                calls = calls,
-                                onToolClick = onToolClick
-                            )
+                            TimelineReadingColumn(itemCapWidth) {
+                                RikkaToolBlock(
+                                    calls = calls,
+                                    onToolClick = onToolClick
+                                )
+                            }
                         }
                     }
                 }
@@ -196,23 +206,27 @@ internal fun RikkaStreamTimeline(
             // ═══ 内联终端胶囊：时间轴末条（与胶囊时间轴同款接线）═══
             terminal?.let { term ->
                 item(key = KEY_RIKKA_TERMINAL_INLINE) {
-                    CodeTerminalPanel(
-                        content = term.content,
-                        activeCommand = term.activeCommand,
-                        busy = term.busy,
-                        exitCode = term.exitCode,
-                        collapsed = term.collapsed,
-                        onToggleCollapse = onToggleTerminalCollapse
-                    )
+                    TimelineReadingColumn(itemCapWidth) {
+                        CodeTerminalPanel(
+                            content = term.content,
+                            activeCommand = term.activeCommand,
+                            busy = term.busy,
+                            exitCode = term.exitCode,
+                            collapsed = term.collapsed,
+                            onToggleCollapse = onToggleTerminalCollapse
+                        )
+                    }
                 }
             }
             // ═══ 完整档生成中：加载进度卡（本轮过程的唯一可见占位）═══
             if (completeActive) {
                 item(key = KEY_RIKKA_COMPLETE_GENERATING) {
-                    CompleteModeGeneratingCard(
-                        toolUsage = toolUsage,
-                        llmRetry = llmRetry
-                    )
+                    TimelineReadingColumn(itemCapWidth) {
+                        CompleteModeGeneratingCard(
+                            toolUsage = toolUsage,
+                            llmRetry = llmRetry
+                        )
+                    }
                 }
             }
             // 1dp 尾哨兵：贴它即贴底（与胶囊时间轴同款锚定约定）

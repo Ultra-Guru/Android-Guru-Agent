@@ -4,13 +4,16 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -168,7 +171,11 @@ internal fun CodeStreamTimeline(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // ═══ #243 大屏阅读列：可用宽超过分档门槛时限宽条目内容（720dp 居中）═══
+        // LazyColumn 自身保持满宽 —— 玻璃采样源（layerBackdrop）与回底 FAB
+        // 的覆盖域不缩水；窄屏零包裹，视觉 100% 不变。
+        val itemCapWidth = timelineReadingCap(maxWidth)
         // ═══ 空态占位（2026-10 用户实测反馈）：新会话/清空后时间轴此前是
         // 纯空白大区（重度玻璃采样失败的机型上甚至呈纯黑）—— 给一个诚实
         // 的引导位：图标 + 一句话 + 历史入口方向，空工作区不再「无响应」。
@@ -214,29 +221,35 @@ internal fun CodeStreamTimeline(
                 when (segment) {
                     is Segment.Single ->
                         item(key = segment.entry.id) {
-                            StreamCard(
-                                entry = segment.entry,
-                                onToolClick = onToolClick,
-                                llmRetry = snapshot.llmRetry,
-                                onRetryRun = onRetryRun
-                            )
+                            TimelineReadingColumn(itemCapWidth) {
+                                StreamCard(
+                                    entry = segment.entry,
+                                    onToolClick = onToolClick,
+                                    llmRetry = snapshot.llmRetry,
+                                    onRetryRun = onRetryRun
+                                )
+                            }
                         }
 
                     is Segment.Group -> {
                         item(key = segment.groupKey) {
-                            GroupExpandable(
-                                calls = segment.calls,
-                                onToolClick = onToolClick
-                            )
+                            TimelineReadingColumn(itemCapWidth) {
+                                GroupExpandable(
+                                    calls = segment.calls,
+                                    onToolClick = onToolClick
+                                )
+                            }
                         }
                     }
 
                     is Segment.ToolAggregate -> {
                         item(key = segment.groupKey) {
-                            ToolAggregateCard(
-                                calls = segment.calls,
-                                onToolClick = onToolClick
-                            )
+                            TimelineReadingColumn(itemCapWidth) {
+                                ToolAggregateCard(
+                                    calls = segment.calls,
+                                    onToolClick = onToolClick
+                                )
+                            }
                         }
                     }
                 }
@@ -249,14 +262,16 @@ internal fun CodeStreamTimeline(
             // （与 AssistantBubble/ThinkingCard 的 GlassCard Frosted 档同规）。
             terminal?.let { term ->
                 item(key = KEY_TERMINAL_INLINE) {
-                    CodeTerminalPanel(
-                        content = term.content,
-                        activeCommand = term.activeCommand,
-                        busy = term.busy,
-                        exitCode = term.exitCode,
-                        collapsed = term.collapsed,
-                        onToggleCollapse = onToggleTerminalCollapse
-                    )
+                    TimelineReadingColumn(itemCapWidth) {
+                        CodeTerminalPanel(
+                            content = term.content,
+                            activeCommand = term.activeCommand,
+                            busy = term.busy,
+                            exitCode = term.exitCode,
+                            collapsed = term.collapsed,
+                            onToggleCollapse = onToggleTerminalCollapse
+                        )
+                    }
                 }
             }
             // ═══ 完整档生成中：加载进度卡（本轮过程的唯一可见占位）═══
@@ -264,10 +279,12 @@ internal fun CodeStreamTimeline(
             // 计数取快照实时值——静默不等于黑箱，推进感由真实工具计数提供。
             if (completeActive) {
                 item(key = KEY_COMPLETE_GENERATING) {
-                    CompleteModeGeneratingCard(
-                        toolUsage = snapshot.toolUsage,
-                        llmRetry = snapshot.llmRetry
-                    )
+                    TimelineReadingColumn(itemCapWidth) {
+                        CompleteModeGeneratingCard(
+                            toolUsage = snapshot.toolUsage,
+                            llmRetry = snapshot.llmRetry
+                        )
+                    }
                 }
             }
             // 尾哨兵：snapToLast 锚到末条顶部而非尾部——长气泡流式时新内容
@@ -457,3 +474,35 @@ internal fun entryContentLength(entry: StreamEntry): Int = when (entry) {
 }
 
 internal fun anchorFollowTick(contentLength: Int): Int = contentLength / 50
+
+// ═══ #243 大屏适配：时间轴阅读列分档（胶囊 + Rikka 两风格共用）═══
+
+/** #243 分档门槛：时间轴可用宽超过此值才启用阅读列限宽（避开 720~840dp 档的窄边距）。 */
+internal val TIMELINE_WIDE_TIER_DP = 840.dp
+
+/** #243 阅读度量：宽屏时间轴条目内容列的宽度上限（配合外层居中取位）。 */
+internal val TIMELINE_READING_MAX_DP = 720.dp
+
+/** 可用宽到阅读列上限的映射：超过分档门槛给上限值，否则 null（零约束）。 */
+internal fun timelineReadingCap(maxWidth: Dp): Dp? =
+    if (maxWidth > TIMELINE_WIDE_TIER_DP) TIMELINE_READING_MAX_DP else null
+
+/**
+ * 时间轴条目阅读列：宽屏给条目内容包一层宽度上限 + 居中（外层满宽取位、
+ * 内层限宽）；capWidth 为 null（窄屏）时零包裹，视觉 100% 不变。
+ * LazyColumn 自身保持满宽 —— 玻璃采样源（layerBackdrop）与回底 FAB
+ * 的覆盖域不受影响。
+ */
+@Composable
+internal fun TimelineReadingColumn(
+    capWidth: Dp?,
+    content: @Composable () -> Unit
+) {
+    if (capWidth == null) {
+        content()
+    } else {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = capWidth)) { content() }
+        }
+    }
+}
