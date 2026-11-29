@@ -424,6 +424,22 @@ internal object EnginePrompts {
                     appendLine("Categories: " + byCat.entries.joinToString(" / ") { (cat, list) ->
                         "${cat.label} ${list.size}"
                     })
+                    // ═══ MCP 未预载服务器清单（2026-11 可见性修复）═══
+                    // 目录只有「MCP 37」族计数时，模型不知道该用什么关键词
+                    // ToolSearch —— 未预载的 MCP 服务器按名列出（每台一行：
+                    // 工具数 + 3 个示例工具名），ToolSearch 有了真实检索锚点。
+                    catalogTools.filter { it.metadata.category == ToolCategory.MCP && it.id !in visibleIds }
+                        .takeIf { it.isNotEmpty() }?.let { mcpTools ->
+                        val byServer = mcpTools.groupBy { tool ->
+                            tool.metadata.tags.firstOrNull { it.startsWith("server:") }
+                                ?.removePrefix("server:") ?: "(unknown)"
+                        }
+                        appendLine("MCP servers not pre-loaded (ToolSearch these names):")
+                        byServer.entries.sortedBy { it.key }.forEach { (server, tools) ->
+                            val samples = tools.take(3).joinToString(", ") { t -> t.id }
+                            appendLine("- $server: ${tools.size} tools (e.g. $samples)")
+                        }
+                    }
                 }
             }
             }

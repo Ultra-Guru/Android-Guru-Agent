@@ -2,6 +2,7 @@ package com.apex.agent.core.tools.catalog
 
 import com.apex.agent.core.tools.ToolRegistry
 import com.apex.agent.core.tools.mcp.McpManager
+import com.apex.agent.core.tools.mcp.McpTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -105,11 +106,30 @@ class McpToolRegistrar(
             val serverScope = manager.getConfigs()
                 .firstOrNull { it.name == serverName }?.scope ?: "all"
             val ids = registered.getOrPut(serverName) { ConcurrentHashMap.newKeySet() }
+            // ═══ 撞名去重（2026-11 可见性修复）═══
+            // `foo_bar` 与 `foo-bar` 归一到同一 PascalCase id；跨服务器
+            //（ab+c / a+bc）同理。旧实现第二个工具 REPLACE 静默吃掉第一个
+            //（该工具整轮不可见，用户以为服务器没实现它）。本轮已分配 id 与
+            // 其他服务器在册 id 都算占用；撞车者加确定性数字后缀，首现者保持
+            // 原名 —— 同一服务器重连/重放结果稳定，前缀（serverIdPrefix）不受影响。
+            val foreignIds = registered.entries
+                .filter { it.key != serverName }
+                .flatMapTo(HashSet()) { it.value }
             val fresh = mutableSetOf<String>()
             for (tool in tools) {
-                val mcpTool = McpAgentTool(manager, serverName, tool, serverScope)
+                val baseId = McpToolNaming.toolId(serverName, tool.name)
+                var finalId = baseId
+                if (finalId in foreignIds || finalId in fresh) {
+                    var n = 2
+                    while ("$baseId$n" in foreignIds || "$baseId$n" in fresh) n++
+                    finalId = "$baseId$n"
+                }
+                fresh += finalId
+                val mcpTool = McpAgentTool(
+                    manager, serverName, tool, serverScope,
+                    idOverride = finalId.takeIf { it != baseId }
+                )
                 registry.register(mcpTool)
-                fresh += mcpTool.id
             }
             // Drop tools the server no longer exposes (REPLACE removed them from
             // the registry already; this keeps our tracking set exact).
@@ -139,6 +159,38 @@ class McpToolRegistrar(
     /** Every currently registered MCP tool id (server → ids snapshot). */
     fun registeredSnapshot(): Map<String, Set<String>> =
         registered.entries.associate { (k, v) -> k to v.toSet() }
+
+    /**
+     * 公平份额快照（connectedToolIds 的消费源，2026-11 可见性修复）：
+     *
+     * 旧链路按 registeredSnapshot() 的 ConcurrentHashMap 迭代序先到先得 ——
+     * 内置预置台自带 17+ 个工具，用户自装服务器的工具在 12 个名额里几乎
+     * 永远排不上（「装了 MCP 但 agent 不用」的根因）。改为：
+     * 1. 用户自装（非 BUILTIN transport）服务器优先于内置预置台；
+     * 2. 服务器间轮转交错 —— 大服务器不一口气吃光名额，每台已连接服务器
+     *    至少有代表进入请求；
+     * 3. 服务器名与服务器内工具序均字典序（CHM keyset 无插入序，取确定性）。
+     */
+    fun prioritizedToolIds(): List<String> {
+        if (registered.isEmpty()) return emptyList()
+        val builtinNames = manager.getConfigs()
+            .filter { it.transport == McpTransport.BUILTIN }
+            .mapTo(HashSet()) { it.name }
+        fun queues(builtin: Boolean): List<java.util.ArrayDeque<String>> =
+            registered.entries.asSequence()
+                .filter { (server, _) -> builtinNames.contains(server) == builtin }
+                .sortedBy { it.key }
+                .map { (_, toolIds) -> java.util.ArrayDeque(toolIds.sorted()) }
+                .toList()
+        val all = queues(builtin = false) + queues(builtin = true)
+        val out = mutableListOf<String>()
+        while (all.any { it.size > 0 }) {
+            for (q in all) {
+                q.pollFirst()?.let { out += it }
+            }
+        }
+        return out
+    }
 
     // ── McpManager.SessionListener ────────────────────────────
 

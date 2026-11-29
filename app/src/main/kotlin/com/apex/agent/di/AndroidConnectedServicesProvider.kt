@@ -94,16 +94,18 @@ class AndroidConnectedServicesProvider @Inject constructor(
         if (githubTokenManager.isConnected()) {
             ids += GITHUB_TOOL_IDS
         }
-        // ═══ 已连接 MCP 服务器的一等工具（Mcp{Server}{Tool}，上限 MAX_MCP_TOOLS）═══
-        // 注册表快照即「当前真实可用」；连接中的沙箱/远程服务器同样适用。
-        // 上限保护：MCP 工具总量钳制（大服务器几十个工具时不挤占 CORE 集的
-        // 请求预算 —— ToolRequestBudget.MAX_TOOLS=64，超出部分按名称序丢弃）。
+        // ═══ 已连接 MCP 服务器的一等工具（上限 MAX_MCP_TOOLS；公平份额快照）═══
+        // 2026-11 可见性修复：旧实现按 registeredSnapshot() 的 CHM 迭代序先到
+        // 先得 —— 内置预置台（github/fs/memory/thinking/search）自带 17+ 工具，
+        // 用户自装服务器在 12 个名额里几乎永远排不上（「装了 MCP 但 agent 不用」
+        // 的根因之一）。改为 [McpToolRegistrar.prioritizedToolIds]：用户自装优先
+        // + 服务器间轮转交错；上限 12 → 24（ToolRequestBudget 扩展预算 48 条/
+        // 48KB 共享，MCP 常驻 schema ~1KB，与 ToolActivationStore.maxActive(24)
+        // 拉平后仍有余量；超出部分按目录/ToolSearch 渐进披露）。
         var mcpBudget = MAX_MCP_TOOLS
-        for ((_, toolIds) in mcpToolRegistrar.registeredSnapshot()) {
-            for (toolId in toolIds) {
-                if (mcpBudget <= 0) return ids
-                if (ids.add(toolId)) mcpBudget--
-            }
+        for (toolId in mcpToolRegistrar.prioritizedToolIds()) {
+            if (mcpBudget <= 0) break
+            if (ids.add(toolId)) mcpBudget--
         }
         return ids
     }
@@ -119,9 +121,10 @@ class AndroidConnectedServicesProvider @Inject constructor(
         /**
          * MCP 一等工具并入请求的数量上限 —— CORE 集在 ToolRequestBudget 两级
          * 预算下无条件进入请求（不再挤占扩展额度），此上限只约束「已连接服务」
-         * 这一扩展层自身的规模（与会话激活共享 MAX_EXTENSION_TOOLS / 48KB 预算），
-         * 超大 MCP 服务器按服务器注册顺序截断。
+         * 这一扩展层自身的规模（与会话激活共享 MAX_EXTENSION_TOOLS / 48KB 预算）。
+         * 24 = 与 ToolActivationStore.maxActive(24) 拉平；超额部分由 Tool Catalog
+         * 列名渐进披露（EnginePrompts 的未预载服务器清单），不再无声丢失。
          */
-        private const val MAX_MCP_TOOLS = 12
+        private const val MAX_MCP_TOOLS = 24
     }
 }
