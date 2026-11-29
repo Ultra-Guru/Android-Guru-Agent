@@ -135,6 +135,20 @@ include(":app")
 // 详见 vendor/backdrop/README.md。
 include(":vendor:backdrop")
 
+// ══ 集群域（V3 终版 §4.2：9 模块，认知与编排物理隔离）════════════════════
+// 集群思考逻辑不复用 agent 思考逻辑：cluster-cognition 实现专属八相循环；
+// 全部 core 层模块纯 JVM（CI mirror-compile 纪律），DI 只在 feature/app 层聚合。
+include(":core:cluster-model")          // ID/枚举/data class/错误/StreamEvent schema
+include(":core:cluster-bus")            // mailbox/blackboard/artifact/checkpoint/事件日志
+include(":core:cluster-verification")   // disjoint audit/本地门禁/证据包/串行合并
+include(":core:cluster-cognition")      // 八相认知/策略选择/仲裁/停止条件（集群大脑）
+include(":core:cluster-engine")         // 集群/子任务状态机/DAG/恢复/合并调度
+include(":core:model-profile")          // Profile 解析/方言/Key 池/热切换/预算会计
+include(":core:ondevice-runtime")       // 多后端推理/模型池/KV fork/温控降档
+include(":core:runtime-adk")            // ADK 可选后端适配（条件，默认关）
+include(":core:cluster-tools")          // 58 个集群专属工具（PascalCase + ticker 文案）
+include(":feature:cluster")             // nav/ViewModel/流水 UI/卡片标签/细化设置
+
 // 核心引擎（纯Kotlin JVM，零Android依赖）
 include(":core:agent-engine")
 include(":core:llm-adapter")
