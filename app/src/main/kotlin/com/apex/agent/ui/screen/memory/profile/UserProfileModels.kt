@@ -114,30 +114,47 @@ const val PROFILE_INJECT_LIMIT = 8
 fun List<UserProfileItem>.topForInjection(): List<UserProfileItem> =
     sortedByDescending { it.confidence }.take(PROFILE_INJECT_LIMIT)
 
-/** 维度中文标签（注入段与蒸馏提示词共用 —— 面向 LLM，不走资源）。 */
-fun ProfileAspect.zhLabel(): String = when (this) {
-    ProfileAspect.TECH_STACK -> "技术栈"
-    ProfileAspect.CODING_STYLE -> "编码风格"
-    ProfileAspect.PREFERENCES -> "偏好"
-    ProfileAspect.DOMAINS -> "关注领域"
-    ProfileAspect.HABITS -> "工作习惯"
-}
+/**
+ * 注入段取词参数（#776：注入段随应用语言 —— VM 层经 LanguageManager 解析后
+ * 传入，本文件保持零 Android 依赖、JVM 可直测）。
+ *
+ * @param heading 段标题行（Markdown 二级标题）
+ * @param intro 段首说明（画像用途与冲突裁决规则）
+ * @param lineFormat 条目行模板：%1$s = 维度标签、%2$s = 条目内容、
+ *   %3$d = 置信度百分比整数
+ * @param aspectLabel 维度 → 展示标签（注入段与记忆页徽章同词）
+ */
+data class ProfileInjectionStrings(
+    val heading: String,
+    val intro: String,
+    val lineFormat: String,
+    val aspectLabel: (ProfileAspect) -> String,
+)
 
 /**
  * 条目 → 编码会话注入段（additionalSystemContext 通道）。
  *
- * 空列表返回 null（调用方据此跳过 —— 没有画像时不注入空段）。
+ * 空列表返回 null（调用方据此跳过 —— 没有画像时不注入空段）；
+ * 文案由 [strings] 传入（调用方按当前语言解析资源）。
  */
-fun List<UserProfileItem>.toSystemContextSection(): String? {
+fun List<UserProfileItem>.toSystemContextSection(
+    strings: ProfileInjectionStrings
+): String? {
     if (isEmpty()) return null
     val lines = map { item ->
         val aspect = ProfileAspect.fromKey(item.aspect)
-        val label = aspect?.zhLabel() ?: item.aspect
-        "- [$label] ${item.content}（置信度 ${(item.confidence * 100).toInt()}%）"
+        val label = aspect?.let(strings.aspectLabel) ?: item.aspect
+        // 显式 Locale.US：防区域化数字漂移（与 ClaudePackImport #454 同款纪律）。
+        java.util.Locale.US.format(
+            strings.lineFormat,
+            label,
+            item.content,
+            (item.confidence * 100).toInt()
+        )
     }
     return buildString {
-        appendLine("## 用户画像（跨会话稳定特征，按置信度排序）")
-        appendLine("以下是对该用户的长期画像，用于个性化编码辅助：默认技术栈、示例语言、讲解深度向画像靠拢；与当前对话冲突时以对话为准。")
+        appendLine(strings.heading)
+        appendLine(strings.intro)
         lines.forEach { appendLine(it) }
     }.trimEnd()
 }

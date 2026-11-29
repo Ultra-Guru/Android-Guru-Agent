@@ -2,6 +2,7 @@ package com.apex.agent.ui.screen.code
 
 import android.content.Context
 import androidx.lifecycle.viewModelScope
+import com.apex.agent.R
 import com.apex.agent.core.code.longtask.LongTaskCopyOptions
 import com.apex.agent.core.code.longtask.LongTaskDiff
 import com.apex.agent.ui.screen.code.longtask.LongTaskExporter
@@ -59,7 +60,8 @@ internal fun CodeViewModel.refreshLongTasks() {
  */
 fun CodeViewModel.copyTask(id: String, options: LongTaskCopyOptions, relaunch: Boolean) {
     if (_uiState.value.isRunning) {
-        showError("任务运行中，不能复制重跑")
+        // #776：Toast 文案资源化（VM 内经 languageManager 按当前语言解析）。
+        showError(languageManager.getString(R.string.code_longtask_busy_copy))
         return
     }
     viewModelScope.launch {
@@ -71,10 +73,19 @@ fun CodeViewModel.copyTask(id: String, options: LongTaskCopyOptions, relaunch: B
                 closeLongTaskCenter()
                 sendMessage(prompt)
             } else {
-                appendSystemMessage("已创建任务副本「${copy.title}」（可从长任务面板重跑）")
+                appendSystemMessage(
+                    languageManager.getString(
+                        R.string.code_longtask_copy_created_fmt, copy.title
+                    )
+                )
             }
         }.onFailure { e ->
-            showError("复制任务失败：${e.message ?: "未知错误"}")
+            showError(
+                languageManager.getString(
+                    R.string.code_longtask_copy_failed_fmt,
+                    e.message ?: languageManager.getString(R.string.code_longtask_unknown_error)
+                )
+            )
         }
     }
 }
@@ -82,13 +93,13 @@ fun CodeViewModel.copyTask(id: String, options: LongTaskCopyOptions, relaunch: B
 /** 直接重跑一条历史记录（默认携带上下文/todos/文件清单）。 */
 fun CodeViewModel.relaunchTask(id: String) {
     if (_uiState.value.isRunning) {
-        showError("任务运行中，不能重跑")
+        showError(languageManager.getString(R.string.code_longtask_busy_relaunch))
         return
     }
     viewModelScope.launch {
         val record = withContext(Dispatchers.IO) { longTaskStore.get(id) }
         if (record == null) {
-            showError("任务记录不存在")
+            showError(languageManager.getString(R.string.code_longtask_not_found))
             return@launch
         }
         val prompt = taskCopyEngine.buildRelaunchPrompt(
@@ -108,13 +119,13 @@ fun CodeViewModel.relaunchTask(id: String) {
  */
 fun CodeViewModel.resumeTask(id: String, checkpointId: String? = null) {
     if (_uiState.value.isRunning) {
-        showError("任务运行中，不能续跑")
+        showError(languageManager.getString(R.string.code_longtask_busy_resume))
         return
     }
     viewModelScope.launch {
         val record = withContext(Dispatchers.IO) { longTaskStore.get(id) }
         if (record == null) {
-            showError("任务记录不存在")
+            showError(languageManager.getString(R.string.code_longtask_not_found))
             return@launch
         }
         val resumePrompt = taskCopyEngine.buildResumePrompt(record, checkpointId)
@@ -123,7 +134,9 @@ fun CodeViewModel.resumeTask(id: String, checkpointId: String? = null) {
             sendMessage(resumePrompt)
         } else {
             // 无检查点可续 → 回退重跑（并在对话里说明）
-            appendSystemMessage("该任务无检查点可续跑，已改为带上下文重跑")
+            appendSystemMessage(
+                languageManager.getString(R.string.code_longtask_resume_fallback)
+            )
             relaunchTask(id)
         }
     }
@@ -143,12 +156,12 @@ fun CodeViewModel.compareWithParent(id: String) {
         val record = withContext(Dispatchers.IO) { longTaskStore.get(id) }
         val parentId = record?.parentTaskId
         if (record == null || parentId == null) {
-            showError("无父任务可对比（非复制运行）")
+            showError(languageManager.getString(R.string.code_longtask_no_parent_to_compare))
             return@launch
         }
         val parent = withContext(Dispatchers.IO) { longTaskStore.get(parentId) }
         if (parent == null) {
-            showError("父任务记录已删除")
+            showError(languageManager.getString(R.string.code_longtask_parent_deleted))
             return@launch
         }
         val diff = LongTaskDiff.compare(parent, record)
@@ -167,14 +180,18 @@ fun CodeViewModel.exportLongTask(context: Context, id: String) {
     viewModelScope.launch {
         val record = withContext(Dispatchers.IO) { longTaskStore.get(id) }
         if (record == null) {
-            showError("任务记录不存在")
+            showError(languageManager.getString(R.string.code_longtask_not_found))
             return@launch
         }
-        val result = withContext(Dispatchers.IO) { LongTaskExporter.export(context, record) }
+        val result = withContext(Dispatchers.IO) {
+            LongTaskExporter.export(context, languageManager, record)
+        }
         // #780：反馈收敛 —— Toast 旁路移除，走 VM 层 showError 统一呈现
         when {
-            result == null -> showError("导出失败，请重试")
-            !LongTaskExporter.share(context, result) -> showError("分享面板拉起失败")
+            result == null ->
+                showError(languageManager.getString(R.string.code_longtask_export_failed))
+            !LongTaskExporter.share(context, result) ->
+                showError(languageManager.getString(R.string.code_longtask_share_failed))
         }
     }
 }

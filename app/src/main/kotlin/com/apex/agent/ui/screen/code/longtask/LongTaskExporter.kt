@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.apex.agent.R
 import com.apex.agent.core.code.longtask.LongTaskRecord
 import com.apex.agent.core.code.longtask.LongTaskStatus
 import com.apex.agent.core.logging.AppLogger
 import com.apex.agent.core.logging.LogCategory
+import com.apex.agent.ui.language.LanguageManager
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.text.SimpleDateFormat
@@ -47,8 +49,14 @@ object LongTaskExporter {
     /**
      * 导出单条记录（JSON + Markdown 双格式）。
      * 返回 null = 落盘失败（磁盘满/IO 异常 —— 已留痕，调用方给 Toast 兜底）。
+     * #776：Markdown 运行报告文案随应用语言（[lang] 取词，资源住
+     * strings_shared_extras.xml，导出报告即当前语言）。
      */
-    fun export(context: Context, record: LongTaskRecord): ExportResult? = runCatching {
+    fun export(
+        context: Context,
+        lang: LanguageManager,
+        record: LongTaskRecord
+    ): ExportResult? = runCatching {
         val dir = File(context.filesDir, "exports").apply { mkdirs() }
         val stamp = fileTimeFmt.format(Date(record.createdAt))
         val safeId = record.id.replace(Regex("[^A-Za-z0-9._-]"), "_").take(40)
@@ -57,12 +65,12 @@ object LongTaskExporter {
         jsonFile.writeText(json.encodeToString(LongTaskRecord.serializer(), record))
 
         val mdFile = File(dir, "longtask_${safeId}_$stamp.md")
-        mdFile.writeText(buildMarkdown(record))
+        mdFile.writeText(buildMarkdown(lang, record))
 
         ExportResult(jsonFile, mdFile)
     }.onFailure { e ->
         AppLogger.instance.warn(
-            LogCategory.SYSTEM, "LongTaskExporter", "导出失败（task=${record.id}）：${e.message}"
+            LogCategory.SYSTEM, "LongTaskExporter", "export failed (task=${record.id}): ${e.message}"
         )
     }.getOrNull()
 
@@ -96,68 +104,76 @@ object LongTaskExporter {
         true
     }.onFailure { e ->
         AppLogger.instance.warn(
-            LogCategory.SYSTEM, "LongTaskExporter", "分享拉起失败：${e.message}"
+            LogCategory.SYSTEM, "LongTaskExporter", "share launch failed: ${e.message}"
         )
     }.getOrDefault(false)
 
     // ── Markdown 运行报告 ─────────────────────────────────────────────────
 
-    /** 报告结构：元信息 → 目标 → 结论/错误 → 时间线 → todo 终态 → 改动文件 → 工具用量。 */
-    internal fun buildMarkdown(record: LongTaskRecord): String = buildString {
-        appendLine("# 长任务运行报告：${record.title}")
+    /**
+     * 报告结构：元信息 → 目标 → 结论/错误 → 时间线 → todo 终态 → 改动文件 → 工具用量。
+     * #776：模板与标签全部资源化（lang 按当前语言取词），报告双语。
+     */
+    internal fun buildMarkdown(lang: LanguageManager, record: LongTaskRecord): String = buildString {
+        fun s(resId: Int): String = lang.getString(resId)
+        fun f(resId: Int, vararg args: Any): String = lang.getString(resId, *args)
+
+        appendLine(f(R.string.longtask_report_title_fmt, record.title))
         appendLine()
-        appendLine("> 由 Apex Agent 导出 · ${reportTimeFmt.format(Date(record.updatedAt))}")
+        appendLine(f(R.string.longtask_report_exported_by_fmt, reportTimeFmt.format(Date(record.updatedAt))))
         appendLine()
-        appendLine("## 元信息")
+        appendLine(s(R.string.longtask_report_meta_heading))
         appendLine()
-        appendLine("| 项 | 值 |")
+        appendLine(s(R.string.longtask_report_meta_table_header))
         appendLine("| --- | --- |")
-        appendLine("| 任务 ID | `${record.id}` |")
-        appendLine("| 工作区 | ${record.workspaceName}（${record.workspaceId}） |")
-        appendLine("| 状态 | ${statusLabel(record.status)} |")
-        appendLine("| 思考档位 | ${record.thinkingLevel} |")
-        appendLine("| 模式 | ${record.agentMode} |")
-        record.parentTaskId?.let { appendLine("| 复制自 | `$it`（第 ${record.copyCount} 次复制） |") }
-        appendLine("| 迭代轮数 | ${record.iterations} |")
-        appendLine("| 工具调用 | ${record.toolCalls} |")
-        appendLine("| 总时长 | ${formatDuration(record.durationMs)} |")
+        appendLine(f(R.string.longtask_report_meta_task_id_fmt, record.id))
+        appendLine(f(R.string.longtask_report_meta_workspace_fmt, record.workspaceName, record.workspaceId))
+        appendLine(f(R.string.longtask_report_meta_status_fmt, statusLabel(lang, record.status)))
+        appendLine(f(R.string.longtask_report_meta_thinking_fmt, record.thinkingLevel))
+        appendLine(f(R.string.longtask_report_meta_mode_fmt, record.agentMode))
+        record.parentTaskId?.let {
+            appendLine(f(R.string.longtask_report_meta_copied_from_fmt, it, record.copyCount))
+        }
+        appendLine(f(R.string.longtask_report_meta_iterations_fmt, record.iterations))
+        appendLine(f(R.string.longtask_report_meta_tool_calls_fmt, record.toolCalls))
+        appendLine(f(R.string.longtask_report_meta_duration_fmt, formatDuration(record.durationMs)))
         appendLine()
-        appendLine("## 目标")
+        appendLine(s(R.string.longtask_report_goal_heading))
         appendLine()
         appendLine("```")
         appendLine(record.goal)
         appendLine("```")
         appendLine()
-        record.summary?.let { s ->
-            appendLine("## 结论")
+        record.summary?.let { txt ->
+            appendLine(s(R.string.longtask_report_summary_heading))
             appendLine()
-            appendLine(s)
+            appendLine(txt)
             appendLine()
         }
-        record.errorMessage?.let { e ->
-            appendLine("## 错误")
+        record.errorMessage?.let { err ->
+            appendLine(s(R.string.longtask_report_error_heading))
             appendLine()
             appendLine("```")
-            appendLine(e)
+            appendLine(err)
             appendLine("```")
             appendLine()
         }
         if (record.todoSnapshot.isNotEmpty()) {
-            appendLine("## Todo 终态快照")
+            appendLine(s(R.string.longtask_report_todo_heading))
             appendLine()
             record.todoSnapshot.forEach { appendLine("- $it") }
             appendLine()
         }
         if (record.filesTouched.isNotEmpty()) {
-            appendLine("## 改动文件（${record.filesTouched.size}）")
+            appendLine(f(R.string.longtask_report_files_heading_fmt, record.filesTouched.size))
             appendLine()
             record.filesTouched.forEach { appendLine("- `$it`") }
             appendLine()
         }
         if (record.toolsUsed.isNotEmpty()) {
-            appendLine("## 工具用量")
+            appendLine(s(R.string.longtask_report_tools_heading))
             appendLine()
-            appendLine("| 工具 | 调用次数 |")
+            appendLine(s(R.string.longtask_report_tools_table_header))
             appendLine("| --- | --- |")
             record.toolsUsed.entries
                 .sortedByDescending { it.value }
@@ -165,21 +181,29 @@ object LongTaskExporter {
             appendLine()
         }
         if (record.checkpoints.isNotEmpty()) {
-            appendLine("## 检查点（${record.checkpoints.size}）")
+            appendLine(f(R.string.longtask_report_checkpoints_heading_fmt, record.checkpoints.size))
             appendLine()
             record.checkpoints.forEach { cp ->
-                appendLine("- `${cp.id}` @ 迭代 ${cp.atIteration} · ${reportTimeFmt.format(Date(cp.timestamp))}" +
-                    "（工具 ${cp.toolCallCount} 次 / 文件 ${cp.filesTouchedCount} 个）")
+                appendLine(
+                    f(
+                        R.string.longtask_report_checkpoint_fmt,
+                        cp.id,
+                        cp.atIteration,
+                        reportTimeFmt.format(Date(cp.timestamp)),
+                        cp.toolCallCount,
+                        cp.filesTouchedCount
+                    )
+                )
             }
             appendLine()
         }
     }
 
-    private fun statusLabel(status: LongTaskStatus): String = when (status) {
-        LongTaskStatus.RUNNING -> "运行中"
-        LongTaskStatus.COMPLETED -> "已完成"
-        LongTaskStatus.ABORTED -> "已中止"
-        LongTaskStatus.FAILED -> "失败"
+    private fun statusLabel(lang: LanguageManager, status: LongTaskStatus): String = when (status) {
+        LongTaskStatus.RUNNING -> lang.getString(R.string.longtask_report_status_running)
+        LongTaskStatus.COMPLETED -> lang.getString(R.string.longtask_report_status_completed)
+        LongTaskStatus.ABORTED -> lang.getString(R.string.longtask_report_status_aborted)
+        LongTaskStatus.FAILED -> lang.getString(R.string.longtask_report_status_failed)
     }
 
     private fun formatDuration(ms: Long): String {
