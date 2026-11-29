@@ -83,7 +83,6 @@ import com.apex.agent.core.tools.ToolEnvironmentState
 import com.apex.agent.core.tools.ToolExecutorBuilder
 import com.apex.agent.core.tools.ToolRateLimiter
 import com.apex.agent.core.tools.ToolTraceRecorder
-import com.apex.agent.core.tools.builtin.JsonTransformTool
 import com.apex.agent.core.tools.builtin.ShortcutDefineTool
 import com.apex.agent.core.tools.builtin.ShortcutListTool
 import com.apex.agent.core.tools.builtin.ShortcutRunTool
@@ -1144,14 +1143,15 @@ object ToolModule {
         registry.register(SafeAgentTool(ShortcutRunTool(shortcutRegistry, mainExecutor, registry)))
 
         return registry
-        // 总计：44 基础 + 15 v2 + 3 MCP + 2 T73 + 1 T75 + 1 P83 环境闭环 +
-        // 4 T76 + 5 Skill 管理 + 3 v3 新工具（wait/JsonTransformLegacy/VersionCompare）+
-        // 4 v3 编排工具（ToolBatchRun + ShortcutDefine/list/run）+
+        // 总计：44 基础 + 6 v2 + 3 MCP + 2 T73 + 1 T75 + 1 P83 环境闭环 +
+        // 4 T76 + 5 Skill 管理 + 2 v3 新工具（wait/VersionCompare；#589 删除
+        // JsonTransformLegacy）+ 4 v3 编排工具（ToolBatchRun + ShortcutDefine/list/run）+
         // N 已启用技能 composite + 9 GitHub（无条件注册，未连接时返回明确错误引导）+
         // 2 消息连接器（ConnectorList / ConnectorSendMessage：微信/飞书/Telegram）+
         // 4 金库工具（VaultList/save/paste/delete：#167 加密剪切板金库，Agent 只见标签不见明文）+
-        // v5（#171+#172）：4 合并工具（time/random/regex/json，旧 10 个 id 转 legacy alias
-        // 仍注册不下发）+ 3 上下文回顾（ContextRecap/ContextSearch/SessionStats）+
+        // v5（#171+#172+#589）：4 合并工具（time/random/regex/json；#171 合并的
+        // 10 个旧工具类已随 #589 删除，旧 snake_case id 经 ToolIdAliases 归一）+
+        // 3 上下文回顾（ContextRecap/ContextSearch/SessionStats）+
         // 9 高级设备（torch/vibrate/BatteryStatus/NetworkInfo/TtsSpeak/ShareContent/
         // DeepLink/ImageInfo/ImageConvert）。
         // 插件注册：PluginManager 加载插件后动态注册（同 id REPLACE 覆盖内置注册；

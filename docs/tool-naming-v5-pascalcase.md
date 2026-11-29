@@ -15,7 +15,7 @@
 | 合成子代理工具 | `task` | `Task` |
 | 技能 id | `ab-test-verdict` | `AbTestVerdict` |
 | MCP 服务器名 / 分类键 | `server-github` / `web-search` | `ServerGithub` / `WebSearch` |
-| 旧 API 遗留别名 | `terminal_exec` / `get_time` | `TerminalExecLegacy` / `GetTimeLegacy` |
+| 旧 API 遗留别名 | `terminal_exec` | `TerminalExecLegacy`（#589 后仅剩 4 个 Terminal*Legacy；`get_time` 等其余旧名直接归一到 `Time`/`Json` 等现役 id） |
 
 - 单词也首字母大写（`time` → `Time`、`fetch` → `Fetch`）：用户选定 PascalCase 后
   单复数风格统一，避免 `Read` 与 `time` 混排。

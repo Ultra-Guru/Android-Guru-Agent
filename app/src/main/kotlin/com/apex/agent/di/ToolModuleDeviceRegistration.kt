@@ -12,7 +12,6 @@ import com.apex.agent.core.tools.builtin.AppUninstallTool
 import com.apex.agent.core.tools.builtin.ClipboardTool
 import com.apex.agent.core.tools.builtin.DeviceInfoTool
 import com.apex.agent.core.tools.builtin.GetLocationTool
-import com.apex.agent.core.tools.builtin.GetTimeTool
 import com.apex.agent.core.tools.builtin.InputTextTool
 import com.apex.agent.core.tools.builtin.LogcatTool
 import com.apex.agent.core.tools.builtin.MediaControlTool
@@ -31,7 +30,7 @@ import com.apex.agent.platform.privilege.PrivilegeManager
  * # Device Tools — Tool Registration（原 ToolModule §5–§8）
  *
  * 自 [ToolModule.provideToolRegistry] 提取的设备类工具注册段（应用管理 /
- * 系统控制 / UI 操作 / 传感器，19 个工具），与既有
+ * 系统控制 / UI 操作 / 传感器，18 个工具；#589 删除 GetTimeLegacy 后），与既有
  * [ToolModuleJvmToolsRegistration] / [ToolModuleRegistrySections] /
  * [ToolModuleV5Registration] / [ToolModuleAppControlRegistration] 同款
  * SRP 拆分模式 —— 主注册文件贴近 1200 行预算（[scripts/check_file_size.sh]
@@ -65,14 +64,16 @@ internal fun registerDeviceTools(
     registry.register(SafeAgentTool(AppForceStopTool(shellExec, deviceOpsPort)))
     registry.register(SafeAgentTool(AppInfoTool(shellExec)))
 
-    // ═══ 6. 系统控制 (6) ═══
+    // ═══ 6. 系统控制 (5) ═══
+    // #589：GetTimeLegacy（GetTimeTool）已随类删除 —— 合并入口 Time
+    // （op=now）是唯一时间入口（旧 snake_case id get_time 经 ToolIdAliases
+    // 归一到 Time）。
     registry.register(SafeAgentTool(DeviceInfoTool(shellExec)))
     registry.register(SafeAgentTool(SettingsTool(shellExec)))
     registry.register(SafeAgentTool(MediaControlTool(shellExec)))
     // #854：剪贴板工具接门禁（默认关 → 结构化拒绝 CLIPBOARD_ACCESS_DISABLED；
     // 与 apexctl 桥 / TerminalBridge call clipboard 同一道门）。
     registry.register(SafeAgentTool(ClipboardTool(shellExec, gate = clipboardBridgeEnabled)))
-    registry.register(SafeAgentTool(GetTimeTool()))
     registry.register(SafeAgentTool(LogcatTool(shellExec)))
 
     // ═══ 7. UI 操作 (5, 优先 AccessibilityService 语义交互) ═══

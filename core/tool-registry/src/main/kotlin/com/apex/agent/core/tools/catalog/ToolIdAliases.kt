@@ -161,11 +161,13 @@ object ToolIdAliases {
 
         "copy_move_file" to "CopyMoveFile",
 
-        "cron_next" to "CronNextLegacy",
+        // #589：四族合并的 10 个旧工具类已删除，它们的 snake_case 旧名直接归一到
+        // 合并入口（不再经已删除的 *Legacy 中转 id）。
+        "cron_next" to "Time",
 
         "csv_query" to "CsvQuery",
 
-        "datetime" to "DatetimeLegacy",
+        "datetime" to "Time",
 
         "deep_link" to "DeepLink",
 
@@ -173,7 +175,7 @@ object ToolIdAliases {
 
         "download_file" to "DownloadFile",
 
-        "duration_convert" to "DurationConvertLegacy",
+        "duration_convert" to "Time",
 
         "edit_file" to "Edit",
 
@@ -187,7 +189,7 @@ object ToolIdAliases {
 
         "get_set_settings" to "GetSetSettings",
 
-        "get_time" to "GetTimeLegacy",
+        "get_time" to "Time",
 
         "github_create_issue" to "GithubCreateIssue",
 
@@ -221,9 +223,9 @@ object ToolIdAliases {
 
         "json" to "Json",
 
-        "json_path" to "JsonPathLegacy",
+        "json_path" to "Json",
 
-        "json_transform" to "JsonTransformLegacy",
+        "json_transform" to "Json",
 
         "list_files" to "ListFiles",
 
@@ -251,15 +253,15 @@ object ToolIdAliases {
 
         "random" to "Random",
 
-        "random_generate" to "RandomGenerateLegacy",
+        "random_generate" to "Random",
 
         "read_file" to "Read",
 
         "regex" to "Regex",
 
-        "regex_extract" to "RegexExtractLegacy",
+        "regex_extract" to "Regex",
 
-        "regex_replace" to "RegexReplaceLegacy",
+        "regex_replace" to "Regex",
 
         "screenshot" to "Screenshot",
 
@@ -373,7 +375,7 @@ object ToolIdAliases {
 
         "unit_convert" to "UnitConvert",
 
-        "uuid_generate" to "UuidGenerateLegacy",
+        "uuid_generate" to "Random",
 
         "vault_delete" to "VaultDelete",
 

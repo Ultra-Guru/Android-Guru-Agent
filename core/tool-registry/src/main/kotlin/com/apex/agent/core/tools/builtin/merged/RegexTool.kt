@@ -18,7 +18,8 @@ import kotlinx.serialization.json.put
  * `regex` — 正则五合一工具（#171 四族合并）。
  *
  * 合并自 `RegexExtractLegacy` 与 `RegexReplaceLegacy`（#171），并补齐模型高频要的
- * test / match_all / split。旧工具保留注册；旧 id 进 LEGACY_ALIAS_IDS。
+ * test / match_all / split。旧工具类已随 #589 删除；旧 snake_case id 经
+ * ToolIdAliases 归一到本入口。
  *
  * Why: 正则抽取/替换此前是两个独立工具 + shell `grep` 一条旁路（命令门
  * 往返）。合并后一个 schema 覆盖"测试/抽取/替换/全量匹配/切分"，且各操作

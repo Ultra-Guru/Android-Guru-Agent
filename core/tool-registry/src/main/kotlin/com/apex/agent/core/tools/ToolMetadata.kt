@@ -203,7 +203,7 @@ data class ToolMetadata(
 
     /**
      * Compact one-line summary used in logs and the usage report:
-     * `JsonPathLegacy [UTILITY/低] tags: json,query`
+     * `Json [UTILITY/低] tags: json,query,transform,validate,format,jsonpath`
      */
     fun summary(): String = buildString {
         append(id)
@@ -328,7 +328,7 @@ data class ToolMetadata(
             id.startsWith("Tts") || id.startsWith("Torch") ||
                 id.startsWith("Vibrate") || id.startsWith("Battery") ||
                 id.startsWith("Network") || id.startsWith("Share") ||
-                id.startsWith("Clipboard") || id.startsWith("GetTimeLegacy") ||
+                id.startsWith("Clipboard") ||
                 id.startsWith("Logcat") || id.startsWith("Screenshot") -> ToolCategory.SYSTEM
 
             // v5：联系人 / 短信 / 日历 / 闹钟 / 通知 —— 设备级系统交互。
@@ -418,7 +418,7 @@ data class ToolMetadata(
             }
         }
 
-        /** Fluent metadata construction: `meta("JsonPathLegacy") { tag("json") }`. */
+        /** Fluent metadata construction: `meta("Json") { tag("json") }`. */
         @JvmStatic
         fun meta(id: String, block: Builder.() -> Unit): ToolMetadata =
             Builder(id).apply(block).build()

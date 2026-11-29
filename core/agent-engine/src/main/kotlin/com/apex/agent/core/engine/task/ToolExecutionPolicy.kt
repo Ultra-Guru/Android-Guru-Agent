@@ -63,7 +63,6 @@ class ToolExecutionPolicy {
             // ═══ Shell / 系统（高危透传）═══
             put("ShellExecute", ToolIdempotencyClass.UNKNOWN)        // 任意命令：行为不可判定
             put("GetDeviceInfo", ToolIdempotencyClass.READ_ONLY)
-            put("GetTimeLegacy", ToolIdempotencyClass.READ_ONLY)
             // #171/#172：合并工具（纯函数）/ 上下文回顾三件套（会话只读视图）
             // / 图片元信息 —— 重放无副作用。
             put("Time", ToolIdempotencyClass.READ_ONLY)

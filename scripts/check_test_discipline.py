@@ -39,7 +39,7 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # ── 棘轮基线（issue #276：只降不升；清理后 --update-baseline 重钉）──────────
-BASELINE_RUN_BLOCKING = 713
+BASELINE_RUN_BLOCKING = 711
 BASELINE_THREAD_SLEEP = 33
 
 RUN_BLOCKING_RE = re.compile(r"\brunBlocking\b")

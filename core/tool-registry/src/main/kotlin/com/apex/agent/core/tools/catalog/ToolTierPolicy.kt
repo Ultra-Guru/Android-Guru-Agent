@@ -31,13 +31,11 @@ object ToolTierPolicy {
         "TerminalExecLegacy", "TerminalSendLegacy", "TerminalReadLegacy",
         // #585：TerminalSignalLegacy / TerminalCloseLegacy 已随未注册的
         // LegacySignalTool / LegacyCloseTool 类删除（id 无处可解析，无需别名）。
-        "TerminalListLegacy",
-        // #171 四族合并：旧工具 id 降为 legacy alias（类保留注册，向后兼容
-        // 既有会话/技能；不再随请求下发，模型一律用合并后的新入口）。
-        "GetTimeLegacy", "DatetimeLegacy", "CronNextLegacy", "DurationConvertLegacy",
-        "UuidGenerateLegacy", "RandomGenerateLegacy",
-        "RegexExtractLegacy", "RegexReplaceLegacy",
-        "JsonPathLegacy", "JsonTransformLegacy"
+        // #589：#171 四族合并的 10 个旧工具类（GetTime/Datetime/CronNext/
+        // DurationConvert/UuidGenerate/RandomGenerate/RegexExtract/RegexReplace/
+        // JsonPath/JsonTransform Legacy）已随类删除（id 无处可解析，无需别名）；
+        // 旧 snake_case id 由 ToolIdAliases 直接归一到合并入口 Time/Random/Regex/Json。
+        "TerminalListLegacy"
     )
 
     /**

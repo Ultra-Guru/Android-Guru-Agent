@@ -8,9 +8,10 @@ package com.apex.agent.plugin.api
  * 硬拷贝漂移（此前宿主侧从不消费 minHostVersion，插件侧散落硬编码 action
  * 字符串，本文件整体是死代码——现已激活为契约单一事实源）。
  *
- * 版本演进纪律：HOST_API_VERSION 只增不减（语义化主版本），插件用
- * [PluginMetadata.minHostVersion] 声明其所需的最低宿主 API 版本；宿主在
- * 注册插件工具前比对（PluginManager），不满足则拒绝注册并日志引导。
+ * 版本演进纪律：HOST_API_VERSION 只增不减（语义化主版本）；插件在元数据里
+ * 用 minHostVersion 声明其所需的最低宿主 API 版本（APK 插件 getMetadataJson /
+ * 功能性插件 manifest.json）；宿主在注册插件工具前比对（PluginManager /
+ * FunctionalPluginStore），不满足则拒绝注册并日志引导。
  */
 object PluginContract {
 
@@ -78,30 +79,8 @@ object PluginContract {
     val FUNCTIONAL_ID_PATTERN: Regex = Regex("^[a-z0-9]+(\\.[a-z0-9-]+)+$")
 }
 
-/**
- * 插件契约：所有插件APK必须实现的接口
- * 通过AIDL暴露给主APK
- */
-interface ApexPluginService {
-    fun getMetadata(): PluginMetadata
-    fun getTools(): List<PluginToolDescriptor>
-    suspend fun executeTool(toolId: String, arguments: String): String
-    fun onActivate()
-    fun onDeactivate()
-}
-
-data class PluginMetadata(
-    val id: String,
-    val name: String,
-    val version: Int,
-    val versionName: String,
-    val minHostVersion: Int,
-    val description: String
-)
-
-data class PluginToolDescriptor(
-    val id: String,
-    val name: String,
-    val description: String,
-    val parametersSchema: String
-)
+// #801：ApexPluginService 接口与仅被它引用的 PluginMetadata /
+// PluginToolDescriptor 已删除 —— suspend executeTool 的形状无法走 AIDL，
+// 全仓零活引用（真实契约是 AIDL [IApexPlugin]：getMetadataJson /
+// getToolsJson / executeTool 全部走 JSON 字符串；minHostVersion 等元数据
+// 字段由 getMetadataJson 的 JSON 形状承载）。
