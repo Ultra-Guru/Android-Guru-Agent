@@ -329,24 +329,19 @@ internal fun ProfileEditDialog(
 /** 维度徽章（五维各配色，视觉沿用类别徽章口径）。 */
 @Composable
 private fun ProfileAspectBadge(aspect: ProfileAspect) {
-    val (labelRes, color) = when (aspect) {
-        ProfileAspect.TECH_STACK ->
-            R.string.memory_profile_aspect_tech_stack to MaterialTheme.colorScheme.primary
-        ProfileAspect.CODING_STYLE ->
-            R.string.memory_profile_aspect_coding_style to MaterialTheme.colorScheme.secondary
-        ProfileAspect.PREFERENCES ->
-            R.string.memory_profile_aspect_preferences to MaterialTheme.colorScheme.tertiary
-        ProfileAspect.DOMAINS ->
-            R.string.memory_profile_aspect_domains to MaterialTheme.colorScheme.primary
-        ProfileAspect.HABITS ->
-            R.string.memory_profile_aspect_habits to MaterialTheme.colorScheme.secondary
+    val color = when (aspect) {
+        ProfileAspect.TECH_STACK -> MaterialTheme.colorScheme.primary
+        ProfileAspect.CODING_STYLE -> MaterialTheme.colorScheme.secondary
+        ProfileAspect.PREFERENCES -> MaterialTheme.colorScheme.tertiary
+        ProfileAspect.DOMAINS -> MaterialTheme.colorScheme.primary
+        ProfileAspect.HABITS -> MaterialTheme.colorScheme.secondary
     }
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = color.copy(alpha = 0.14f)
     ) {
         Text(
-            stringResource(labelRes),
+            stringResource(profileAspectLabelRes(aspect)),
             style = MaterialTheme.typography.labelSmall,
             color = color,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -354,17 +349,22 @@ private fun ProfileAspectBadge(aspect: ProfileAspect) {
     }
 }
 
+/**
+ * 维度 → 标签资源（非 Compose 消费方共用：记忆页徽标/标题 + #776 编码会话
+ * 注入段取词 —— 语言切换一致性同源）。
+ */
+internal fun profileAspectLabelRes(aspect: ProfileAspect): Int = when (aspect) {
+    ProfileAspect.TECH_STACK -> R.string.memory_profile_aspect_tech_stack
+    ProfileAspect.CODING_STYLE -> R.string.memory_profile_aspect_coding_style
+    ProfileAspect.PREFERENCES -> R.string.memory_profile_aspect_preferences
+    ProfileAspect.DOMAINS -> R.string.memory_profile_aspect_domains
+    ProfileAspect.HABITS -> R.string.memory_profile_aspect_habits
+}
+
 /** 维度标题（与徽章同源同词 —— 语言切换一致性）。 */
 @Composable
-internal fun profileAspectLabel(aspect: ProfileAspect): String = stringResource(
-    when (aspect) {
-        ProfileAspect.TECH_STACK -> R.string.memory_profile_aspect_tech_stack
-        ProfileAspect.CODING_STYLE -> R.string.memory_profile_aspect_coding_style
-        ProfileAspect.PREFERENCES -> R.string.memory_profile_aspect_preferences
-        ProfileAspect.DOMAINS -> R.string.memory_profile_aspect_domains
-        ProfileAspect.HABITS -> R.string.memory_profile_aspect_habits
-    }
-)
+internal fun profileAspectLabel(aspect: ProfileAspect): String =
+    stringResource(profileAspectLabelRes(aspect))
 
 /** 来源标签（蒸馏 / 手动）。 */
 @Composable

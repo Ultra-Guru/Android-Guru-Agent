@@ -45,7 +45,13 @@ internal fun CodeViewModel.exportCodeHistoryEntryMarkdown(context: Context, entr
                 appendSystemMessage(languageManager.getString(R.string.code_history_export_not_found))
                 return@launch
             }
-            val markdown = buildCodeHistoryMarkdown(entry, snapshot)
+            val markdown = buildCodeHistoryMarkdown(
+                entry,
+                snapshot,
+                // #776：元信息行模板随应用语言（语言切换后导出报告即对应语言）。
+                metaLineFmt = languageManager.getString(R.string.code_history_meta_line_fmt),
+                lastActiveFileFmt = languageManager.getString(R.string.code_history_last_active_fmt)
+            )
             val dir = File(appContext.cacheDir, "exports").apply { mkdirs() }
             val file = File(dir, "code-history-${entry.id.take(8)}-${System.currentTimeMillis()}.md")
             file.writeText(markdown, Charsets.UTF_8)
@@ -69,7 +75,7 @@ internal fun CodeViewModel.exportCodeHistoryEntryMarkdown(context: Context, entr
             AppLogger.instance.warn(
                 category = LogCategory.UI,
                 source = "CodeHistoryExport",
-                message = "历史会话导出失败（${entry.id}）：${it.message}"
+                message = "code history export failed (${entry.id}): ${it.message}"
             )
             appendSystemMessage(languageManager.getString(R.string.code_history_export_failed))
         }
@@ -82,16 +88,28 @@ internal fun CodeViewModel.exportCodeHistoryEntryMarkdown(context: Context, entr
  * 结构对齐 Agent 屏 buildSessionMarkdown 的既定口径：标题 + 元信息行 +
  * 逐角色正文 + 落款。工具条目渲染为「名称 + 成败 + 耗时」头行 + 代码围栏，
  * 与 Coding 时间轴胶囊的摘要密度一致（导出读者不看 UI 也能还原执行过程）。
+ *
+ * #776：元信息行模板由调用方按当前语言解析后传入（[metaLineFmt]：
+ * %1$s = 时间、%2$d = 消息数；[lastActiveFileFmt]：%1$s = 最近编辑文件）。
  */
 internal fun buildCodeHistoryMarkdown(
     entry: CodeHistoryEntry,
-    snapshot: CodeSessionSnapshot
+    snapshot: CodeSessionSnapshot,
+    metaLineFmt: String,
+    lastActiveFileFmt: String
 ): String = buildString {
     val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
     appendLine("# ${entry.title.ifBlank { entry.id }}")
     appendLine()
-    appendLine("> ${dateFmt.format(Date(entry.updatedAt))} · ${snapshot.messages.size} 条消息" +
-        (snapshot.lastActiveFile?.takeIf { it.isNotBlank() }?.let { " · 最近编辑 $it" } ?: ""))
+    appendLine(
+        java.util.Locale.US.format(
+            metaLineFmt,
+            dateFmt.format(Date(entry.updatedAt)),
+            snapshot.messages.size
+        ) +
+            (snapshot.lastActiveFile?.takeIf { it.isNotBlank() }
+                ?.let { java.util.Locale.US.format(lastActiveFileFmt, it) } ?: "")
+    )
     appendLine()
     snapshot.messages.forEach { m ->
         when (m.role.uppercase()) {

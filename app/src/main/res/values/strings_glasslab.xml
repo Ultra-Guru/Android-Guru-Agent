@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glass Lab bilingual strings (English default) — Issue #775: collect the copy that was
+     still written inline in Chinese in the lab screens. Keys live here only; the Chinese
+     mirror lives in values-zh/strings_glasslab.xml. Earlier Glass Lab keys (dark bar,
+     side-by-side bench, recipe exporter) stay in strings_ui.xml. -->
+<resources>
+    <!-- GlassLabScreen.kt -->
+    <string name="glasslab_mode_night">Night mode</string>
+    <string name="glasslab_mode_day">Day mode</string>
+    <string name="glasslab_switcher_note">Each lab forces its own light or dark theme regardless of system settings — night verifies glowing glass on a dark base, day verifies frosted-white refinements.</string>
+    <string name="glasslab_title">Glass Lab · Liquid Glass</string>
+    <string name="glasslab_header_subtitle_night">Night lab: luminous glass on a near-black base — brightened tint frost plus primary infusion; drifting color blobs prove live sampling. The terminal and page background are not glass and never pretend to be.</string>
+    <string name="glasslab_header_subtitle_day">Day lab: milky frosted glass on a white base — cool-gray underlay, embossed micro-grid and paired light or shade bands; glass earns its look through translucency and contrast, not gray outlines.</string>
+    <string name="glasslab_zone_title">Backdrop live sampling</string>
+    <string name="glasslab_zone_hint_night">Drag the glass chip across the grid, text and color blobs — the view inside the glass must change live</string>
+    <string name="glasslab_zone_hint_day">Drag the glass chip across the fine grid, text and pastel blobs — the scene under the frosted glass must change live</string>
+    <string name="glasslab_zone_button">Glass button</string>
+    <string name="glasslab_badge_gpu">RenderEffect GPU blur (API 31+)</string>
+    <string name="glasslab_badge_frosted">API %1$d · Frosted fallback</string>
+    <string name="glasslab_zone_badge_night">Night sampling zone</string>
+    <string name="glasslab_zone_badge_day">Day sampling zone</string>
+    <string name="glasslab_chip_drag">Drag me · double-tap to reset</string>
+
+    <!-- GlassLabSamples.kt -->
+    <string name="glasslab_samples_title">Sample Gallery</string>
+    <string name="glasslab_samples_hint">A shelf of liquid-glass material specimens — lab acceptance only, never shipped in real UIs; promote to production components once approved</string>
+    <string name="glasslab_specimen_01_title">Specimen 01 · Material recipes</string>
+    <string name="glasslab_specimen_01_hint">Six recipes × live sampling — the drawer liner is a dedicated sampling source (its own LayerBackdrop); press a specimen to feel the material</string>
+    <string name="glasslab_recipe_crystal">Crystal clear</string>
+    <string name="glasslab_recipe_frosted_milk">Frosted milk</string>
+    <string name="glasslab_recipe_tinted">Primary tinted</string>
+    <string name="glasslab_recipe_obsidian">Obsidian black</string>
+    <string name="glasslab_recipe_veil">Misty veil</string>
+    <string name="glasslab_recipe_laminated">Laminated</string>
+    <string name="glasslab_laminated_depth_note">offset · layered depth</string>
+    <string name="glasslab_specimen_02_title">Specimen 02 · Edge study</string>
+    <string name="glasslab_specimen_02_hint">Same Frosted base × four edge treatments — thickness reads mostly from lit edges, not blur itself</string>
+    <string name="glasslab_edge_none">No edge</string>
+    <string name="glasslab_edge_hairline">Hairline 1dp</string>
+    <string name="glasslab_edge_gradient">Gradient stroke</string>
+    <string name="glasslab_edge_glow">Outer glow</string>
+    <string name="glasslab_edge_tag_none">outline=luminance diff</string>
+    <string name="glasslab_edge_tag_hairline">hairline α%1$s</string>
+    <string name="glasslab_edge_tag_gradient">light top, dark bottom</string>
+    <string name="glasslab_specimen_03_title">Specimen 03 · Reflection streaks</string>
+    <string name="glasslab_specimen_03_hint">A static 15° sheen band (Canvas gradient, no looping animation) — compared against the current top-edge sweep</string>
+    <string name="glasslab_streak_sweep">Top-edge sweep · current</string>
+    <string name="glasslab_streak_sweep_note">vertical 0→45%</string>
+    <string name="glasslab_streak_band">15° streak · proposal</string>
+    <string name="glasslab_streak_band_note">white band α%1$s</string>
+    <string name="glasslab_specimen_04_title">Specimen 04 · Press morph</string>
+    <string name="glasslab_specimen_04_hint">Press: scale 0.96 and the sheen shifts down; release: springy bounce — the jelly-feel check for liquid glass</string>
+    <string name="glasslab_press_morph_cta">Press me · jelly bounce</string>
+    <string name="glasslab_press_morph_name">Press morph · PRESS MORPH</string>
+    <string name="glasslab_press_morph_note">spring bouncy · one-shot</string>
+    <string name="glasslab_specimen_05_title">Specimen 05 · Live vs static</string>
+    <string name="glasslab_specimen_05_hint">Left = kyant0 live sampling (draggable · double-tap to reset) | right = a static block with the same params — watch the grid: real glass blurs, the fake stays sharp</string>
+    <string name="glasslab_fake_chip_label">Fake · static block</string>
+    <string name="glasslab_fake_chip_note">blur=0 · plain mask</string>
+    <string name="glasslab_verdict_note">Read: real glass diffuses the grid · the fake keeps it razor sharp</string>
+    <string name="glasslab_live_chip_label">Real · live sampling</string>
+    <string name="glasslab_live_chip_note">Drag me · double-tap to reset</string>
+
+    <!-- GlassLabEffects.kt -->
+    <string name="glasslab_effects_title">Effects Workshop</string>
+    <string name="glasslab_effects_hint">An expanded shelf of edge-light studies — a steady border beam, twin beams crossing, press ripples, stardust seen through glass, and a brand-color hue orbit</string>
+    <string name="glasslab_fx_border_beam">Border Beam</string>
+    <string name="glasslab_fx_twin_beam">Twin Beam</string>
+    <string name="glasslab_fx_ripple_pool">Ripple Pool</string>
+    <string name="glasslab_fx_stardust">Stardust Veil</string>
+    <string name="glasslab_fx_hue_orbit">Hue Orbit</string>
+    <string name="glasslab_fx_border_beam_title">The light eye glides along the edge at constant speed</string>
+    <string name="glasslab_fx_border_beam_note">An ambient 6.5s lap — geometry stays put while the light travels, long and short edges alike</string>
+    <string name="glasslab_fx_twin_title">Twin beams · running head-on</string>
+    <string name="glasslab_fx_ripple_title">Press anywhere</string>
+    <string name="glasslab_fx_ripple_note">Three staggered rings · event-driven — zero animation cost while idle</string>
+    <string name="glasslab_fx_stardust_title">Stardust rises behind the glass</string>
+    <string name="glasslab_fx_stardust_note">The glass samples the drifting dust live — watch star trails flow through the frost</string>
+    <string name="glasslab_fx_hue_title">Hue orbit · brand-color loop</string>
+    <string name="glasslab_fx_hue_note">The edge light cycles slowly through primary→tertiary→secondary — staying inside the brand palette, never a full-spectrum rainbow</string>
+
+    <!-- GlassLabDynamics.kt -->
+    <string name="glasslab_dynamics_title">Pro Dynamics</string>
+    <string name="glasslab_dynamics_hint">A two-piece motion language within budget — the light eye flows along the edge on events and breathing is the only ambient loop (the mirror sweep retired with the kyant0 migration)</string>
+    <string name="glasslab_dyn_border_beam">Border Beam</string>
+    <string name="glasslab_dyn_border_beam_title">The light eye flows along the edge</string>
+    <string name="glasslab_dyn_border_beam_note">Enter or tap to fire one lap — fixed geometry, light travels the path, constant arc speed, zero seams</string>
+    <string name="glasslab_dyn_breathing">Breathing Glow</string>
+
+    <!-- GlassLabSections.kt -->
+    <string name="glasslab_daylight_title">Daylight refinement · light and shade</string>
+    <string name="glasslab_daylight_hint">Day lab exclusive — frosted-white material × accent tinting × hairline edges; restrained and refined</string>
+    <string name="glasslab_daylight_mint">Mint infusion</string>
+    <string name="glasslab_daylight_amber">Amber infusion</string>
+    <string name="glasslab_daylight_magenta">Magenta infusion</string>
+    <string name="glasslab_daylight_hairline">Hairline edges</string>
+    <string name="glasslab_daylight_hairline_note">The light-scheme edge highlight turns cool gray — a white outline on white is invisible, a 0.5dp hairline keeps the silhouette</string>
+    <string name="glasslab_daylight_summary">Daytime glass is frosted white rather than glowing: the tint is a milky base with a 4% lean toward the primary; specular highlights run ×1.5 to counter the white-base diffusion. The overall look should read lighter and more refined than night.</string>
+    <string name="glasslab_ambient_title">Ambient material A/B</string>
+    <string name="glasslab_ambient_hint">Chat-bubble material: a procedural light band through GPU RenderEffect blur and AGSL lens refraction (API 31 and 33+; lower APIs fall back to Frosted) — a procedural material, not backdrop sampling</string>
+    <string name="glasslab_ambient_caption">Left: Ambient glass — the procedural light band passes GPU blur and lens refraction into a soft glowing frost, so bubbles get a unified material language without backdrop sampling. Right: an opaque M3 ElevatedCard as the solid reference. Text is never blurred: glass only wraps the material layer.</string>
+    <string name="glasslab_ambient_body">Frosted glass gets its feel from light and depth.\nThe quick brown fox jumps.</string>
+    <string name="glasslab_interaction_title">Interaction states</string>
+    <string name="glasslab_interaction_hint">Selected brightens, disabled dims, pressed lights up — the material answers every state instantly</string>
+    <string name="glasslab_interaction_selected">Selected</string>
+    <string name="glasslab_interaction_normal">Normal</string>
+    <string name="glasslab_interaction_disabled">Disabled</string>
+    <string name="glasslab_interaction_button">Glass button · press me</string>
+    <string name="glasslab_interaction_note">See the input below for the focused state — focus drives material brightness</string>
+    <string name="glasslab_tier_title">Glass tier ladder</string>
+    <string name="glasslab_tier_hint">Seven material tiers plus where each lands in real screens — all rendered as Frosted on the page background, no fake backdrop</string>
+    <string name="glasslab_tier_subtle_usage">Glass badges / status chips</string>
+    <string name="glasslab_tier_control_usage">Icon buttons / input fields</string>
+    <string name="glasslab_tier_card_usage">Message / tool / task cards</string>
+    <string name="glasslab_tier_navigation_usage">Drawer navigation items</string>
+    <string name="glasslab_tier_floating_usage">FAB / chat input bar</string>
+    <string name="glasslab_tier_dialog_usage">Glass dialog panels</string>
+    <string name="glasslab_tier_strong_usage">Low-frequency, high-focus scenes (reserved)</string>
+    <string name="glasslab_tools_title">Tool card states</string>
+    <string name="glasslab_tools_hint">Four states drive the tinting — low-saturation infusions instead of loud colors</string>
+    <string name="glasslab_tools_running">Running · adb shell pm list packages</string>
+    <string name="glasslab_tools_completed">Completed · 3.4s · exit 0</string>
+    <string name="glasslab_tools_failed">Failed · permission denied, execution refused</string>
+    <string name="glasslab_tools_waiting">Awaiting confirmation · user approval pending</string>
+    <string name="glasslab_input_title">Input field</string>
+    <string name="glasslab_input_hint">Focus drives glass brightness — the material lights up when focused and settles back on blur</string>
+    <string name="glasslab_input_note">Try focusing the field above — the card highlights and edge brightness rise, then settle when focus leaves.</string>
+    <string name="glasslab_dialog_title">Glass dialog</string>
+    <string name="glasslab_dialog_hint">Dialog panels use the Ambient material (procedural light band through GPU blur + lens); cross-window sampling was removed with the Haze migration</string>
+    <string name="glasslab_dialog_open">Open glass dialog</string>
+    <string name="glasslab_dialog_body">Dialog panels use the Ambient material (procedural light band through GPU blur + lens); cross-window sampling was removed with the Haze migration: a dialog is its own window and cannot sample the main window, so the panel renders a procedural material and never fakes sampling. Content stays sharp — glass only touches the material itself, never the content.</string>
+    <string name="glasslab_dialog_close">Close</string>
+    <string name="glasslab_checklist_title">Honesty checklist · runtime probes</string>
+    <string name="glasslab_checklist_hint">Live probe readings first; unrun probes honestly report NOT RUN — this device is SDK %1$d, currently %2$s (forced theme); the eight G0 acceptance items pass with this checklist plus Gate-0 CI both green</string>
+    <string name="glasslab_check_deltae_note">Sampled-layer two-phase mean ΔE %1$s (alive at threshold ≥ %2$s) — measured by the bench ΔE probe</string>
+    <string name="glasslab_check_deltae_pending">Fill after running the bench ΔE probe (it grabs the GraphicsLayer the glass really samples)</string>
+    <string name="glasslab_check_contrast_note">Night %1$s / day %2$s — worst-case Frosted WCAG (NFR-6 ≥ 4.5:1), composed live by the bench</string>
+    <string name="glasslab_check_blur_fallback">API &lt; 31: Frosted frost fallback, no blur</string>
+    <string name="glasslab_check_lens_ok">AGSL lens refraction and dispersion (API 33+)</string>
+    <string name="glasslab_check_lens_fallback">API &lt; 33: lens is inert, blur + tint only</string>
+    <string name="glasslab_check_ladder_hit">Actual hit %1$s (blur=%2$s lens=%3$s</string>
+    <string name="glasslab_check_power_save">power saver</string>
+    <string name="glasslab_check_reduced_motion">reduced motion</string>
+    <string name="glasslab_check_ladder_close">)</string>
+    <string name="glasslab_check_ladder_pending">Filled after reading SDK / power-saver / motion settings (auto-collected when the lab opens)</string>
+    <string name="glasslab_check_frame_note">Scroll phase %1$s (active/idle P95, budget %2$dms) — measured on FrameClock</string>
+    <string name="glasslab_check_frame_pending">Fill after running the bench frame-time probe</string>
+    <string name="glasslab_check_container_note">Dock bottom-edge pixel scan %1$s — a double bottom edge (DEF-1) goes red</string>
+    <string name="glasslab_check_container_pending">Fill after running the dark-bar container integrity scan</string>
+    <string name="glasslab_check_interaction_note">Programmatic 8-item traversal reachable %1$s (D-2 regression)</string>
+    <string name="glasslab_check_interaction_pending">Fill after running the dark-bar 8-item traversal</string>
+    <string name="glasslab_check_noise_note">The noise channel was removed with the old engine — the kyant0 pipeline has no equivalent</string>
+    <string name="glasslab_check_theme_note">The palette is derived at composition time from MaterialTheme — this page forces %1$s, and the bench shows both states side by side</string>
+    <string name="glasslab_check_crosswindow_note">A dialog is its own window and cannot sample the main-window source — the Ambient panel degrades honestly and refuses to fake it</string>
+</resources>

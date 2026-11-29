@@ -152,6 +152,9 @@ class CyberNeonBallManager @Inject constructor(
     private fun onBallLongPress() {
         mainScope.launch {
             engine.releaseBrowser()
+            // #780 旁路白名单：悬浮球是脱离任何 Compose 树的系统浮窗，此处
+            // 非组合上下文（取不到 LocalFeedbackController），系统 Toast 是
+            // 唯一可达的反馈通道 —— 保留直弹，组合内一律走 FeedbackController。
             android.widget.Toast.makeText(
                 appContext,
                 languageManager.getString(R.string.browser_session_released),

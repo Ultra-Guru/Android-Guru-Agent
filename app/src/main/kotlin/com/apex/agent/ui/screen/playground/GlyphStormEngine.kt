@@ -26,6 +26,10 @@ import kotlin.random.Random
  * 纯 Kotlin 状态机：无 Android / Compose 运行时依赖（geometry 值类
  * 除外），帧推进由 UI 层 withFrameNanos 驱动；确定性随机源可注入。
  * 离开组合即无帧 —— 引擎随之自然冻结（切抽屉/退出页面 = 免费暂停）。
+ *
+ * 目标词表经构造参数注入（词表资源 glyph_storm_words 由 UI 层
+ * stringResource 解析后按 [WORD_LIST_SEPARATOR] 切分传入）—— 引擎不
+ * 持有任何硬编码文案，语言切换只影响注入的词表。
  */
 internal class GlyphStormEngine(
     private val words: List<String>,
@@ -200,7 +204,8 @@ internal class GlyphStormEngine(
         }
     }
 
-    private val currentWord: String get() = words[wordIndex % words.size]
+    /** 当前目标词（绘制层卡槽排布 / 目标字符判定与引擎同源）。 */
+    internal val currentWord: String get() = words[wordIndex % words.size]
 
     // ═══ 生成 ═══
 
@@ -511,13 +516,14 @@ internal class GlyphStormEngine(
     }
 
     internal companion object {
-        internal val WORDS = listOf(
-            "终端", "玻璃", "智能", "推理", "引力", "量子", "风暴",
-            "PRETEXT", "STORM", "AGENT", "TOKEN", "GLASS", "PIXEL", "LOGIC"
-        )
+        /** 目标词表资源（glyph_storm_words）内的词分隔符 —— UI 层按此切分后注入。 */
+        internal const val WORD_LIST_SEPARATOR = " · "
+
+        /** 干扰字符池：拉丁字母 + CJK 满格字（\u5B57=字 · \u7B26=符 · \u96E8=雨 · \u5149=光 · \u4E95=井）。 */
         internal val DEFAULT_DISTRACTORS = listOf(
             'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'K', 'M', 'N',
-            'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z', '字', '符', '雨', '光', '井'
+            'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z',
+            '\u5B57', '\u7B26', '\u96E8', '\u5149', '\u4E95'
         )
 
         internal const val START_LIVES = 3

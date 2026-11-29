@@ -32,10 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.apex.agent.R
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -66,7 +68,8 @@ fun HtmlGameScreen(
     Column(modifier = modifier.fillMaxSize()) {
         GameTopBar(
             title = game.displayName,
-            engineBadge = game.engineBadge,
+            // 徽章兜底文案本地化：数据层只出原始值，展示点解析资源
+            engineBadge = game.engineBadge.ifBlank { stringResource(R.string.playground_html_plugin_badge) },
             onBack = onExit,
             onReload = { reloadTick++ }
         )
@@ -100,7 +103,7 @@ private fun GameTopBar(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "退出游戏",
+                    contentDescription = stringResource(R.string.playground_exit_game),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(22.dp)
                 )
@@ -127,7 +130,7 @@ private fun GameTopBar(
             IconButton(onClick = onReload) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "重载游戏",
+                    contentDescription = stringResource(R.string.playground_reload_game),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )

@@ -1,6 +1,7 @@
 package com.apex.agent.ui.screen.glass
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -40,9 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.apex.agent.R
 import com.apex.agent.ui.glass.AgentBubbleGlass
 import com.apex.agent.ui.glass.GlassBadge
 import com.apex.agent.ui.glass.GlassButton
@@ -120,8 +123,8 @@ internal fun DaylightRefinementSection() {
     val scheme = MaterialTheme.colorScheme
 
     SectionHeader(
-        title = "日间精修 · 光影细节",
-        hint = "白天实验室独有 —— 白霜材质 × 强调色浸染 × 发丝边缘，克制而精致"
+        title = stringResource(R.string.glasslab_daylight_title),
+        hint = stringResource(R.string.glasslab_daylight_hint)
     )
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -145,7 +148,7 @@ internal fun DaylightRefinementSection() {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "薄荷浸染",
+                            text = stringResource(R.string.glasslab_daylight_mint),
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurface
@@ -161,7 +164,7 @@ internal fun DaylightRefinementSection() {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "琥珀浸染",
+                            text = stringResource(R.string.glasslab_daylight_amber),
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurface
@@ -177,7 +180,7 @@ internal fun DaylightRefinementSection() {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "品红浸染",
+                            text = stringResource(R.string.glasslab_daylight_magenta),
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurface
@@ -195,14 +198,14 @@ internal fun DaylightRefinementSection() {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "发丝边缘",
+                        text = stringResource(R.string.glasslab_daylight_hairline),
                         style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "浅色分支边缘高光转向冷灰 —— 白底上白描边不可见，0.5dp 发丝线保持轮廓",
+                        text = stringResource(R.string.glasslab_daylight_hairline_note),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -210,8 +213,7 @@ internal fun DaylightRefinementSection() {
             }
             HorizontalHairline()
             Text(
-                text = "白天玻璃是\"白霜\"而非\"发光\"：tint 为乳白底 + 主色 4% 倾向浸染；" +
-                    "镜面高光强度 ×1.5 补偿白底漫射。整体观感应比夜间更轻盈、更精致。",
+                text = stringResource(R.string.glasslab_daylight_summary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -241,9 +243,8 @@ private fun HorizontalHairline() {
  * 文字两卡同样清晰（玻璃只包裹材质层，永不触及内容）。
  * API < 31 左卡诚实降级 Frosted 霜面渐变。跟随实验室主题自动切换。
  *
- * 文案内联说明：res 侧 glasslab_cloudy_* 为旧引擎时代文案（描述 CPU 位图
- * 自体模糊），已与本实现不符 —— 迁移期先在页内以中文直书，
- * 待 res 清理后再行收编。
+ * 文案内联说明：页内文案已全部收编 strings_glasslab.xml（#775 i18n），
+ * 不再以中文直书。
  */
 @Composable
 internal fun AmbientMaterialSection() {
@@ -251,9 +252,8 @@ internal fun AmbientMaterialSection() {
     val bubbleShape = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp)
 
     SectionHeader(
-        title = "Ambient 材质对照",
-        hint = "聊天气泡材质：程序化光带源经 GPU RenderEffect blur + AGSL lens 折射" +
-            "（API 31/33+，低版本 Frosted 霜面降级）—— 程序化材质，非背景采样"
+        title = stringResource(R.string.glasslab_ambient_title),
+        hint = stringResource(R.string.glasslab_ambient_hint)
     )
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -274,9 +274,7 @@ internal fun AmbientMaterialSection() {
         }
     }
     Text(
-        text = "左：Ambient 玻璃 —— 程序化光带经 GPU blur + lens 折射成柔和发光磨砂，" +
-            "气泡无需背景采样即获统一材质语言；右：不透明 M3 ElevatedCard 实心参照。" +
-            "文字永不被模糊：玻璃只作用于材质层。",
+        text = stringResource(R.string.glasslab_ambient_caption),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -295,7 +293,7 @@ private fun AmbientSpecimenBody(tag: String) {
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "磨砂玻璃的质感来自光影纵深。\nThe quick brown fox jumps.",
+            text = stringResource(R.string.glasslab_ambient_body),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -314,8 +312,8 @@ internal fun InteractionSection() {
         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
     }
     SectionHeader(
-        title = "交互状态",
-        hint = "选中提亮 / 禁用降权 / 按压受光 —— 材质对状态即时响应"
+        title = stringResource(R.string.glasslab_interaction_title),
+        hint = stringResource(R.string.glasslab_interaction_hint)
     )
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -324,19 +322,19 @@ internal fun InteractionSection() {
         ) {
             GlassNavigationItem(
                 icon = Icons.Default.SmartToy,
-                label = "选中项 · Selected",
+                label = stringResource(R.string.glasslab_interaction_selected),
                 selected = true,
                 onClick = pressFeedback
             )
             GlassNavigationItem(
                 icon = Icons.Default.Terminal,
-                label = "常态项 · Normal",
+                label = stringResource(R.string.glasslab_interaction_normal),
                 selected = false,
                 onClick = pressFeedback
             )
             GlassNavigationItem(
                 icon = Icons.Default.Build,
-                label = "禁用项 · Disabled",
+                label = stringResource(R.string.glasslab_interaction_disabled),
                 selected = false,
                 enabled = false,
                 onClick = pressFeedback
@@ -347,11 +345,11 @@ internal fun InteractionSection() {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 GlassButton(
-                    text = "玻璃按钮 · 按压我",
+                    text = stringResource(R.string.glasslab_interaction_button),
                     onClick = pressFeedback
                 )
                 Text(
-                    text = "聚焦态见下方输入控件 —— 焦点驱动材质亮度",
+                    text = stringResource(R.string.glasslab_interaction_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -364,22 +362,23 @@ internal fun InteractionSection() {
 //  玻璃档位阶梯
 // ═══════════════════════════════════════════════════════════════
 
-/** 档位 → 业务落点对照（验收人可直接核对真实界面用法）。 */
-private val TierUsageNotes: Map<GlassTier, String> = mapOf(
-    GlassTier.Subtle to "玻璃徽标 / 状态 chip",
-    GlassTier.Control to "图标按钮 / 输入控件",
-    GlassTier.Card to "消息卡 / 工具卡 / 任务卡",
-    GlassTier.Navigation to "抽屉导航项",
-    GlassTier.Floating to "FAB / 聊天输入栏",
-    GlassTier.Dialog to "玻璃对话框面板",
-    GlassTier.Strong to "低频高聚焦场景（预留）"
+/** 档位 → 业务落点对照（验收人可直接核对真实界面用法）—— #775 i18n
+ * 模式 a：值改 @StringRes，展示点 stringResource 解析。 */
+private val TierUsageNotes: Map<GlassTier, @StringRes Int> = mapOf(
+    GlassTier.Subtle to R.string.glasslab_tier_subtle_usage,
+    GlassTier.Control to R.string.glasslab_tier_control_usage,
+    GlassTier.Card to R.string.glasslab_tier_card_usage,
+    GlassTier.Navigation to R.string.glasslab_tier_navigation_usage,
+    GlassTier.Floating to R.string.glasslab_tier_floating_usage,
+    GlassTier.Dialog to R.string.glasslab_tier_dialog_usage,
+    GlassTier.Strong to R.string.glasslab_tier_strong_usage
 )
 
 @Composable
 internal fun TierLadderSection() {
     SectionHeader(
-        title = "玻璃档位阶梯",
-        hint = "七档材质强度递进 + 各档真实业务落点 —— 全部为 Frosted 档铺在页面背景上，不冒充 backdrop"
+        title = stringResource(R.string.glasslab_tier_title),
+        hint = stringResource(R.string.glasslab_tier_hint)
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         GlassTierRow(name = "Subtle", style = GlassStyle.Subtle)
@@ -416,7 +415,7 @@ private fun GlassTierRow(name: String, style: GlassStyle) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = TierUsageNotes[style.tier] ?: "",
+                    text = TierUsageNotes[style.tier]?.let { stringResource(it) } ?: "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -439,29 +438,29 @@ private fun GlassTierRow(name: String, style: GlassStyle) {
 @Composable
 internal fun ToolStatesSection() {
     SectionHeader(
-        title = "工具卡状态",
-        hint = "四种状态驱动着色 —— 低饱和浸染，不用强色刷屏"
+        title = stringResource(R.string.glasslab_tools_title),
+        hint = stringResource(R.string.glasslab_tools_hint)
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         GlassToolRow(
             status = GlassToolStatus.RUNNING,
             icon = Icons.Default.PlayArrow,
-            text = "正在执行 · adb shell pm list packages"
+            text = stringResource(R.string.glasslab_tools_running)
         )
         GlassToolRow(
             status = GlassToolStatus.COMPLETED,
             icon = Icons.Default.CheckCircle,
-            text = "已完成 · 3.4s · 退出码 0"
+            text = stringResource(R.string.glasslab_tools_completed)
         )
         GlassToolRow(
             status = GlassToolStatus.FAILED,
             icon = Icons.Default.Error,
-            text = "已失败 · 权限不足，执行被拒绝"
+            text = stringResource(R.string.glasslab_tools_failed)
         )
         GlassToolRow(
             status = GlassToolStatus.WAITING,
             icon = Icons.Default.HourglassEmpty,
-            text = "等待确认 · 用户授权挂起中"
+            text = stringResource(R.string.glasslab_tools_waiting)
         )
     }
 }
@@ -513,8 +512,8 @@ internal fun InputSection() {
     val focused by interaction.collectIsFocusedAsState()
 
     SectionHeader(
-        title = "输入控件",
-        hint = "聚焦驱动玻璃亮度 —— 获得焦点时材质受光上升，失焦回落"
+        title = stringResource(R.string.glasslab_input_title),
+        hint = stringResource(R.string.glasslab_input_hint)
     )
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -534,7 +533,7 @@ internal fun InputSection() {
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = "尝试聚焦上方输入框 —— 玻璃卡片的高光与边缘亮度随之上升，失焦后回落。",
+                text = stringResource(R.string.glasslab_input_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -549,11 +548,11 @@ internal fun InputSection() {
 @Composable
 internal fun DialogSection(onOpen: () -> Unit) {
     SectionHeader(
-        title = "玻璃对话框",
-        hint = "对话框面板为 Ambient 材质（程序化光带经 GPU blur+lens），跨窗口采样已随 Haze 移除"
+        title = stringResource(R.string.glasslab_dialog_title),
+        hint = stringResource(R.string.glasslab_dialog_hint)
     )
     GlassButton(
-        text = "打开玻璃对话框",
+        text = stringResource(R.string.glasslab_dialog_open),
         onClick = onOpen,
         leadingIcon = Icons.AutoMirrored.Filled.OpenInNew,
         accent = MaterialTheme.colorScheme.primary
@@ -570,22 +569,20 @@ internal fun LabGlassDialog(onDismiss: () -> Unit) {
         backdrop = null
     ) {
         Text(
-            text = "玻璃对话框",
+            text = stringResource(R.string.glasslab_dialog_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "对话框面板为 Ambient 材质（程序化光带经 GPU blur+lens），跨窗口采样已随 Haze 移除：" +
-                "Dialog 独立窗口采不到主窗口内容，面板以程序化材质呈现、不冒充采样。" +
-                "面板内容保持清晰 —— 玻璃只作用于材质本身，不冒充内容模糊。",
+            text = stringResource(R.string.glasslab_dialog_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(18.dp))
         GlassButton(
-            text = "关闭",
+            text = stringResource(R.string.glasslab_dialog_close),
             onClick = onDismiss
         )
     }
@@ -622,8 +619,13 @@ internal fun ChecklistSection(mode: GlassLabMode, probeHub: GlassProbeHub) {
         CheckItem(
             name = "Backdrop ΔE",
             status = probeStatus(probeHub.deltaE),
-            note = probeHub.deltaE?.let { "采样层两相位均值 ΔE ${it.value}（阈值 ≥ $DELTA_E_LIVE_THRESHOLD 判活）—— 并排台「ΔE 探针」实测" }
-                ?: "并排台运行「ΔE 探针」后回填（抓玻璃真正采样的 GraphicsLayer）",
+            note = probeHub.deltaE?.let {
+                stringResource(
+                    R.string.glasslab_check_deltae_note,
+                    it.value,
+                    DELTA_E_LIVE_THRESHOLD
+                )
+            } ?: stringResource(R.string.glasslab_check_deltae_pending),
             color = when (probeHub.deltaE?.pass) {
                 true -> pass; false -> fail; null -> notRun
             }
@@ -634,8 +636,11 @@ internal fun ChecklistSection(mode: GlassLabMode, probeHub: GlassProbeHub) {
                 probeHub.contrastNight?.takeIf { it.pass == true }
                     ?: probeHub.contrastDay
             ),
-            note = "夜 ${probeHub.contrastNight?.value ?: "--"} / 日 ${probeHub.contrastDay?.value ?: "--"}" +
-                " —— Frosted 最劣情况 WCAG（NFR-6 ≥ 4.5:1），并排台实时合成",
+            note = stringResource(
+                R.string.glasslab_check_contrast_note,
+                probeHub.contrastNight?.value ?: "--",
+                probeHub.contrastDay?.value ?: "--"
+            ),
             color = when (
                 (probeHub.contrastNight?.pass == true) &&
                     (probeHub.contrastDay?.pass == true)
@@ -647,23 +652,37 @@ internal fun ChecklistSection(mode: GlassLabMode, probeHub: GlassProbeHub) {
         CheckItem(
             name = "Blur",
             status = if (blurOn) "PASS" else "FALLBACK",
-            note = if (blurOn) "RenderEffect GPU 模糊（API 31+）" else "API < 31: Frosted 霜面降级，无 blur",
+            note = if (blurOn) {
+                stringResource(R.string.glasslab_badge_gpu)
+            } else {
+                stringResource(R.string.glasslab_check_blur_fallback)
+            },
             color = if (blurOn) pass else fallback
         ),
         CheckItem(
             name = "Refraction",
             status = if (lensOn) "PASS" else "FALLBACK",
-            note = if (lensOn) "AGSL lens 折射/色散（API 33+）" else "API < 33: lens 不生效，仅 blur + tint",
+            note = if (lensOn) {
+                stringResource(R.string.glasslab_check_lens_ok)
+            } else {
+                stringResource(R.string.glasslab_check_lens_fallback)
+            },
             color = if (lensOn) pass else fallback
         ),
         CheckItem(
             name = "Degradation",
             status = probeHub.ladder?.let { "HIT ${it.renderTier}" } ?: "NOT RUN",
             note = probeHub.ladder?.let { ladder ->
-                "实际命中 ${ladder.renderTier}（blur=${ladder.blurOn} lens=${ladder.lensOn}" +
-                    (if (ladder.powerSave) " · 省电" else "") +
-                    (if (ladder.reducedMotion) " · 减少动效" else "") + "）"
-            } ?: "读 SDK / 省电 / 动效设置后回填（进入实验室自动采集）",
+                stringResource(
+                    R.string.glasslab_check_ladder_hit,
+                    ladder.renderTier,
+                    ladder.blurOn,
+                    ladder.lensOn
+                ) +
+                    (if (ladder.powerSave) " · " + stringResource(R.string.glasslab_check_power_save) else "") +
+                    (if (ladder.reducedMotion) " · " + stringResource(R.string.glasslab_check_reduced_motion) else "") +
+                    stringResource(R.string.glasslab_check_ladder_close)
+            } ?: stringResource(R.string.glasslab_check_ladder_pending),
             color = when (probeHub.ladder?.renderTier) {
                 GlassRenderTier.BACKDROP, GlassRenderTier.AMBIENT -> pass
                 GlassRenderTier.FROSTED, GlassRenderTier.PALE_FLAT -> fallback
@@ -673,8 +692,13 @@ internal fun ChecklistSection(mode: GlassLabMode, probeHub: GlassProbeHub) {
         CheckItem(
             name = "Frame P95",
             status = probeStatus(probeHub.frameP95),
-            note = probeHub.frameP95?.let { "滚动期 ${it.value}（active/idle P95，预算 ${FRAME_BUDGET_MS.toInt()}ms）—— FrameClock 实测" }
-                ?: "并排台运行「帧时间探针」后回填",
+            note = probeHub.frameP95?.let {
+                stringResource(
+                    R.string.glasslab_check_frame_note,
+                    it.value,
+                    FRAME_BUDGET_MS.toInt()
+                )
+            } ?: stringResource(R.string.glasslab_check_frame_pending),
             color = when (probeHub.frameP95?.pass) {
                 true -> pass; false -> fail; null -> notRun
             }
@@ -682,8 +706,9 @@ internal fun ChecklistSection(mode: GlassLabMode, probeHub: GlassProbeHub) {
         CheckItem(
             name = "Container",
             status = probeStatus(probeHub.integrity),
-            note = probeHub.integrity?.let { "Dock 底边像素扫描 ${it.value} —— 双底边（DEF-1）即红" }
-                ?: "Dark 栏运行「容器完整性扫描」后回填",
+            note = probeHub.integrity?.let {
+                stringResource(R.string.glasslab_check_container_note, it.value)
+            } ?: stringResource(R.string.glasslab_check_container_pending),
             color = when (probeHub.integrity?.pass) {
                 true -> pass; false -> fail; null -> notRun
             }
@@ -691,8 +716,9 @@ internal fun ChecklistSection(mode: GlassLabMode, probeHub: GlassProbeHub) {
         CheckItem(
             name = "Interaction",
             status = probeStatus(probeHub.interaction),
-            note = probeHub.interaction?.let { "程序化遍历 8 项可达 ${it.value}（D-2 回归）" }
-                ?: "Dark 栏运行「遍历 8 项」后回填",
+            note = probeHub.interaction?.let {
+                stringResource(R.string.glasslab_check_interaction_note, it.value)
+            } ?: stringResource(R.string.glasslab_check_interaction_pending),
             color = when (probeHub.interaction?.pass) {
                 true -> pass; false -> fail; null -> notRun
             }
@@ -701,27 +727,33 @@ internal fun ChecklistSection(mode: GlassLabMode, probeHub: GlassProbeHub) {
         CheckItem(
             name = "Noise",
             status = "REMOVED",
-            note = "噪声通道已随旧引擎移除 —— kyant0 管线无等效物",
+            note = stringResource(R.string.glasslab_check_noise_note),
             color = fallback
         ),
         CheckItem(
             name = "Dynamic theme",
             status = "PASS",
-            note = "调色板组合期派生自 MaterialTheme —— 本页为强制 ${mode.label}，并排台同屏双态对照",
+            note = stringResource(
+                R.string.glasslab_check_theme_note,
+                stringResource(mode.labelRes)
+            ),
             color = pass
         ),
         CheckItem(
             name = "Cross-window",
             status = "NOT IMPLEMENTED",
-            note = "Dialog 独立窗口采不到主窗口源 —— Ambient 面板降级，拒绝冒充",
+            note = stringResource(R.string.glasslab_check_crosswindow_note),
             color = fail
         )
     )
 
     SectionHeader(
-        title = "诚实验收清单 · 运行时探针",
-        hint = "探针实测优先，未运行如实 NOT RUN —— 本设备 SDK ${Build.VERSION.SDK_INT}，当前 ${mode.label}（强制主题）；" +
-            "八项 G0 验收以本清单 + Gate-0 CI 双绿为准"
+        title = stringResource(R.string.glasslab_checklist_title),
+        hint = stringResource(
+            R.string.glasslab_checklist_hint,
+            Build.VERSION.SDK_INT,
+            stringResource(mode.labelRes)
+        )
     )
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(

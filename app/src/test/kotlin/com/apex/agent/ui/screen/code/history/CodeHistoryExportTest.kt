@@ -9,8 +9,15 @@ import org.junit.Test
 /**
  * [buildCodeHistoryMarkdown] 渲染契约（纯函数）：角色分段、工具条目徽标、
  * 标题回退与元信息行 —— 与 Agent 层 buildSessionMarkdown 同族断言口径。
+ *
+ * #776：元信息行模板由调用方传入 —— 测试用中文同词模板（与生产
+ * values-zh 资源同词，断言口径不变）。
  */
 class CodeHistoryExportTest {
+
+    /** 与 values-zh 同词的模板夹具（占位符与资源键一致）。 */
+    private val metaLineFmt = "> %1$s · %2$d 条消息"
+    private val lastActiveFileFmt = " · 最近编辑 %1$s"
 
     private fun entry(
         id: String = "1000",
@@ -37,7 +44,7 @@ class CodeHistoryExportTest {
             updatedAt = 1_700_000_000_000L
         )
 
-        val md = buildCodeHistoryMarkdown(entry(), snapshot)
+        val md = buildCodeHistoryMarkdown(entry(), snapshot, metaLineFmt, lastActiveFileFmt)
 
         assertTrue("用户段", md.contains("## 🧑 User"))
         assertTrue("助手段", md.contains("## 🤖 Assistant"))
@@ -62,7 +69,7 @@ class CodeHistoryExportTest {
             )
         )
 
-        val md = buildCodeHistoryMarkdown(entry(), snapshot)
+        val md = buildCodeHistoryMarkdown(entry(), snapshot, metaLineFmt, lastActiveFileFmt)
 
         assertTrue("失败徽标", md.contains("**🔧 CodeTest · FAILED**"))
         assertFalse("零耗时不渲染时长段", md.contains("0ms"))
@@ -75,7 +82,9 @@ class CodeHistoryExportTest {
             messages = listOf(StorableCodeMessage("USER", "hello"))
         )
 
-        val md = buildCodeHistoryMarkdown(entry(id = "1730000000000", title = ""), snapshot)
+        val md = buildCodeHistoryMarkdown(
+            entry(id = "1730000000000", title = ""), snapshot, metaLineFmt, lastActiveFileFmt
+        )
 
         assertTrue(md.contains("# 1730000000000"))
     }
@@ -87,7 +96,7 @@ class CodeHistoryExportTest {
             messages = listOf(StorableCodeMessage("WHATEVER", "legacy role"))
         )
 
-        val md = buildCodeHistoryMarkdown(entry(), snapshot)
+        val md = buildCodeHistoryMarkdown(entry(), snapshot, metaLineFmt, lastActiveFileFmt)
 
         assertTrue("未知角色保内容走引用块", md.contains("> legacy role"))
         assertFalse("不误渲染为已知段落", md.contains("## 🤖"))
@@ -100,7 +109,7 @@ class CodeHistoryExportTest {
             messages = listOf(StorableCodeMessage("USER", "hi"))
         )
 
-        val md = buildCodeHistoryMarkdown(entry(), snapshot)
+        val md = buildCodeHistoryMarkdown(entry(), snapshot, metaLineFmt, lastActiveFileFmt)
 
         assertFalse("无最近编辑不渲染该段", md.contains("最近编辑"))
     }

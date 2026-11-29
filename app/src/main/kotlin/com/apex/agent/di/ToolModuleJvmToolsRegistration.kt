@@ -5,7 +5,6 @@ import com.apex.agent.core.tools.builtin.*
 import com.apex.agent.github.tools.*
 import com.apex.agent.platform.terminal.tools.*
 
-import com.apex.agent.core.tools.builtin.JsonTransformTool
 import com.apex.agent.core.tools.builtin.VersionCompareTool
 import com.apex.agent.core.tools.builtin.WaitTool
 import com.apex.agent.core.tools.builtin.context.ContextFetchTool
@@ -27,35 +26,29 @@ import java.io.File
  * 零 Android 依赖的纯 JVM 确定性工具，边界天然清晰，注册内容逐字节原样迁移）。
  */
 
-/** §9：实用工具（v1 两件 + v2 结构化数据/文本/时间 15 件，纯 JVM、离线、确定性）。 */
+/** §9：实用工具（v1 两件 + v2 结构化数据/文本 6 件，纯 JVM、离线、确定性）。 */
 internal fun registerUtilityTools(
     registry: DefaultToolRegistry,
     workspaceDir: File
 ) {
-    // ═══ 9. 实用工具 (2 v1 + 15 v2) ═══
+    // ═══ 9. 实用工具 (2 v1 + 6 v2) ═══
+    // #589：#171 四族合并后的 10 个旧工具类（JsonPathLegacy / RegexExtractLegacy /
+    // RegexReplaceLegacy / datetime / UuidGenerateLegacy / RandomGenerateLegacy /
+    // CronNextLegacy / DurationConvertLegacy / JsonTransformLegacy / GetTimeLegacy）
+    // 已随类删除 —— 操作面全部由合并入口 time / random / regex / json 承接
+    //（旧 snake_case id 经 ToolIdAliases 归一到新入口）。
     registry.register(SafeAgentTool(CalculateTool()))
     registry.register(SafeAgentTool(TextTransformTool()))
-    // ── Tool System v2：结构化数据/文本/时间工具（纯 JVM、离线、确定性）──
-    // JsonPathLegacy（JSONPath 查询）、RegexExtractLegacy / RegexReplaceLegacy（正则抽取/替换）、
-    // TextDiff（Myers diff）、datetime（6 操作）、UuidGenerateLegacy（v4/v7）、
-    // FileHash（流式 md5/sha1/sha256/sha512 + 沙箱）
-    registry.register(SafeAgentTool(JsonPathTool()))
-    registry.register(SafeAgentTool(RegexExtractTool()))
-    registry.register(SafeAgentTool(RegexReplaceTool()))
+    // ── Tool System v2：结构化数据/文本工具（纯 JVM、离线、确定性）──
+    // TextDiff（Myers diff）、FileHash（流式 md5/sha1/sha256/sha512 + 沙箱）
     registry.register(SafeAgentTool(TextDiffTool()))
-    registry.register(SafeAgentTool(DateTimeTool()))
-    registry.register(SafeAgentTool(UuidGenerateTool()))
     registry.register(SafeAgentTool(FileHashTool(workspaceDir)))
     // CsvQuery（RFC4180 查询/过滤/排序）、BaseConvert（2-36 任意进制 + 前缀探测）、
-    // StringDistance（levenshtein/damerau/jaro-winkler）、RandomGenerateLegacy（SecureRandom）
+    // StringDistance（levenshtein/damerau/jaro-winkler）
     registry.register(SafeAgentTool(CsvQueryTool()))
     registry.register(SafeAgentTool(BaseConvertTool()))
     registry.register(SafeAgentTool(StringDistanceTool()))
-    registry.register(SafeAgentTool(RandomGenerateTool()))
-    // CronNextLegacy（Vixie cron 解析/下 N 次/人话解释）、DurationConvertLegacy（人类时长↔秒）、
     // UnitConvert（长度/质量/数据/温度/速度）、XmlExtract（XML 路径抽取 + XXE 防护）
-    registry.register(SafeAgentTool(CronTool()))
-    registry.register(SafeAgentTool(DurationConvertTool()))
     registry.register(SafeAgentTool(UnitConvertTool()))
     registry.register(SafeAgentTool(XmlExtractTool()))
 }
@@ -68,20 +61,19 @@ internal fun registerToolSystemV3V5Tools(
 ) {
     // ═══ 14. Tool System v3 新工具（纯 JVM，零新依赖）═══
     // wait：Anthropic computer-use 语义的有界可取消等待（UI 稳定窗口）；
-    // JsonTransformLegacy：jq 风格七操作数据变换（工具间数据形状对齐）；
     // VersionCompare：SemVer 排序（1.10.0 > 1.9.0，预发布阶梯）。
+    // #589：JsonTransformLegacy 已随类删除（op=transform 由 json 承接）。
     registry.register(SafeAgentTool(WaitTool()))
-    registry.register(SafeAgentTool(JsonTransformTool()))
     registry.register(SafeAgentTool(VersionCompareTool()))
 
-    // ═══ 14b. Tool System v5 —— #171 四族合并（merged 包，旧工具上方保留）═══
-    // time（now/format/parse/add/diff/convert_tz/duration/CronNextLegacy，合并
+    // ═══ 14b. Tool System v5 —— #171 四族合并（merged 包）═══
+    // time（now/format/parse/add/diff/convert_tz/duration/cron，合并
     // GetTimeLegacy+datetime+CronNextLegacy+DurationConvertLegacy）、random（uuid_v4/v7+
     // int/float/string/pick，合并 UuidGenerateLegacy+RandomGenerateLegacy）、
     // regex（test/extract/replace/match_all/split，合并 RegexExtractLegacy+
     // RegexReplaceLegacy）、json（query/transform/validate/format，合并
-    // JsonPathLegacy+JsonTransformLegacy）。旧 id 已进 LEGACY_ALIAS_IDS，不再随请求
-    // 下发；此处注册的是新会话模型看到的唯一入口。
+    // JsonPathLegacy+JsonTransformLegacy）。#589：10 个旧工具类已删除；旧
+    // snake_case id 经 ToolIdAliases 归一到合并入口，模型只见新入口。
     registry.register(SafeAgentTool(TimeTool()))
     registry.register(SafeAgentTool(RandomTool()))
     registry.register(SafeAgentTool(RegexTool()))

@@ -633,6 +633,13 @@ jobs:
         #       CodeNativeBridge 错名事故：编译期无感，运行期 UnsatisfiedLinkError
         #       刷 E 级 logcat 静默回退纯 Kotlin）。此前该模块零测试进 CI ——
         #       符号漂移只有真机 logcat 能暴露，现在源级契约单测就地翻红。
+        #   :platform:code-workspace:test —— #785：工作区管理器契约（原子写 /
+        #       坏索引容错 / 激活恢复 / 导入型只解绑，26 项纯 JVM）。此前该
+        #       模块零测试进 CI —— AGENTS.md「原子写」纪律只能靠 review 守。
+        #   :platform:browser-agent:testDebugUnitTest —— #785：浏览器异步工具
+        #       纯函数契约（策略映射 / DIFF 渲染，与既有 URL guard 测试同源）。
+        #       --write-locks（#791）：同一解析顺带写依赖锁文件（见下方
+        #       Dependency lockfiles bootstrap 步骤；不改变解析行为）。
         run: |
           ./gradlew \
             :app:compileDebugKotlin \
@@ -653,11 +660,14 @@ jobs:
             :plugins:plugin-workflow:testDebugUnitTest \
             :plugin-sdk:plugin-host:testDebugUnitTest \
             :core:code-native:testDebugUnitTest \
+            :platform:code-workspace:test \
+            :platform:browser-agent:testDebugUnitTest \
             --no-daemon \
             -Pkotlin.incremental=false \
             --stacktrace \
             --continue \
             --parallel \
+            --write-locks \
             2>&1 | tee build.log
         continue-on-error: true
 
@@ -668,7 +678,7 @@ jobs:
         run: |
           echo "=== Build Status ==="
           if grep -q "BUILD SUCCESSFUL" build.log; then
-            echo "✅ BUILD SUCCESSFUL — app 编译 + 16 项模块单测 + P70 编译单次通过（#350/#784）"
+            echo "✅ BUILD SUCCESSFUL — app 编译 + 18 项模块单测 + P70 编译单次通过（#350/#784/#785）"
             exit 0
           fi
 
@@ -694,6 +704,8 @@ jobs:
           # #784：对账清单与上方调用同步 —— :platform:mcp-host:test 此前在
           # 调用列表里但对账清单漏了（任务被跳过不会翻红），一并补齐；
           # :plugin-sdk:plugin-host:testDebugUnitTest 为本轮新增门禁。
+          # #785：对账清单新增 :platform:code-workspace:test 与
+          # :platform:browser-agent:testDebugUnitTest —— 与上方调用列表同步。
           for t in :app:testDebugUnitTest :platform:terminal:testDebugUnitTest \
                    :terminal-emulator:testDebugUnitTest :terminal-view:testDebugUnitTest \
                    :core:agent-engine:test :core:llm-adapter:test :core:code-tools:test :core:code-engine:test \
@@ -701,7 +713,9 @@ jobs:
                    :platform:memory-host:testDebugUnitTest \
                    :platform:privilege:testDebugUnitTest :plugins:plugin-workflow:testDebugUnitTest \
                    :plugin-sdk:plugin-host:testDebugUnitTest \
-                   :core:code-native:testDebugUnitTest; do
+                   :core:code-native:testDebugUnitTest \
+                   :platform:code-workspace:test \
+                   :platform:browser-agent:testDebugUnitTest; do
             grep -q "^> Task $t" build.log || MISSING_TESTS="$MISSING_TESTS $t"
           done
           if [ -n "$MISSING_TESTS" ]; then
@@ -754,6 +768,72 @@ jobs:
           echo "⚠️ Unexpected failure — last 30 lines:"
           tail -30 build.log
           exit 1
+
+      - name: Android Lint (baseline enforced)
+        # #798：Android Lint 首进 CI —— minSdk 26 / compileSdk 36 的新 API
+        # 使用、资源、权限声明等维度此前零自动化网（i18n 有自研镜像门禁，
+        # lint 的其余检查面一直靠 code review 肉眼扛）。
+        #
+        # baseline 语义（app/build.gradle.kts lint 块）：
+        #   - app/lint-baseline.xml 在仓库里 → lint 只对「基线之外的新问题」
+        #     翻红（存量问题存档在基线里，修一个基线条目就少一个豁免）；
+        #   - 基线文件缺失 → AGP 自动生成基线并放行本次（bootstrap 态），
+        #     此时**零强制力** —— 从下方 artifact 下载生成的基线提交入库，
+        #     之后的运行才真正强制。基线入库后本步骤对新问题直接红。
+        # 配套：checkReleaseBuilds=false（release 变体 lint 由 release.yml
+        # 的发布构建覆盖；CI 只验 debug 变体的增量问题）。
+        run: |
+          ./gradlew :app:lintDebug \
+            --no-daemon -Pkotlin.incremental=false --stacktrace --continue \
+            2>&1 | tee lint.log
+          if [ ! -f app/lint-baseline.xml ]; then
+            echo "::warning::app/lint-baseline.xml 不在仓库 —— 本次为 bootstrap 生成（已通过）。请下载本 job 的 lint-baseline 工件提交入库，之后 lint 对新问题即翻红。"
+          else
+            echo "✅ Android Lint 通过（baseline 强制：新问题即红）"
+          fi
+
+      - name: Upload Lint baseline + report artifact
+        # baseline 工件 = bootstrap 入库载体（首次生成后由维护者下载提交）；
+        # HTML 报告常备（本地不开 SDK 也能看 lint 全量结果）。
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint
+          path: |
+            app/lint-baseline.xml
+            app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload dependency lockfiles artifact
+        # #791：依赖锁定闭环的入库载体 —— 上方测试调用带 --write-locks，
+        # 各模块 gradle/dependency-locks/ 下的锁文件随构建生成。维护者
+        # 下载本工件提交入库后，全部 Gradle 解析即被锁文件强制（strict）。
+        # 锁文件漂移（依赖升级 / kit 锁 bump 引入新传递依赖）会让解析
+        # 直接红 —— 这是设计内的强制力；恢复流程见 AGENTS.md（重跑本 job
+        # 取新锁文件入库）。
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lockfiles
+          path: '**/gradle/dependency-locks/*.lockfile'
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Compose compiler reports artifact
+        # #867：compose-compiler 稳定性报告 + 重组计量 —— app/build.gradle.kts
+        # 的 composeCompiler 块产出（gradle/compose-stability.conf 声明
+        # app 层不可变模型的稳定性豁免；报告含每个 composable 的重组次数
+        # 与 skippable 判定）。审计重组问题时从这里取报告。
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-compiler-reports
+          path: |
+            app/build/compose_reports/**
+            app/build/compose_metrics/**
+          if-no-files-found: ignore
+          retention-days: 14
 
   build-apk:
     name: Build Debug APK

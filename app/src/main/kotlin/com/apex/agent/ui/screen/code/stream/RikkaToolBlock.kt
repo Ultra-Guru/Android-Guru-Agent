@@ -2,11 +2,6 @@ package com.apex.agent.ui.screen.code.stream
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -109,16 +104,13 @@ internal fun RikkaToolBlock(
     // perf-20261114：State 直传 + graphicsLayer 块内读取 —— 旧实现组合期
     // 取值改 Text 颜色，整个工具块（PartSurface 玻璃栈）随脉冲 60fps 重组；
     // 现仅标题层属性失效，零重组零重测。
-    val titlePulse = rememberInfiniteTransition(label = "rikka-block-pulse")
-        .animateFloat(
-            initialValue = 0.6f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 800, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "rikka-block-pulse-alpha"
-        )
+    // #866：hasLive 才组合无限过渡 —— 收束后折叠块常驻时间轴（三分类
+    // chips 回看），旧无条件过渡让空闲态每帧空转；视觉不变：hasLive
+    // 呼吸（0.6↔1 线性）/ 终态静态 1f 同口径。
+    val titlePulse = rememberLinearBreathAlpha(
+        live = hasLive,
+        label = "rikka-block-pulse"
+    )
 
     // v1.7 部件皮肤：工具聚合块默认 PALE_LIQUID（FR-6）；单层容器（FR-12）。
     PartSurface(
@@ -164,7 +156,8 @@ internal fun RikkaToolBlock(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .graphicsLayer {
-                                alpha = if (hasLive) titlePulse.value else 1f
+                                // idle 分支恒 1f（#866 门控在 rememberLinearBreathAlpha 内）
+                                alpha = titlePulse.value
                             }
                     )
                     Spacer(Modifier.width(8.dp))

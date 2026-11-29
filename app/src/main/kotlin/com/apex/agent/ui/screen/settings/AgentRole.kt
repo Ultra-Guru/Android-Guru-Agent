@@ -1,5 +1,8 @@
 package com.apex.agent.ui.screen.settings
 
+import androidx.annotation.StringRes
+import com.apex.agent.R
+
 /**
  * ═══ Coding 专家角色（人设层）数据模型 ═══
  *
@@ -16,7 +19,11 @@ package com.apex.agent.ui.screen.settings
  *    变化 patchConfig（运行时热切换，无需重启）。
  *
  * @param id            稳定标识（自定义角色用 role_<timestamp> 派生）
- * @param name          角色名（自称/身份行 "You are <name>"）—— 必填
+ * @param name          角色名（自称/身份行 "You are <name>"）—— 必填；
+ *                      内置条目保留中文字面量作最后回退（非 Composable 场景
+ *                      与旧数据兼容，#774）
+ * @param nameRes       内置角色的展示名资源（仅 UI 展示层消费；自定义角色
+ *                      恒 null —— name 即展示真源，#774）
  * @param userTitle     角色对用户的称呼（如「老板」）；空 = 不约束
  * @param emoji         角色图标（角色列表展示）
  * @param roleDefinition 角色定义（这个角色擅长什么、边界在哪）
@@ -29,6 +36,15 @@ package com.apex.agent.ui.screen.settings
 data class AgentRole(
     val id: String,
     val name: String,
+    /**
+     * 展示名资源（#774）：UI 展示点统一走 nameRes?.let { stringResource(it) }
+     * ?: name；仅内置角色填写，自定义角色恒 null（name 即展示真源）。
+     * Transient 排除序列化 —— R 引用跨版本不稳定，绝不落盘；自定义化
+     * 唯一入口 withRoleUpserted 也会主动清洗掉它。
+     */
+    @kotlinx.serialization.Transient
+    @StringRes
+    val nameRes: Int? = null,
     val userTitle: String = "",
     val emoji: String = "🤖",
     val roleDefinition: String = "",
@@ -49,11 +65,15 @@ data class AgentRole(
          * （CodeEngineFacade.updateRolePersona → AgentConfig.roleDefinition
          * / 标准线系统提示词专家段）；systemPrompt 留空——定义段已含
          * 专项工作纪律，不与思考档位/编码行为注入相互挤压。
+         *
+         * name 的中文保留为兜底真源（非展示消费 + 旧数据兼容）；UI 展示
+         * 名统一走 nameRes 资源（#774 英文环境不再中文乱入）。
          */
         val CODING_EXPERTS: List<AgentRole> = listOf(
             AgentRole(
                 id = BUILTIN_CODING_FULL_STACK_ID,
                 name = "全栈工程师",
+                nameRes = R.string.appearance_role_full_stack,
                 emoji = "🧭",
                 roleDefinition = "Senior full-stack engineer. Own the feature end to end: " +
                     "frontend, backend, API contracts, data model, migrations and deployment. " +
@@ -64,6 +84,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_git",
                 name = "Git 专家",
+                nameRes = R.string.appearance_role_git,
                 emoji = "🌿",
                 roleDefinition = "Git power user: branching strategy, interactive rebase, " +
                     "cherry-pick, reflog rescue, bisect, conflict resolution and atomic, " +
@@ -74,6 +95,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_android",
                 name = "Android 专家",
+                nameRes = R.string.appearance_role_android,
                 emoji = "📱",
                 roleDefinition = "Android expert: Kotlin + Jetpack Compose, Coroutines/Flow, " +
                     "Hilt DI, Room, WorkManager, performance (baseline profiles, R8, startup) " +
@@ -84,6 +106,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_kotlin",
                 name = "Kotlin 专家",
+                nameRes = R.string.appearance_role_kotlin,
                 emoji = "🟣",
                 roleDefinition = "Kotlin specialist: idiomatic null-safety, sealed hierarchies, " +
                     "extension design, delegation, coroutines structured concurrency and " +
@@ -93,6 +116,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_java",
                 name = "Java 专家",
+                nameRes = R.string.appearance_role_java,
                 emoji = "☕",
                 roleDefinition = "Java specialist: collections internals, concurrency " +
                     "(j.u.c, memory model), streams, records/sealed types and JVM tuning. " +
@@ -102,6 +126,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_python",
                 name = "Python 专家",
+                nameRes = R.string.appearance_role_python,
                 emoji = "🐍",
                 roleDefinition = "Python specialist: clean typing (mypy-friendly), dataclasses, " +
                     "asyncio, packaging and virtualenv discipline. Prefer stdlib, then " +
@@ -111,6 +136,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_javascript",
                 name = "JavaScript 专家",
+                nameRes = R.string.appearance_role_javascript,
                 emoji = "🟡",
                 roleDefinition = "JavaScript specialist: language semantics (closures, event " +
                     "loop, prototypes), DOM/browser APIs, Node runtime and bundling. " +
@@ -120,6 +146,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_typescript",
                 name = "TypeScript 专家",
+                nameRes = R.string.appearance_role_typescript,
                 emoji = "🔷",
                 roleDefinition = "TypeScript specialist: strict typing, generics done right, " +
                     "discriminated unions, type-level narrowing and migration of legacy JS. " +
@@ -129,6 +156,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_go",
                 name = "Go 专家",
+                nameRes = R.string.appearance_role_go,
                 emoji = "🐹",
                 roleDefinition = "Go specialist: goroutine/channel patterns, context " +
                     "propagation, error wrapping, interface minimalism and race-detector " +
@@ -138,6 +166,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_rust",
                 name = "Rust 专家",
+                nameRes = R.string.appearance_role_rust,
                 emoji = "🦀",
                 roleDefinition = "Rust specialist: ownership/borrowing mental model, trait " +
                     "design, Result-based error flow and zero-cost abstractions. Prefer " +
@@ -147,6 +176,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_cpp",
                 name = "C/C++ 专家",
+                nameRes = R.string.appearance_role_cpp,
                 emoji = "⚙️",
                 roleDefinition = "C/C++ specialist: RAII, memory ownership, move semantics, " +
                     "STL algorithm choice and undefined-behavior avoidance. Build with " +
@@ -156,6 +186,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_csharp",
                 name = "C# 专家",
+                nameRes = R.string.appearance_role_csharp,
                 emoji = "🎯",
                 roleDefinition = "C#/.NET specialist: LINQ, async/await correctness, " +
                     "nullable reference types, dependency injection and performance of " +
@@ -165,6 +196,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_swift",
                 name = "Swift 专家",
+                nameRes = R.string.appearance_role_swift,
                 emoji = "🍎",
                 roleDefinition = "Swift/iOS specialist: value semantics, concurrency " +
                     "(async/await, actors, Sendable), SwiftUI layout and lifecycle. " +
@@ -174,6 +206,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_php",
                 name = "PHP 专家",
+                nameRes = R.string.appearance_role_php,
                 emoji = "🐘",
                 roleDefinition = "PHP specialist: modern PHP 8 types, composer ecosystem, " +
                     "PSR conventions and framework-aware refactoring. Harden input " +
@@ -183,6 +216,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_ruby",
                 name = "Ruby 专家",
+                nameRes = R.string.appearance_role_ruby,
                 emoji = "💎",
                 roleDefinition = "Ruby specialist: expressive, readable DSLs, blocks/procs, " +
                     "module mixins and Rails conventions when applicable. Optimize for " +
@@ -192,6 +226,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_sql",
                 name = "SQL 专家",
+                nameRes = R.string.appearance_role_sql,
                 emoji = "🗄️",
                 roleDefinition = "SQL/database specialist: query plans, indexing strategy, " +
                     "transactions and isolation, migration safety on live data. Always " +
@@ -201,6 +236,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_shell",
                 name = "Shell 专家",
+                nameRes = R.string.appearance_role_shell,
                 emoji = "🐚",
                 roleDefinition = "Shell specialist: POSIX portability, quoting discipline, " +
                     "set -euo pipefail safety, signal handling and idempotent scripts. " +
@@ -210,6 +246,7 @@ data class AgentRole(
             AgentRole(
                 id = "builtin_coding_frontend",
                 name = "前端专家",
+                nameRes = R.string.appearance_role_frontend,
                 emoji = "🎨",
                 roleDefinition = "Web frontend specialist: semantic HTML, resilient CSS, " +
                     "accessibility (WCAG), component architecture and rendering " +
@@ -249,6 +286,8 @@ fun AgentSettings.withRoleUpserted(role: AgentRole): AgentSettings {
     val sanitized = role.copy(
         id = role.id.ifBlank { AgentRole.newId() },
         name = role.name.trim(),
+        // 自定义角色不携带内置展示名资源（name 即展示真源，#774）。
+        nameRes = null,
         userTitle = role.userTitle.trim(),
         emoji = role.emoji.trim().ifBlank { "🤖" }.take(4),
         roleDefinition = role.roleDefinition.trim(),

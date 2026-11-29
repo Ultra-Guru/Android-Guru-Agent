@@ -1,11 +1,6 @@
 package com.apex.agent.ui.screen.code.stream
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,7 +52,9 @@ import com.apex.agent.ui.glass.TerminalGlassSurface
  *   CodeStreamSnapshot.terminalContent 传入——整块脉冲，无打字机抖动）；
  * - **独立锚定**：横向滚动（长命令不断行）+ 纵向自动跟随输出尾行，
  *   用户上翻进入阅读模式后暂停跟随（与时间轴锚定互不干扰）；
- * - ANSI 转义清洗（CSI + OSC 标题序列 + 回车进度条，渲染层兜底）；
+ * - ANSI 转义清洗（CSI + OSC 标题序列 + 回车进度条，渲染层兜底），
+ *   按行渲染（末 64 行独立 Text + 行级清洗缓存，见 [TerminalTailLines]，
+ *   Issue #865：旧单 Text 每输出脉冲全文正则重扫 + MultiParagraph 全量重建）；
  * - 可折叠：头行 = 活跃命令 + 展开箭头；折叠态只留头行（时间轴优先）。
  *
  * ## 流水式折叠（与思考/工具胶囊同款生命周期）
@@ -114,24 +111,23 @@ internal fun CodeTerminalPanel(
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                // 状态点：运行中呼吸脉冲（与 ToolCallCapsule 状态点同款
-                // infiniteTransition 模式）；完成态 exit 0 绿 / 非零红 / 未知灰
+                // 状态点：运行中呼吸脉冲（与 ToolCallCapsule 状态点同款语义）；
+                // 完成态 exit 0 绿 / 非零红 / 未知灰。
+                // #866：busy 才组合无限过渡 —— 收束后的折叠胶囊常驻时间轴
+                // 回看 exit 码，旧无条件过渡让空闲态每帧空转；视觉不变：
+                // busy 呼吸（0.35↔1）/ idle 静态 0.85f 同口径。
                 val dotColor = when {
                     busy -> TerminalAccent
                     exitCode == null -> Color(0xFF6B7280)
                     exitCode == 0 -> Color(0xFF34D399)
                     else -> Color(0xFFF87171)
                 }
-                val pulse by rememberInfiniteTransition(label = "terminalPulse").animateFloat(
-                    initialValue = 0.35f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(420),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "terminalDot"
-                )
-                val dotAlpha = if (busy) pulse else 0.85f
+                val dotAlpha = rememberLiveBreathAlpha(
+                    live = busy,
+                    idleValue = 0.85f,
+                    durationMillis = 420,
+                    label = "terminalPulse"
+                ).value
                 Box(
                     modifier = Modifier
                         .size(7.dp)
@@ -202,17 +198,30 @@ internal fun CodeTerminalPanel(
 /** 终端面板强调色（图标与运行态标签）。 */
 private val TerminalAccent = Color(0xFF7C3AED)
 
-/** 终端正文：横向滚动 + 纵向尾行跟随 + ANSI 清洗（滚动状态由父级持有）。 */
+/**
+ * 终端正文：横向滚动 + 纵向尾行跟随 + 按行渲染（滚动状态由父级持有）。
+ *
+ * #865：旧实现单 Text 承载 16KB 尾窗——每输出脉冲全文 ANSI 正则重扫 +
+ * MultiParagraph 全量重建（O(16K chars)）+ LaunchedEffect(cleaned) 因清洗
+ * 串每拍新实例而每拍重启。改按行渲染（[TerminalTailLines]）：尾窗末 64 行
+ * 独立 Text，未变行内容相等即跳过重排；行级清洗缓存（[TerminalLineScrubber]
+ * 跨脉冲 remember 持有）命中即零正则；每拍只有末尾变动的一两行重排。
+ */
 @Composable
 private fun TerminalBody(
     content: String,
     vertical: androidx.compose.foundation.ScrollState,
     horizontal: androidx.compose.foundation.ScrollState
 ) {
-    val cleaned = remember(content) { stripTerminalAnsi(content) }
+    val scrubber = remember { TerminalLineScrubber() }
+    val lines = remember(content) { terminalTailLines(content, scrubber) }
+    val emptyHint = stringResource(R.string.code_stream_terminal_empty)
 
-    // 独立锚定：输出追加时贴尾行（用户上翻后 maxValue 不追——滚动值保留即阅读态）
-    LaunchedEffect(cleaned) {
+    // 独立锚定：输出追加时贴尾行（用户上翻后 maxValue 不追——滚动值保留即阅读态）。
+    // #865：键稳定在滚动状态自身——maxValue 本就是快照可观察派生，内容增长
+    // 自行触发发射；旧 LaunchedEffect(cleaned) 每拍重启（清洗串每拍新实例）
+    // 纯属协程空转。
+    LaunchedEffect(vertical) {
         snapshotFlow { vertical.maxValue }.collect { max ->
             if (!vertical.isScrollInProgress && vertical.value >= max - SCROLL_EPSILON_PX) {
                 vertical.scrollTo(max)
@@ -228,30 +237,39 @@ private fun TerminalBody(
             .heightIn(max = 168.dp)
             .horizontalScroll(horizontal)
     ) {
-        Text(
-            text = cleaned.ifBlank { stringResource(R.string.code_stream_terminal_empty) },
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            color = Color(0xFFD1D5DB),
+        Column(
             modifier = Modifier
                 // 不用 fillMaxSize：heightIn(max) 封顶会被 fillMaxHeight 无条件
                 // 取满 260dp——哪怕只有一行输出也撑满黑块（P1）
                 .verticalScroll(vertical)
                 .padding(horizontal = 10.dp, vertical = 8.dp)
-        )
+        ) {
+            if (lines.none { it.isNotBlank() }) {
+                Text(
+                    text = emptyHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = Color(0xFFD1D5DB)
+                )
+            } else {
+                lines.forEach { line ->
+                    TerminalLineText(line = line)
+                }
+            }
+        }
     }
 }
 
-/**
- * ANSI 转义序列清洗（与 AgentChatOutputCards.stripAnsi 同规则 + OSC 扩展）：
- * CSI（`\u001B[...` 字母结尾）与 OSC（`\u001B]0;title\u0007` / ST 结尾），
- * 以及进度条残留的 `\r`（保留 `\n` 语义）。
- */
-internal fun stripTerminalAnsi(text: String): String =
-    ANSI_ESCAPE_REGEX.replace(text, "").replace("\r\n", "\n").replace("\r", "\n")
-
-private val ANSI_ESCAPE_REGEX =
-    Regex("\u001B(?:\\[[0-?]*[ -/]*[@-~]|\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\))")
+/** 单行等宽文本（空行渲染为单空格——保留行高，与旧整段渲染一致）。 */
+@Composable
+private fun TerminalLineText(line: String) {
+    Text(
+        text = line.ifEmpty { " " },
+        style = MaterialTheme.typography.bodySmall,
+        fontFamily = FontFamily.Monospace,
+        color = Color(0xFFD1D5DB)
+    )
+}
 
 /** 与时间轴侧一致的贴尾阈值（px）。 */
 private const val SCROLL_EPSILON_PX = 150

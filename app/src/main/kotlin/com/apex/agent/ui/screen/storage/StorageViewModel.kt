@@ -5,10 +5,12 @@ import android.content.Intent
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.apex.agent.R
 import com.apex.agent.core.engine.ConversationMemory
 import com.apex.agent.core.logging.AppLogger
 import com.apex.agent.di.FileContextArchive
 import com.apex.agent.platform.terminal.ubuntu.lifecycle.UbuntuLifecycleCoordinator
+import com.apex.agent.ui.language.LanguageManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +35,9 @@ class StorageViewModel @Inject constructor(
     private val conversationMemory: ConversationMemory,
     // #396：会话归档随「清空会话历史」一并清空（防孤儿归档被检索工具读到）。
     private val contextArchive: FileContextArchive,
-    private val ubuntuLifecycle: UbuntuLifecycleCoordinator
+    private val ubuntuLifecycle: UbuntuLifecycleCoordinator,
+    // #776：状态/导出文案按当前语言取词（MemoryViewModel 同款模式）。
+    private val languageManager: LanguageManager
 ) : ViewModel() {
 
     data class UiState(
@@ -89,7 +93,11 @@ class StorageViewModel @Inject constructor(
                     .onFailure { Log.w("Storage", "clear conversation failed: ${it.message}") }
             }
             _uiState.update {
-                it.copy(busy = false, message = "会话历史已清空", conversationCount = 0)
+                it.copy(
+                    busy = false,
+                    message = languageManager.getString(R.string.storage_conversation_cleared),
+                    conversationCount = 0
+                )
             }
         }
     }
@@ -103,9 +111,21 @@ class StorageViewModel @Inject constructor(
                     val messages = conversationMemory.load()
                     if (messages.isEmpty()) return@runCatching null
                     val text = buildString {
-                        appendLine("Apex Agent 会话历史导出")
-                        appendLine("导出时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}")
-                        appendLine("消息数：${messages.size}")
+                        // #776：导出模板头部随应用语言（资源化后英文导出即英文报告）。
+                        appendLine(languageManager.getString(R.string.storage_export_title))
+                        appendLine(
+                            languageManager.getString(
+                                R.string.storage_export_time_fmt,
+                                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                                    .format(java.util.Date())
+                            )
+                        )
+                        appendLine(
+                            languageManager.getString(
+                                R.string.storage_export_message_count_fmt,
+                                messages.size
+                            )
+                        )
                         appendLine("────────────────")
                         messages.forEach { m ->
                             val (role, content) = when (m) {
@@ -127,7 +147,9 @@ class StorageViewModel @Inject constructor(
             }
             _uiState.update { it.copy(busy = false) }
             if (exported == null) {
-                _uiState.update { it.copy(message = "会话历史为空，无可导出内容") }
+                _uiState.update {
+                    it.copy(message = languageManager.getString(R.string.storage_export_empty))
+                }
                 return@launch
             }
             try {
@@ -141,12 +163,21 @@ class StorageViewModel @Inject constructor(
                 }
                 withContext(Dispatchers.Main) {
                     context.startActivity(
-                        Intent.createChooser(intent, "导出会话历史")
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        Intent.createChooser(
+                            intent,
+                            languageManager.getString(R.string.storage_export_chooser)
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(message = "导出失败：${e.message?.take(80)}") }
+                _uiState.update {
+                    it.copy(
+                        message = languageManager.getString(
+                            R.string.storage_export_failed_fmt,
+                            e.message?.take(80) ?: ""
+                        )
+                    )
+                }
             }
         }
     }

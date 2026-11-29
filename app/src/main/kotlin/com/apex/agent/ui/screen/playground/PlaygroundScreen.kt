@@ -34,9 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.apex.agent.R
 import com.apex.agent.ui.component.FeedbackSeverity
 import com.apex.agent.ui.component.LocalFeedbackController
 import com.apex.agent.ui.glass.GlassCard
@@ -73,6 +75,8 @@ fun PlaygroundScreen() {
     var pendingUninstall by remember { mutableStateOf<PlaygroundGame?>(null) }
 
     // ── 导入启动器：选 .html → 读文本 → 安装 → 刷新目录 + 反馈 ──
+    // 回调非组合上下文且参数（result.id 等）此刻才可知 → 文案经
+    // context.getString 解析（与组合层 stringResource 同一资源真源）。
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -81,21 +85,33 @@ fun PlaygroundScreen() {
             context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
         }.getOrNull()
         if (html == null) {
-            feedback.show("读取所选文件失败", severity = FeedbackSeverity.ERROR)
+            feedback.show(
+                context.getString(R.string.playground_import_read_fail),
+                severity = FeedbackSeverity.ERROR
+            )
             return@rememberLauncherForActivityResult
         }
         val fileName = resolveDisplayName(context, uri) ?: "imported-game.html"
         when (val result = catalog.installHtmlGame(html, fileName)) {
             is InstallResult.Installed -> {
                 games = catalog.loadGames()
-                feedback.show("已安装游戏插件「${result.id}」—— 目录见")
+                feedback.show(context.getString(R.string.playground_import_installed_fmt, result.id))
             }
             is InstallResult.Conflict ->
-                feedback.show("插件 id「${result.id}」与内置或已装游戏冲突 —— 拒绝覆盖", severity = FeedbackSeverity.WARNING)
+                feedback.show(
+                    context.getString(R.string.playground_import_conflict_fmt, result.id),
+                    severity = FeedbackSeverity.WARNING
+                )
             InstallResult.NotHtml ->
-                feedback.show("所选文件不是 HTML —— 无法安装", severity = FeedbackSeverity.ERROR)
+                feedback.show(
+                    context.getString(R.string.playground_import_not_html),
+                    severity = FeedbackSeverity.ERROR
+                )
             InstallResult.IoError ->
-                feedback.show("安装写盘失败（详见运行日志）", severity = FeedbackSeverity.ERROR)
+                feedback.show(
+                    context.getString(R.string.playground_import_io_error),
+                    severity = FeedbackSeverity.ERROR
+                )
         }
     }
 
@@ -126,7 +142,10 @@ fun PlaygroundScreen() {
         item { NativeGameCard(onOpen = { showNativeGame = true }) }
         item {
             Text(
-                "PRETEXT 插件街机 · ${games.count { it.source == GameSource.BUILTIN }} 内置",
+                stringResource(
+                    R.string.playground_arcade_section_fmt,
+                    games.count { it.source == GameSource.BUILTIN }
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 4.dp)
@@ -151,26 +170,35 @@ fun PlaygroundScreen() {
         item { PluginDocsCard() }
     }
 
-    // ── 卸载确认门 ──
+    // ── 卸载确认门（提示文案在组合层解析后捕获进 onClick）──
     pendingUninstall?.let { game ->
+        val uninstalledMsg = stringResource(R.string.playground_uninstalled_fmt, game.manifest.id)
+        val uninstallFailMsg = stringResource(R.string.playground_uninstall_fail)
         AlertDialog(
             onDismissRequest = { pendingUninstall = null },
-            title = { Text("卸载游戏插件") },
-            text = { Text("确定卸载「${game.displayName}」？其本地目录与战绩将被删除。") },
+            title = { Text(stringResource(R.string.playground_uninstall_title)) },
+            text = { Text(stringResource(R.string.playground_uninstall_confirm_fmt, game.displayName)) },
             confirmButton = {
                 TextButton(onClick = {
                     val ok = catalog.uninstall(game)
                     games = catalog.loadGames()
                     pendingUninstall = null
                     feedback.show(
-                        if (ok) "已卸载「${game.manifest.id}」" else "卸载失败（详见运行日志）",
+                        if (ok) uninstalledMsg else uninstallFailMsg,
                         severity = if (ok) FeedbackSeverity.INFO
                         else FeedbackSeverity.ERROR
                     )
-                }) { Text("卸载", color = MaterialTheme.colorScheme.error) }
+                }) {
+                    Text(
+                        stringResource(R.string.playground_uninstall_action),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pendingUninstall = null }) { Text("取消") }
+                TextButton(onClick = { pendingUninstall = null }) {
+                    Text(stringResource(R.string.playground_cancel))
+                }
             }
         )
     }
@@ -196,7 +224,7 @@ private fun ArcadeHeader(onImport: () -> Unit) {
                 )
                 Column {
                     Text(
-                        "游乐场 · 插件街机",
+                        stringResource(R.string.playground_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -209,10 +237,7 @@ private fun ArcadeHeader(onImport: () -> Unit) {
                 }
             }
             Text(
-                "每个游戏都是一个自包含 HTML 插件（内联 chenglou/pretext，MIT，零网络请求）。" +
-                    "十款内置各锚定一个不同的测量 API —— 宽度、行数、收缩包裹、逐行变宽路由。" +
-                    "任意 .html 游戏文件也可以导入即玩；同一 HTML 还能包成 APK 插件（见仓库" +
-                    "playground/README.md 的转化指南）。",
+                stringResource(R.string.playground_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -235,7 +260,7 @@ private fun ArcadeHeader(onImport: () -> Unit) {
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            "导入游戏 HTML",
+                            stringResource(R.string.playground_import_button),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -270,20 +295,20 @@ private fun NativeGameCard(onOpen: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "字符风暴 · GLYPH STORM",
+                        stringResource(R.string.glyph_storm_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    SourceBadge("原生")
+                    SourceBadge(stringResource(R.string.playground_native_badge))
                 }
                 Text(
-                    "Compose TextMeasurer 实测宽度驱动的物理拼词街机 —— 插件街机的原生孪生",
+                    stringResource(R.string.playground_native_card_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(
-                "进入",
+                stringResource(R.string.playground_enter),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -326,7 +351,7 @@ private fun GameCard(
                     IconButton(onClick = onUninstall, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "卸载游戏",
+                            contentDescription = stringResource(R.string.playground_uninstall_game),
                             tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
                             modifier = Modifier.size(18.dp)
                         )
@@ -352,7 +377,13 @@ private fun GameCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SourceBadge(if (game.source == GameSource.BUILTIN) "内置" else "已装")
+                SourceBadge(
+                    if (game.source == GameSource.BUILTIN) {
+                        stringResource(R.string.playground_source_builtin)
+                    } else {
+                        stringResource(R.string.playground_source_installed)
+                    }
+                )
                 if (game.manifest.apis.isNotEmpty()) {
                     Text(
                         game.manifest.apis.take(2).joinToString(" + "),
@@ -403,14 +434,12 @@ private fun PluginDocsCard() {
             )
             Column {
                 Text(
-                    "把游戏做成插件 / 把插件变成 APK",
+                    stringResource(R.string.playground_docs_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "游戏插件格式（game.json + 单文件 index.html）、安装目录与" +
-                        "「HTML → WebView 壳 APK 插件」转化模板见仓库 playground/ 与" +
-                        "docs/playground-plugin-arcade.md。",
+                    stringResource(R.string.playground_docs_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -1,6 +1,7 @@
 package com.apex.agent.ui.screen.glass
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -127,10 +128,11 @@ private const val GridRowText = "GLASS VERIFICATION GRID 0123456789"
 //  实验室模式
 // ═══════════════════════════════════════════════════════════════
 
-/** 实验室形态：夜间（深色强制）/ 白天（浅色强制 · 更精致）。 */
-enum class GlassLabMode(val label: String, val icon: ImageVector) {
-    NIGHT("夜间模式", Icons.Default.NightsStay),
-    DAY("白天模式", Icons.Default.LightMode)
+/** 实验室形态：夜间（深色强制）/ 白天（浅色强制 · 更精致）。标签经 @StringRes
+ * 资源化（#775 i18n，模式 a）—— 展示点 stringResource 解析。 */
+enum class GlassLabMode(@StringRes val labelRes: Int, val icon: ImageVector) {
+    NIGHT(R.string.glasslab_mode_night, Icons.Default.NightsStay),
+    DAY(R.string.glasslab_mode_day, Icons.Default.LightMode)
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -179,7 +181,7 @@ private fun LabModeSwitcher(mode: GlassLabMode, onSelect: (GlassLabMode) -> Unit
                 FilterChip(
                     selected = mode == candidate,
                     onClick = { onSelect(candidate) },
-                    label = { Text(candidate.label) },
+                    label = { Text(stringResource(candidate.labelRes)) },
                     leadingIcon = {
                         Icon(
                             imageVector = candidate.icon,
@@ -192,7 +194,7 @@ private fun LabModeSwitcher(mode: GlassLabMode, onSelect: (GlassLabMode) -> Unit
             }
         }
         Text(
-            text = "两个实验室各自强制对应深浅主题（不影响系统设置）—— 夜间验证暗底发光材质，白天验证白霜精修材质。",
+            text = stringResource(R.string.glasslab_switcher_note),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -285,11 +287,9 @@ private fun GlassLabContent(mode: GlassLabMode) {
 @Composable
 private fun LabHeader(mode: GlassLabMode) {
     val subtitle = if (mode == GlassLabMode.NIGHT) {
-        "夜间实验室：近黑基底上的发光玻璃 —— tint 霜面提亮 + 主色浸染，" +
-            "彩色光斑验证实时采样。终端与页面背景本身不是玻璃，不做冒充。"
+        stringResource(R.string.glasslab_header_subtitle_night)
     } else {
-        "白天实验室：白基底上的乳白霜面玻璃 —— 冷灰衬底 + 浮雕细网 + 明暗成对光带，" +
-            "玻璃靠透射与明暗差立质感，不靠灰边硬描。"
+        stringResource(R.string.glasslab_header_subtitle_day)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -304,7 +304,7 @@ private fun LabHeader(mode: GlassLabMode) {
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = "玻璃实验室 · Liquid Glass",
+                text = stringResource(R.string.glasslab_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -320,7 +320,7 @@ private fun LabHeader(mode: GlassLabMode) {
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = mode.label,
+                text = stringResource(mode.labelRes),
                 style = MaterialTheme.typography.labelMedium,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Medium,
@@ -353,11 +353,11 @@ private fun BackdropZone(state: LayerBackdrop, mode: GlassLabMode) {
     }
 
     SectionHeader(
-        title = "Backdrop 真实采样",
+        title = stringResource(R.string.glasslab_zone_title),
         hint = if (mode == GlassLabMode.NIGHT) {
-            "拖动玻璃片扫过网格、文字与彩色光斑 —— 玻璃内部画面必须实时变化"
+            stringResource(R.string.glasslab_zone_hint_night)
         } else {
-            "拖动玻璃片扫过细网、文字与粉彩光斑 —— 白霜玻璃下的画面必须实时变化"
+            stringResource(R.string.glasslab_zone_hint_day)
         }
     )
 
@@ -401,7 +401,7 @@ private fun BackdropZone(state: LayerBackdrop, mode: GlassLabMode) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             GlassButton(
-                text = "玻璃按钮",
+                text = stringResource(R.string.glasslab_zone_button),
                 onClick = pressFeedback,
                 backdrop = state
             )
@@ -450,9 +450,9 @@ private fun BackdropZone(state: LayerBackdrop, mode: GlassLabMode) {
             )
             Text(
                 text = if (Build.VERSION.SDK_INT >= 31) {
-                    "RenderEffect GPU 模糊（API 31+）"
+                    stringResource(R.string.glasslab_badge_gpu)
                 } else {
-                    "API ${Build.VERSION.SDK_INT} · Frosted 霜面兜底"
+                    stringResource(R.string.glasslab_badge_frosted, Build.VERSION.SDK_INT)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
@@ -475,7 +475,11 @@ private fun BackdropZone(state: LayerBackdrop, mode: GlassLabMode) {
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = if (mode == GlassLabMode.NIGHT) "夜间采样验证区" else "白天采样验证区",
+                text = if (mode == GlassLabMode.NIGHT) {
+                    stringResource(R.string.glasslab_zone_badge_night)
+                } else {
+                    stringResource(R.string.glasslab_zone_badge_day)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurface
@@ -831,7 +835,7 @@ private fun DraggableGlassChip(state: Backdrop, zoneSize: IntSize) {
             )
             Column {
                 Text(
-                    text = "拖动我 · 双击复位",
+                    text = stringResource(R.string.glasslab_chip_drag),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface

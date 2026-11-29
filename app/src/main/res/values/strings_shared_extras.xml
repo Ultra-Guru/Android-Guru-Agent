@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared components + ViewModel/ops scattered copy (#776, English default).
+     Chinese mirror lives in values-zh/strings_shared_extras.xml. -->
+<resources>
+    <!-- MarkdownText: streaming media placeholder card -->
+    <string name="markdown_pending_media_title">Receiving media…</string>
+    <string name="markdown_pending_media_subtitle">Image or video is generating — it will appear here once complete</string>
+
+    <!-- ClaudePackImport: script-resource skill note appended to the done toast -->
+    <string name="fusion_import_claude_resource_note_fmt">" (includes %1$d script-resource skills)"</string>
+
+    <!-- Storage screen ViewModel status + export template -->
+    <string name="storage_conversation_cleared">Conversation history cleared</string>
+    <string name="storage_export_title">Apex Agent conversation history export</string>
+    <string name="storage_export_time_fmt">Exported at: %1$s</string>
+    <string name="storage_export_message_count_fmt">Messages: %1$d</string>
+    <string name="storage_export_empty">Conversation history is empty — nothing to export</string>
+    <string name="storage_export_chooser">Share conversation history</string>
+    <string name="storage_export_failed_fmt">Export failed: %1$s</string>
+
+    <!-- Code long-task center ops (VM extension toasts / system messages) -->
+    <string name="code_longtask_busy_copy">A task is running — copy and relaunch is unavailable</string>
+    <string name="code_longtask_copy_created_fmt">Created a task copy of %1$s (relaunch it from the long-task panel)</string>
+    <string name="code_longtask_copy_failed_fmt">Copy task failed: %1$s</string>
+    <string name="code_longtask_unknown_error">Unknown error</string>
+    <string name="code_longtask_busy_relaunch">A task is running — relaunch is unavailable</string>
+    <string name="code_longtask_busy_resume">A task is running — resume is unavailable</string>
+    <string name="code_longtask_not_found">Task record not found</string>
+    <string name="code_longtask_resume_fallback">No checkpoint to resume — relaunched with full context instead</string>
+    <string name="code_longtask_no_parent_to_compare">No parent task to compare (not a copied run)</string>
+    <string name="code_longtask_parent_deleted">Parent task record has been deleted</string>
+    <string name="code_longtask_export_failed">Export failed — please try again</string>
+    <string name="code_longtask_share_failed">Could not open the share sheet</string>
+
+    <!-- Template studio ViewModel messages -->
+    <string name="template_studio_saved_fmt">Template saved: %1$s</string>
+    <string name="template_studio_save_failed_fmt">Save failed: %1$s</string>
+    <string name="template_studio_deleted">Template deleted</string>
+    <string name="template_studio_builtin_not_deletable">Built-in templates cannot be deleted — duplicate one to edit the copy</string>
+    <string name="template_studio_dup_suffix">" (copy)"</string>
+    <string name="template_studio_custom_behavior">Custom template (variable substitution + generic sanitization)</string>
+    <string name="template_studio_missing_vars_fmt">Missing required variables: %1$s</string>
+    <string name="template_studio_missing_vars_sep">", "</string>
+    <string name="template_studio_unavailable">Template not found or unavailable</string>
+    <string name="template_studio_assemble_failed_fmt">Assembly failed: %1$s</string>
+    <string name="template_studio_unknown_reason">unknown reason</string>
+    <string name="template_studio_experiences_cleared_fmt">Cleared experience cards of %1$s</string>
+
+    <!-- User profile injection section (LLM additionalSystemContext, labels reuse memory_profile_aspect_*) -->
+    <string name="profile_injection_heading">## User profile (stable cross-session traits, sorted by confidence)</string>
+    <string name="profile_injection_intro">Below is the long-term profile of this user, used to personalize coding assistance: lean the default tech stack, sample language and explanation depth toward the profile; when it conflicts with the current conversation, the conversation wins.</string>
+    <string name="profile_injection_line_fmt">- [%1$s] %2$s (confidence %3$d%%)</string>
+
+    <!-- Settings v3: browser role gate switches -->
+    <string name="settings_v3_browser_role_restriction">Browser tools limited to expert roles</string>
+    <string name="settings_v3_browser_role_restriction_desc">When on, ordinary sessions will not see browser_* tools; activate the Browser Automation Expert template in Template Studio</string>
+    <string name="settings_v3_browser_sensitive_allowed">Allow sensitive browser operations</string>
+    <string name="settings_v3_browser_sensitive_allowed_desc">Session-level authorization for execute_js, get_cookies, file_upload and clear_data (still confirmed per session)</string>
+
+    <!-- Long-task Markdown run report (#776 export template) -->
+    <string name="longtask_report_title_fmt"># Long-task run report: %1$s</string>
+    <string name="longtask_report_exported_by_fmt">> Exported by Apex Agent · %1$s</string>
+    <string name="longtask_report_meta_heading">## Metadata</string>
+    <string name="longtask_report_meta_table_header">| Item | Value |</string>
+    <string name="longtask_report_meta_task_id_fmt">| Task ID | `%1$s` |</string>
+    <string name="longtask_report_meta_workspace_fmt">| Workspace | %1$s (%2$s) |</string>
+    <string name="longtask_report_meta_status_fmt">| Status | %1$s |</string>
+    <string name="longtask_report_meta_thinking_fmt">| Thinking level | %1$s |</string>
+    <string name="longtask_report_meta_mode_fmt">| Mode | %1$s |</string>
+    <string name="longtask_report_meta_copied_from_fmt">| Copied from | `%1$s` (copy #%2$d) |</string>
+    <string name="longtask_report_meta_iterations_fmt">| Iterations | %1$d |</string>
+    <string name="longtask_report_meta_tool_calls_fmt">| Tool calls | %1$d |</string>
+    <string name="longtask_report_meta_duration_fmt">| Total duration | %1$s |</string>
+    <string name="longtask_report_goal_heading">## Goal</string>
+    <string name="longtask_report_summary_heading">## Conclusion</string>
+    <string name="longtask_report_error_heading">## Error</string>
+    <string name="longtask_report_todo_heading">## Todo final snapshot</string>
+    <string name="longtask_report_files_heading_fmt">## Files touched (%1$d)</string>
+    <string name="longtask_report_tools_heading">## Tool usage</string>
+    <string name="longtask_report_tools_table_header">| Tool | Calls |</string>
+    <string name="longtask_report_checkpoints_heading_fmt">## Checkpoints (%1$d)</string>
+    <string name="longtask_report_checkpoint_fmt">- `%1$s` @ iteration %2$d · %3$s (tools %4$d · files %5$d)</string>
+    <string name="longtask_report_status_running">Running</string>
+    <string name="longtask_report_status_completed">Completed</string>
+    <string name="longtask_report_status_aborted">Aborted</string>
+    <string name="longtask_report_status_failed">Failed</string>
+
+    <!-- Code history Markdown export meta line -->
+    <string name="code_history_meta_line_fmt">> %1$s · %2$d messages</string>
+    <string name="code_history_last_active_fmt">" · last edited %1$s"</string>
+</resources>

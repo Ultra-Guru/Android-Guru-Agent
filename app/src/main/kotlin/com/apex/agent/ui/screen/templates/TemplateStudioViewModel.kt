@@ -2,6 +2,7 @@ package com.apex.agent.ui.screen.templates
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.apex.agent.R
 import com.apex.agent.core.code.experience.RoleExperience
 import com.apex.agent.core.code.experience.RoleExperienceStore
 import com.apex.agent.core.engine.templates.PromptTemplate
@@ -10,6 +11,7 @@ import com.apex.agent.core.engine.templates.TemplateCategory
 import com.apex.agent.core.engine.templates.TemplateScope
 import com.apex.agent.core.engine.templates.runtime.TemplateActivation
 import com.apex.agent.core.engine.templates.runtime.TemplateRuntime
+import com.apex.agent.ui.language.LanguageManager
 import com.apex.agent.ui.screen.settings.SettingsRepository
 import com.apex.agent.ui.screen.settings.withRoleSkillToggled
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -58,7 +60,9 @@ class TemplateStudioViewModel @Inject constructor(
     private val roleExperienceStore: RoleExperienceStore,
     // task-playbooks：「发送到 Coding 屏」手递手通道（PlaybookHandoffStore
     // 单例，Code 屏消费为待发送条 —— 补齐「使用模板」只有剪贴板的断环）。
-    private val handoffStore: com.apex.agent.ui.screen.code.PlaybookHandoffStore
+    private val handoffStore: com.apex.agent.ui.screen.code.PlaybookHandoffStore,
+    // #776：VM 提示文案按当前语言取词（组合外场景）。
+    private val languageManager: LanguageManager
 ) : ViewModel() {
 
     /** v2.1.0：模板激活的角色授予入口（仅 isBuiltIn 模板可授——可信来源约束）。 */
@@ -128,11 +132,17 @@ class TemplateStudioViewModel @Inject constructor(
                 templateRegistry.save(toSave)
             }.fold(
                 onSuccess = {
-                    _message.value = "模板已保存：${template.name}"
+                    _message.value = languageManager.getString(
+                        R.string.template_studio_saved_fmt, template.name
+                    )
                     _editing.value = null
                     refresh()
                 },
-                onFailure = { _message.value = "保存失败：${it.message}" }
+                onFailure = {
+                    _message.value = languageManager.getString(
+                        R.string.template_studio_save_failed_fmt, it.message ?: ""
+                    )
+                }
             )
         }
     }
@@ -140,7 +150,11 @@ class TemplateStudioViewModel @Inject constructor(
     fun deleteTemplate(id: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = templateRegistry.delete(id)
-            _message.value = if (ok) "模板已删除" else "内置模板不可删除（可复制后修改）"
+            _message.value = if (ok) {
+                languageManager.getString(R.string.template_studio_deleted)
+            } else {
+                languageManager.getString(R.string.template_studio_builtin_not_deletable)
+            }
             refresh()
         }
     }
@@ -149,7 +163,10 @@ class TemplateStudioViewModel @Inject constructor(
         openEditor(
             template.copy(
                 id = "",
-                name = template.name + "（副本）",
+                // #776：副本名后缀随应用语言。
+                name = template.name + languageManager.getString(
+                    R.string.template_studio_dup_suffix
+                ),
                 isBuiltIn = false
             )
         )
@@ -168,7 +185,7 @@ class TemplateStudioViewModel @Inject constructor(
             behaviorBound = manifest != null,
             manifestSummary = manifest?.let {
                 "${it.displayName} · ${it.summary}"
-            } ?: "自定义模板（变量替换 + 通用净化）",
+            } ?: languageManager.getString(R.string.template_studio_custom_behavior),
             variableValues = template.variables.associate { variable ->
                 variable.name to variable.defaultValue
             },
@@ -213,16 +230,26 @@ class TemplateStudioViewModel @Inject constructor(
             if (!activation.ok) {
                 _useState.value = state.copy(
                     error = when (activation.failureReason) {
-                        TemplateRuntime.REASON_MISSING_REQUIRED ->
-                            "缺少必填变量：${activation.missingRequired.joinToString("、")}"
-                        else -> "模板不存在或不可用"
+                        TemplateRuntime.REASON_MISSING_REQUIRED -> languageManager.getString(
+                            R.string.template_studio_missing_vars_fmt,
+                            activation.missingRequired.joinToString(
+                                languageManager.getString(R.string.template_studio_missing_vars_sep)
+                            )
+                        )
+                        else -> languageManager.getString(R.string.template_studio_unavailable)
                     }
                 )
                 return@launch
             }
             val outcome = templateRuntime.prepareTurn(activation)
             if (!outcome.ok) {
-                _useState.value = state.copy(error = "组装失败：${outcome.failure ?: "未知原因"}")
+                _useState.value = state.copy(
+                    error = languageManager.getString(
+                        R.string.template_studio_assemble_failed_fmt,
+                        outcome.failure
+                            ?: languageManager.getString(R.string.template_studio_unknown_reason)
+                    )
+                )
                 return@launch
             }
             templateRuntime.deactivate(activation)
@@ -293,7 +320,9 @@ class TemplateStudioViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             roleExperienceStore.clear(role.id)
             _roleDetailExperiences.value = emptyList()
-            _message.value = "已清空「${role.name}」的经验卡"
+            _message.value = languageManager.getString(
+                R.string.template_studio_experiences_cleared_fmt, role.name
+            )
         }
     }
 

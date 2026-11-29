@@ -4,10 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -647,16 +643,11 @@ private fun rememberLiveNow(isLive: Boolean): Long {
 @Composable
 private fun GroupHistoryStrip(calls: List<StreamToolCall>, kindColor: Color) {
     val hasLive = calls.any { it.isLive }
-    // 无限过渡无条件组合（条件调用 composable 会破坏槽表稳定性）——
-    // 无活跃调用时动画值不被读取，开销趋近于零。
-    val transition = rememberInfiniteTransition(label = "strip-live")
-    val liveAlpha by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-        label = "strip-live-alpha"
-    )
-    val pulse = if (hasLive) liveAlpha else 1f
+    // #866：live 才组合无限过渡（idle 帧循环归零）——旧实现无条件组合，
+    // 会话收束后 ticker 协程仍每帧唤醒 choreographer；live↔idle 翻转低频
+    //（调用开跑/收束各一次），槽表重建远比常驻帧循环便宜。视觉不变：
+    // live 呼吸闪烁（0.35↔1）/ idle 静态 1f，与旧取值口径一致。
+    val pulse = rememberLiveBreathAlpha(hasLive, label = "strip-live").value
     Row(
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier.padding(start = 31.dp, end = 10.dp, bottom = 6.dp)

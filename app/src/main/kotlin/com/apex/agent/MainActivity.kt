@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -172,6 +174,15 @@ class MainActivity : ComponentActivity() {
             settingsRepository.agentSettings.collect { cfg -> applySecureScreen(cfg.secureScreen) }
         }
         setContent {
+            // #840：首帧全量绘制上报（TTFD）—— 配合 app/src/main/baseline-prof.txt
+            // 与 ProfileInstaller：冷启动「进程创建 → 界面完整绘制」从此可测
+            // （macrobenchmark / Play Vitals 的采样点）。withFrameNanos 等首帧
+            // 实际提交后再上报，避免「还没画就报 drawn」；进程存活期重复调用
+            // 仅追加日志，无害。
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                reportFullyDrawn()
+            }
             // 全局外观由设置中心驱动：主题模式 / 动态取色 / 字体缩放 / 时间戳开关
             val settings by remember { settingsRepository.agentSettings }.collectAsStateWithLifecycle()
             val darkTheme = when (settings.themeMode) {

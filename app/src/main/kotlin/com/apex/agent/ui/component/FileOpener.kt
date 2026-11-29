@@ -29,26 +29,52 @@ object FileOpener {
     private const val TAG = "FileOpener"
 
     /**
+     * 瞬时反馈出口（#780 Toast 旁路收敛收尾）：组合上下文调用方传入
+     * [FeedbackController]（经 LocalFeedbackController.current 取用）走统一
+     * Snackbar；未传时保留系统 Toast —— 非组合上下文兜底（调用方不在任何
+     * Compose 树内，取不到 controller）。消息均为「为何打不开」的原因说明
+     * 而非故障，统一走 WARNING 琥珀档。
+     */
+    private fun showFeedback(
+        context: Context,
+        feedback: FeedbackController?,
+        message: String
+    ) {
+        if (feedback != null) {
+            feedback.show(message, FeedbackSeverity.WARNING)
+        } else {
+            // 非组合上下文兜底：无 Compose 树可取 LocalFeedbackController
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
      * 唤起外部应用打开文件（模型可控本地路径入口，#858 起白名单放行）。
      *
      * @param context 任意 Context（内部会调用 startActivity，自动加 NEW_TASK flag）
      * @param filePath 文件绝对路径（必须通过 [MediaOpenPolicy] 白名单：公共存储
      * 媒体/下载目录；应用私有目录会被拒绝并提示）
      * @param mimeType 文件 MIME；为 null 时根据文件名兜底推断
+     * @param feedback 组合上下文传入统一反馈控制器（#780）；null 时走 Toast 兜底
      */
-    fun openFile(context: Context, filePath: String, mimeType: String? = null) {
+    fun openFile(
+        context: Context,
+        filePath: String,
+        mimeType: String? = null,
+        feedback: FeedbackController? = null
+    ) {
         // #858：本入口的全部调用方（Markdown 媒体卡）路径均为模型可控 ——
         // 白名单外的路径（应用私有数据 / 非常规 scheme / 路径穿越）直接拒绝，
         // 不再依赖 FileProvider 根收窄后的 IllegalArgumentException 兜底。
         if (!MediaOpenPolicy.isAllowed(filePath)) {
-            Toast.makeText(context, context.getString(R.string.file_open_provider_reject), Toast.LENGTH_SHORT).show()
+            showFeedback(context, feedback, context.getString(R.string.file_open_provider_reject))
             Log.w(TAG, "Blocked non-whitelisted media path: ${filePath.take(160)}")
             return
         }
         try {
             val file = File(filePath)
             if (!file.exists() || !file.canRead()) {
-                Toast.makeText(context, context.getString(R.string.file_open_not_readable), Toast.LENGTH_SHORT).show()
+                showFeedback(context, feedback, context.getString(R.string.file_open_not_readable))
                 return
             }
 
@@ -76,11 +102,11 @@ object FileOpener {
             }
             context.startActivity(chooser)
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(context, context.getString(R.string.file_open_no_app), Toast.LENGTH_SHORT).show()
+            showFeedback(context, feedback, context.getString(R.string.file_open_no_app))
         } catch (e: IllegalArgumentException) {
             // FileProvider 路径越界（#858 起根已收窄为白名单目录；白名单外的
             // 路径已被 MediaOpenPolicy 前置拦截，这里是双保险兜底）
-            Toast.makeText(context, context.getString(R.string.file_open_provider_reject), Toast.LENGTH_SHORT).show()
+            showFeedback(context, feedback, context.getString(R.string.file_open_provider_reject))
             Log.w(TAG, "FileProvider rejected path: ${e.message}")
         } catch (e: Exception) {
             Log.w(TAG, "Failed to open file: ${e.message}")
@@ -94,8 +120,10 @@ object FileOpener {
      * FileProvider（remote URL 不在沙箱目录内）。
      * #565：出口统一 scheme 白名单 —— 调用方（如 MarkdownText 的 onOpenLink
      * 回调）不保证全部前置检查，非 http(s) 直接拒绝防 intent 重定向。
+     *
+     * @param feedback 组合上下文传入统一反馈控制器（#780）；null 时走 Toast 兜底
      */
-    fun openUrl(context: Context, url: String): Boolean {
+    fun openUrl(context: Context, url: String, feedback: FeedbackController? = null): Boolean {
         val scheme = Uri.parse(url).scheme?.lowercase()
         if (scheme != "http" && scheme != "https") {
             Log.w(TAG, "Blocked non-http(s) url: $scheme")
@@ -109,7 +137,7 @@ object FileOpener {
             context.startActivity(intent)
             true
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(context, context.getString(R.string.file_open_no_link_app), Toast.LENGTH_SHORT).show()
+            showFeedback(context, feedback, context.getString(R.string.file_open_no_link_app))
             false
         } catch (e: Exception) {
             Log.w(TAG, "Failed to open url: $url (${e.message})")

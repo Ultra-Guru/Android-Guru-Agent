@@ -1,6 +1,7 @@
 package com.apex.agent.ui.screen.playground
 
 import android.content.Context
+import com.apex.agent.R
 import com.apex.agent.core.logging.AppLogger
 import com.apex.agent.core.logging.LogCategory
 import java.io.File
@@ -68,7 +69,10 @@ class PlaygroundCatalog(private val context: Context) {
         val ids = context.assets.list(assetsRoot).orEmpty().filter { it.isNotBlank() }
         ids.mapNotNull { id -> loadBuiltinGame(id) }
     }.getOrElse { e ->
-        AppLogger.instance.warn(LogCategory.UI, TAG, "内置游戏目录扫描失败：${e.message}")
+        AppLogger.instance.warn(
+            LogCategory.UI, TAG,
+            context.getString(R.string.playground_log_builtin_scan_fail_fmt, e.message)
+        )
         emptyList()
     }
 
@@ -79,7 +83,10 @@ class PlaygroundCatalog(private val context: Context) {
         }.getOrNull()
         val manifest = manifestText?.let(GameManifestParser::parse)
         if (manifest == null) {
-            AppLogger.instance.warn(LogCategory.UI, TAG, "内置游戏 $id 缺少合法 game.json —— 目录如实跳过")
+            AppLogger.instance.warn(
+                LogCategory.UI, TAG,
+                context.getString(R.string.playground_log_builtin_no_manifest_fmt, id)
+            )
             return null
         }
         return PlaygroundGame(
@@ -97,7 +104,10 @@ class PlaygroundCatalog(private val context: Context) {
             .filter { it.isDirectory }
             .mapNotNull { dir -> loadInstalledGame(dir) }
     }.getOrElse { e ->
-        AppLogger.instance.warn(LogCategory.UI, TAG, "安装游戏目录扫描失败：${e.message}")
+        AppLogger.instance.warn(
+            LogCategory.UI, TAG,
+            context.getString(R.string.playground_log_installed_scan_fail_fmt, e.message)
+        )
         emptyList()
     }
 
@@ -106,7 +116,10 @@ class PlaygroundCatalog(private val context: Context) {
             ?.let { runCatching { it.readText(Charsets.UTF_8) }.getOrNull() }
         val manifest = manifestText?.let(GameManifestParser::parse)
         if (manifest == null || !File(dir, "index.html").isFile) {
-            AppLogger.instance.warn(LogCategory.UI, TAG, "安装游戏 ${dir.name} 形状不完整 —— 目录如实跳过")
+            AppLogger.instance.warn(
+                LogCategory.UI, TAG,
+                context.getString(R.string.playground_log_installed_incomplete_fmt, dir.name)
+            )
             return null
         }
         return PlaygroundGame(
@@ -130,13 +143,19 @@ class PlaygroundCatalog(private val context: Context) {
     fun installHtmlGame(html: String, fileName: String): InstallResult {
         val trimmed = html.trim()
         if (trimmed.isEmpty() || !trimmed.contains('<')) {
-            AppLogger.instance.warn(LogCategory.UI, TAG, "导入失败：内容不是 HTML")
+            AppLogger.instance.warn(
+                LogCategory.UI, TAG,
+                context.getString(R.string.playground_log_import_not_html)
+            )
             return InstallResult.NotHtml
         }
         val id = deriveId(fileName)
         // 冲突门：撞内置或已装 → 拒绝（数据不覆盖内置能力）
         if (isKnownId(id)) {
-            AppLogger.instance.warn(LogCategory.UI, TAG, "导入失败：id「$id」与内置或已装游戏冲突")
+            AppLogger.instance.warn(
+                LogCategory.UI, TAG,
+                context.getString(R.string.playground_log_import_conflict_fmt, id)
+            )
             return InstallResult.Conflict(id)
         }
         val dir = File(installRoot, id)
@@ -147,7 +166,10 @@ class PlaygroundCatalog(private val context: Context) {
             writeAtomically(File(dir, GameManifestParser.MANIFEST_FILE), buildManifestJson(id, trimmed, fileName))
             InstallResult.Installed(id)
         }.getOrElse { e ->
-            AppLogger.instance.warn(LogCategory.UI, TAG, "导入写盘失败：${e.message}")
+            AppLogger.instance.warn(
+                LogCategory.UI, TAG,
+                context.getString(R.string.playground_log_import_write_fail_fmt, e.message)
+            )
             runCatching { dir.deleteRecursively() }
             InstallResult.IoError
         }
@@ -159,7 +181,10 @@ class PlaygroundCatalog(private val context: Context) {
         val dir = game.installDir ?: return false
         return runCatching { dir.deleteRecursively() }
             .getOrElse { e ->
-                AppLogger.instance.warn(LogCategory.UI, TAG, "卸载失败：${e.message}")
+                AppLogger.instance.warn(
+                    LogCategory.UI, TAG,
+                    context.getString(R.string.playground_log_uninstall_fail_fmt, e.message)
+                )
                 false
             }
     }
@@ -185,12 +210,13 @@ class PlaygroundCatalog(private val context: Context) {
         return base.ifBlank { "game-${System.currentTimeMillis() % 100000}" }
     }
 
-    /** 导入游戏的 manifest：`<title>` 当展示名（无则文件名），来源如实标注。 */
+    /** 导入游戏的 manifest：`<title>` 当展示名（无则文件名），来源如实标注（文案随当前语言解析）。 */
     private fun buildManifestJson(id: String, html: String, fileName: String): String {
         val title = Regex("<title[^>]*>([^<]+)</title>", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.trim()?.take(40)
         val name = title?.takeIf { it.isNotBlank() } ?: fileName.substringBeforeLast('.').take(40)
-        val tagline = "导入的 HTML 游戏插件 · ${html.length} 字符 · 单文件自包含"
+        val tagline = context.getString(R.string.playground_imported_tagline_fmt, html.length)
+        val controls = context.getString(R.string.playground_imported_controls)
         return """
             {
               "id": "$id",
@@ -199,7 +225,7 @@ class PlaygroundCatalog(private val context: Context) {
               "version": 1,
               "engine": "imported-html",
               "apis": [],
-              "controls": "见游戏内说明"
+              "controls": ${jsonEscape(controls)}
             }
         """.trimIndent()
     }

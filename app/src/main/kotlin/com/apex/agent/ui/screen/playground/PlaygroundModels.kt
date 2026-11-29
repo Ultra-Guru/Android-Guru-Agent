@@ -66,9 +66,9 @@ data class PlaygroundGame(
             "${manifest.name.ifBlank { manifest.id }} · ${manifest.nameEn}"
         }
 
-    /** 引擎徽章：无 engine 字段的导入游戏显示「HTML 插件」。 */
+    /** 引擎徽章原始值：导入游戏无 engine 字段时为空串（展示层兜底解析本地化「HTML 插件」文案）。 */
     val engineBadge: String
-        get() = manifest.engine.ifBlank { "HTML 插件" }
+        get() = manifest.engine
 }
 
 /** manifest 解析器：游戏目录专用宽松 JSON（未知字段忽略，坏 JSON 折叠为 null）。 */

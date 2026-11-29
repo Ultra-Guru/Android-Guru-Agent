@@ -225,41 +225,6 @@ class ClipboardTool(
 }
 
 /**
- * 获取当前时间工具
- */
-class GetTimeTool : AgentTool {
-
-    override val id = "GetTimeLegacy"
-    override val name = "Get Current Time"
-    override val description = "Get current date, time, timezone, and timestamp."
-
-    override val parametersSchema = """
-        {
-            "type": "object",
-            "properties": {
-                "format": {"type": "string", "description": "Date format (default: full)"}
-            },
-            "required": []
-        }
-    """.trimIndent()
-
-    override suspend fun execute(arguments: String): String {
-        val now = java.util.Calendar.getInstance()
-        // Locale.US：工具输出面向 Agent/机器消费——默认 Locale 在部分语言
-            // （阿拉伯/东亚数字）会本地化数字与时区缩写，破坏下游可解析性
-            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss zzz", java.util.Locale.US)
-        val timestamp = System.currentTimeMillis()
-
-        return buildString {
-            appendLine("Date: ${sdf.format(now.time)}")
-            appendLine("Timestamp: $timestamp")
-            appendLine("Timezone: ${java.util.TimeZone.getDefault().id}")
-            appendLine("Day of week: ${now.getDisplayName(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.LONG, java.util.Locale.getDefault())}")
-        }
-    }
-}
-
-/**
  * 系统日志工具
  *
  * Read Android system logs (logcat) for debugging and monitoring.

@@ -43,9 +43,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.apex.agent.R
 import com.apex.agent.ui.glass.GlassStyle
 import com.apex.agent.ui.glass.GlassSurface
 import com.apex.agent.ui.glass.borderBeam
@@ -82,8 +84,8 @@ import com.apex.agent.ui.glass.borderBeam
 @Composable
 internal fun DynamicsSection() {
     SectionHeader(
-        title = "顶阶动态 · Pro Dynamics",
-        hint = "两件套动态语言 —— 动效预算内运行：光眼事件触发沿边流动，呼吸为唯一常驻律动（镜面扫掠已随 kyant0 迁移退役）"
+        title = stringResource(R.string.glasslab_dynamics_title),
+        hint = stringResource(R.string.glasslab_dynamics_hint)
     )
 
     BorderBeamCard()
@@ -118,7 +120,7 @@ private fun BorderBeamCard() {
         phase.animateTo(1f, tween(durationMillis = 2400, easing = LinearEasing))
     }
 
-    DynamicsFrame(label = "边界光轨 · Border Beam", icon = Icons.Filled.FlashOn) {
+    DynamicsFrame(label = stringResource(R.string.glasslab_dyn_border_beam), icon = Icons.Filled.FlashOn) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -156,12 +158,12 @@ private fun BorderBeamCard() {
                     )
                     Column {
                         Text(
-                            "光眼沿边缘流动",
+                            stringResource(R.string.glasslab_dyn_border_beam_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "进入 / 点击触发单圈 —— 几何恒定光走路径，恒定弧长速度零接缝",
+                            stringResource(R.string.glasslab_dyn_border_beam_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant
                         )
@@ -222,7 +224,7 @@ private fun BreathingOrbsRow() {
         label = "breath_c"
     )
 
-    DynamicsFrame(label = "呼吸光晕 · Breathing Glow", icon = Icons.Filled.AutoAwesome) {
+    DynamicsFrame(label = stringResource(R.string.glasslab_dyn_breathing), icon = Icons.Filled.AutoAwesome) {
         Row(
             Modifier
                 .fillMaxWidth()

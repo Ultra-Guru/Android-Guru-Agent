@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 无障碍字符串（中文）—— 与 values/strings_a11y.xml 键位一一对应：
+     ImageLightbox 重试语义 + 加载状态播报（#778）。 -->
+<resources>
+    <!-- ═══ ImageLightbox（#778）═══ -->
+    <string name="lightbox_full_image">全屏查看图片</string>
+    <string name="lightbox_state_loading">图片加载中</string>
+    <string name="lightbox_state_load_failed">图片加载失败</string>
+    <string name="lightbox_load_failed_tap_retry">图片加载失败，点击重试</string>
+    <string name="lightbox_cd_retry">重试</string>
+</resources>

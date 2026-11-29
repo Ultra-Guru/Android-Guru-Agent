@@ -158,7 +158,7 @@ data class ToolAnnotations(
         @JvmStatic
         fun infer(toolId: String, risk: ToolRisk): ToolAnnotations = when {
             // ── Read-only families (deterministic queries) ──
-            toolId == "GetTimeLegacy" || toolId == "GetDeviceInfo" ||
+            toolId == "GetDeviceInfo" ||
                 toolId == "AppList" || toolId == "AppInfo" ||
                 toolId == "UiDump" || toolId == "Logcat" ||
                 toolId == "NotificationRead" ||

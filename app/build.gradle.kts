@@ -90,7 +90,8 @@ android {
         targetSdk = 28
         // v1.4.2：双仓库发布架构升级 —— PR 合并即自动发版（release.yml push main 触发）。
         // CI 通过 -PapexVersionName / -PapexVersionCode 注入最终版本（版本号冲突时
-        // 自动追加构建序号，如 1.4.2.1，并自动递增 versionCode）；本地构建走源码值。
+        // 自动追加构建序号，如 1.4.2.1，并自动递增 versionCode）；本地构建走
+        // gradle.properties 的 apex* 键值（#792 起版本号唯一出处）。
         // v1.4.8：签名漂移根因修复 —— 发布签名固定为单一 keystore，CI 与本地
         // 构建签名指纹恒定 → 增量合成 APK 与已装 APK 签名一致，覆盖安装无
         // 冲突；本地 APK 常驻关于页（不再随 UpToDate/版本切换自动清理）；
@@ -119,8 +120,14 @@ android {
         // 流式输出可自由上滑回看，点「回到底部」FAB 或滑回底部恢复跟随
         // （旧：强制吸底滑不开）。v1.4.9 档期 CI 自动追加到 .102，1.5 起新版号
         // 档期归零；versionCode 取 179：上一版 v1.4.9.102 为 178，单调无碰撞。
-        versionCode = (project.findProperty("apexVersionCode") as String?)?.toInt() ?: 179
-        versionName = (project.findProperty("apexVersionName") as String?) ?: "1.5"
+        // ── 版本号单一事实源（#792）──────────────────────────────────────
+        // 真值住在仓库根 gradle.properties 的 apexVersionName / apexVersionCode，
+        // 这里只消费、不定义，也不写字面量兜底 —— 兜底会复活第二事实源（v1.4.8
+        // 之前的提取事故正是 release.yml 从本文件 grep 反推常量所致）。命令行
+        // -P 优先级高于 gradle.properties，CI 注入最终值的语义不变；键缺失时
+        // project.property() 直接抛错（fail-closed，不会静默回退旧版本号）。
+        versionCode = project.property("apexVersionCode").toString().toInt()
+        versionName = project.property("apexVersionName").toString()
 
         ndk {
             // T83: 发布 arm64 纯净包（-PapexAbi=arm64-v8a）—— 内置 rootfs 伪 .so
@@ -151,6 +158,16 @@ android {
         // GitHub Releases 侧载分发，不受 Play targetSdk 政策约束；lintVitalRelease
         // 对 release 构建是 fatal，此检查必须显式关闭（否则 tag 构建永远失败）。
         disable += "ExpiredTargetSdkVersion"
+
+        // #798：Android Lint 进 CI（ci.yml app-compile 的 Android Lint 步骤）。
+        // baseline 语义：文件在仓库时只对基线外的新问题翻红（存量问题存档在
+        // 基线里，修一个基线条目就少一个豁免）；文件缺失时 AGP 自动生成基线
+        // 并放行（bootstrap 态，零强制力）—— 首次生成后从 CI artifact 下载提交
+        // 入库，之后新问题即红。checkReleaseBuilds=false：release 变体 lint 由
+        // release.yml 发布构建覆盖，CI 只验 debug 变体增量，避免双跑时间。
+        baseline = file("lint-baseline.xml")
+        checkReleaseBuilds = false
+        abortOnError = true
     }
 
     buildTypes {
@@ -218,6 +235,27 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+// ═══ Compose 编译器稳定性配置 + 重组计量（#867）════════════════════════
+//
+// 问题：渲染性能零护栏 —— 无 compose-compiler 稳定性报告、无重组指标；
+// 本仓知识库 assets/knowledge/android.md 自己写的 @Stable 纪律未用于自身。
+// 流式重组放大类问题（#864/#865 同批）靠肉眼 code review 不可能发现。
+//
+// 落地（两件）：
+//   1. gradle/compose-stability.conf —— 声明 app 消费的核心流式模型为
+//      stable（不可变数据类，但含 List 字段被编译器推断为 unstable）；
+//      声明后强跳过模式按 === 比较 Lambda 捕获才真正命中；
+//   2. reportsDestination / metricsDestination —— 每次构建产出重组
+//      报告与计量（ci.yml app-compile 上传 compose-compiler-reports 工件，
+//      审计重组问题从工件取报告）。
+// 注意：模型字段仍全 val + 无后写 —— 稳定性声明只是兑现事实，若未来
+// 加 var 字段须同步删掉对应条目（那时声明就是谎言）。
+composeCompiler {
+    stabilityConfigurationFile = rootProject.layout.projectDirectory.file("gradle/compose-stability.conf")
+    reportsDestination = layout.buildDirectory.dir("compose_reports")
+    metricsDestination = layout.buildDirectory.dir("compose_metrics")
 }
 
 dependencies {
@@ -288,6 +326,12 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.service)
     implementation(libs.navigation.compose)
+    // #840：Baseline Profile 安装器 —— app/src/main/baseline-prof.txt 的
+    // 规则在安装/后台优化期经 ProfileInstaller 预编译，冷启动从全 JIT
+    // 裸奔转为部分 AOT（官方口径冷启动提速 ~30%）。重启动型应用
+    // （ApexApp.onCreate 同步注入 16 个单例 + WorkManager + logcat 采集）
+    // 收益最直接；profileinstaller 与 baseline-prof.txt 同时存在才生效。
+    implementation(libs.profileinstaller)
 
     // Hilt
     implementation(libs.hilt.android)
@@ -350,10 +394,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
-// 依赖锁定：固定已解析版本，避免 JitPack/EasyFloat 在不同时刻解析到不同工件，提升 CI 复现性
-dependencyLocking {
-    lockAllConfigurations()
-}
+// 依赖锁定：全模块统一经根 build.gradle.kts 的 allprojects { dependencyLocking }
+// 闭环（#791 —— 原先仅 :app 启用且锁文件从未入库，保障未兑现；锁文件经 CI
+// app-compile 的 --write-locks + dependency-lockfiles 工件生成入库）。
 
 // ═══ P0 修复（构建地雷）：内置 Ubuntu rootfs 档案守卫 ═══
 //
@@ -395,7 +438,7 @@ fun parseRootfsManifest(): Map<String, String> {
         .toMap()
 }
 
-/** 本次构建需要的 ABI 集（apexAbi 收窄，缺省全量）。 */
+/** 本次构建需要的 ABI 集（apexAbi 收窄，缺省全量）。仅配置期使用。 */
 fun requiredRootfsAbis(): Set<String> {
     val all = parseRootfsManifest().keys
     val narrowed = (project.findProperty("apexAbi") as String?)
@@ -404,26 +447,57 @@ fun requiredRootfsAbis(): Set<String> {
     return all.intersect(narrowed.toSet()).ifEmpty { all }
 }
 
+// ── #790 configuration-cache 兼容快照 ──
+// task action 里绝不能调脚本级函数 / Project API（parseRootfsManifest、
+// file()、findProperty 都是对脚本实例 this$0 的方法调用，CC 序列化后
+// 置 null，执行期直接 NPE —— 2026-11-29 PR #984 首跑实测：warnBundledRootfs
+// 在 preBuild 链上必炸（this$0 is null）。配置期解析为纯值 String；任务内
+// 解析逻辑内联为 doLast 局部函数（只捕获动作作用域，CC 安全）。
+val rootfsManifestPathCc = rootfsManifest.absolutePath
+val rootfsJniLibsBaseCc = rootfsJniLibsBase.asFile.absolutePath
+val rootfsSkipCheckCc = (project.findProperty("apexSkipRootfsCheck") as String?) == "true"
+val rootfsNarrowAbiCc = (project.findProperty("apexAbi") as String?)
+    ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+
 tasks.register("checkBundledRootfs") {
     group = "verification"
     description = "P0 guard: bundled Ubuntu rootfs archives must exist and match rootfs-bundle.sha256 (release-critical)."
     doLast {
-        if ((project.findProperty("apexSkipRootfsCheck") as String?) == "true") {
+        // CC 安全局部函数：解析逻辑只吃纯值入参，不携脚本引用
+        fun parseManifest(path: String): Map<String, String> {
+            val f = java.io.File(path)
+            if (!f.isFile) return emptyMap()
+            return f.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .mapNotNull { line ->
+                    val parts = line.split(Regex("\\s+"), limit = 2)
+                    val sha = parts.getOrNull(0) ?: return@mapNotNull null
+                    val filePart = parts.getOrNull(1) ?: return@mapNotNull null
+                    val abi = filePart.split("/").firstOrNull {
+                        it.startsWith("arm") || it.startsWith("x86")
+                    } ?: return@mapNotNull null
+                    abi to sha
+                }
+                .toMap()
+        }
+        if (rootfsSkipCheckCc) {
             logger.lifecycle("[rootfs-guard] skipped via -PapexSkipRootfsCheck=true")
             return@doLast
         }
-        val manifest = parseRootfsManifest()
+        val manifest = parseManifest(rootfsManifestPathCc)
         if (manifest.isEmpty()) {
             throw GradleException(
-                "[rootfs-guard] rootfs-bundle.sha256 缺失或不可解析：${rootfsManifest.absolutePath} —— " +
+                "[rootfs-guard] rootfs-bundle.sha256 缺失或不可解析：$rootfsManifestPathCc —— " +
                     "清单是内置 rootfs 的指纹真值表，缺失意味着仓库损坏，请检查 git 状态。"
             )
         }
-        val required = requiredRootfsAbis()
+        val required = if (rootfsNarrowAbiCc == null) manifest.keys
+            else manifest.keys.intersect(rootfsNarrowAbiCc.toSet()).ifEmpty { manifest.keys }
         val problems = mutableListOf<String>()
         for (abi in required.sorted()) {
             val expected = manifest.getValue(abi)
-            val f = rootfsJniLibsBase.file("$abi/libubuntu-rootfs.so").asFile
+            val f = java.io.File(rootfsJniLibsBaseCc, "$abi/libubuntu-rootfs.so")
             if (!f.isFile) {
                 problems += "$abi: 档案缺失（${f.absolutePath}）"
                 continue
@@ -462,10 +536,30 @@ tasks.register("warnBundledRootfs") {
     group = "verification"
     description = "Debug-friendly existence check: loudly warn when bundled rootfs archives are missing (no hash, no fail)."
     doLast {
-        val manifest = parseRootfsManifest()
+        // CC 安全局部函数：解析逻辑只吃纯值入参，不携脚本引用（同 checkBundledRootfs）
+        fun parseManifest(path: String): Map<String, String> {
+            val f = java.io.File(path)
+            if (!f.isFile) return emptyMap()
+            return f.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .mapNotNull { line ->
+                    val parts = line.split(Regex("\\s+"), limit = 2)
+                    val sha = parts.getOrNull(0) ?: return@mapNotNull null
+                    val filePart = parts.getOrNull(1) ?: return@mapNotNull null
+                    val abi = filePart.split("/").firstOrNull {
+                        it.startsWith("arm") || it.startsWith("x86")
+                    } ?: return@mapNotNull null
+                    abi to sha
+                }
+                .toMap()
+        }
+        val manifest = parseManifest(rootfsManifestPathCc)
         if (manifest.isEmpty()) return@doLast
-        val missing = requiredRootfsAbis().filter { abi ->
-            !rootfsJniLibsBase.file("$abi/libubuntu-rootfs.so").asFile.isFile
+        val required = if (rootfsNarrowAbiCc == null) manifest.keys
+            else manifest.keys.intersect(rootfsNarrowAbiCc.toSet()).ifEmpty { manifest.keys }
+        val missing = required.filter { abi ->
+            !java.io.File(rootfsJniLibsBaseCc, "$abi/libubuntu-rootfs.so").isFile
         }
         if (missing.isNotEmpty()) {
             logger.warn(
@@ -491,9 +585,12 @@ tasks.register("warnBundledRootfs") {
 tasks.register("checkReleaseSigningCredentials") {
     group = "verification"
     description = "S-01 guard: release signing credentials must be injected via env/Gradle properties (no defaults since keystore left VCS)."
+    // #790：CC 兼容 —— file() 是 Project API（doLast 内调用 = 脚本实例捕获），
+    // 配置期解析为绝对路径 String，动作内只吃纯值。
+    val keystoreFileCc = file(releaseKeystorePath).absolutePath
     doLast {
         val problems = mutableListOf<String>()
-        if (!file(releaseKeystorePath).isFile) {
+        if (!java.io.File(keystoreFileCc).isFile) {
             problems += "keystore 文件不存在：$releaseKeystorePath（设 APEX_KEYSTORE_FILE 或 -PapexKeystoreFile）"
         }
         if (releaseStorePassword.isNullOrBlank()) {

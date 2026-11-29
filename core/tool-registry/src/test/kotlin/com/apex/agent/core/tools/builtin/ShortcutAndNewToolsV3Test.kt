@@ -8,7 +8,6 @@ import com.apex.agent.core.tools.ShortcutSuggester
 import com.apex.agent.core.tools.ToolCategory
 import com.apex.agent.core.tools.ToolExecutor
 import com.apex.agent.core.tools.ToolRegistry
-import com.apex.agent.core.tools.ToolResult
 import com.apex.agent.core.tools.ToolRisk
 import com.apex.agent.core.tools.ToolTraceRecorder
 import kotlinx.coroutines.flow.flow
@@ -27,9 +26,12 @@ import org.junit.Test
  * 取最坏）、执行链路（经真实 ToolExecutor 的顺序步骤 + 首错即停）、
  * 挖掘建议（成功相邻 bigram）。
  *
- * 新工具：wait（边界/成功）、JsonTransformLegacy（七操作管线）、
- * VersionCompare（SemVer 阶梯）、ToolBatchRun / ShortcutDefine /
- * ShortcutList / ShortcutRun（模型入口行为）。
+ * 新工具：wait（边界/成功）、VersionCompare（SemVer 阶梯）、
+ * ToolBatchRun / ShortcutDefine / ShortcutList / ShortcutRun（模型入口行为）。
+ *
+ * #589：JsonTransformLegacy（七操作管线）用例已随旧工具类删除 —— 回归
+ * 由 merged/JsonToolTest 的 transform 段（操作面同源）承接；jsonEscape 保留
+ *（ShortcutDefine 定义入参转义仍复用）。
  */
 class ShortcutSystemTest {
 
@@ -400,21 +402,6 @@ class NewToolsV3Test {
         assertTrue(metadata.annotations.retrySafe)
     }
 
-    // ═══ JsonTransformLegacy ═══════════════════════════════════════════════
-
-    private val document = """
-        {"title": "Release 1.2", "url": "https://example.com", "secret": "abc",
-         "items": [{"name": "a", "v": 1}, {"name": "b", "v": 2}]}
-    """.trimIndent()
-
-    private fun transform(ops: String): ToolResult = kotlinx.coroutines.runBlocking {
-        // executeSafe：把 ToolArgumentException（含 shapeError）转成结构化结果，
-        // 与 executor 真实路径一致。
-        JsonTransformTool().executeSafe(
-            """{"json": "${jsonEscape(document)}", "operations": $ops}"""
-        )
-    }
-
     /** 把任意文本安全嵌入 JSON 字符串字面量（与 ShortcutTool 的替换规则一致）。 */
     private fun jsonEscape(text: String): String = buildString {
         for (ch in text) {
@@ -427,108 +414,6 @@ class NewToolsV3Test {
                 else -> if (ch < ' ') append("\\u%04x".format(ch.code)) else append(ch)
             }
         }
-    }
-
-    @Test
-    fun `pick projects a key subset`() {
-        val result = transform(
-            """[{"op": "pick", "keys": ["title", "url"]}]"""
-        )
-        assertTrue(result.isSuccess)
-        val output = result.output!!
-        assertTrue(output.contains("title"))
-        assertFalse(output.contains("secret"))
-    }
-
-    @Test
-    fun `omit drops keys and rename maps them`() {
-        val omitted = transform("""[{"op": "omit", "keys": ["secret"]}]""")
-        assertTrue(omitted.isSuccess)
-        assertFalse(omitted.output!!.contains("secret"))
-
-        val renamed = transform("""[{"op": "rename", "from": "url", "to": "link"}]""")
-        assertTrue(renamed.isSuccess)
-        assertTrue(renamed.output!!.contains("link"))
-        assertFalse(renamed.output!!.contains("url"))
-    }
-
-    @Test
-    fun `map_pick projects across arrays of objects`() {
-        // 根是 object：pick 取 items → values 展开 → flatten 压平 → map_pick 投影。
-        val result = transform(
-            """[
-                {"op": "pick", "keys": ["items"]},
-                {"op": "values"},
-                {"op": "flatten"},
-                {"op": "map_pick", "keys": ["name"]}
-            ]"""
-        )
-        assertTrue(result.isSuccess)
-        val output = result.output!!
-        assertTrue(output.contains("\"name\":\"a\""))
-        assertFalse(output.contains("\"v\""))
-    }
-
-    @Test
-    fun `wrap and values reshape the document`() {
-        val wrapped = transform("""[{"op": "wrap", "key": "envelope"}]""")
-        assertTrue(wrapped.isSuccess)
-        assertTrue(wrapped.output!!.contains("\"envelope\":"))
-
-        val values = transform("""[{"op": "values"}]""")
-        assertTrue(values.isSuccess)
-        assertTrue(values.output!!.startsWith("["))
-    }
-
-    @Test
-    fun `operations pipeline in declared order`() {
-        // pick → values → flatten → map_pick：声明序即执行序，
-        // 最终产物只含 items 的 name 字段。
-        val result = transform(
-            """[
-                {"op": "pick", "keys": ["items"]},
-                {"op": "values"},
-                {"op": "flatten"},
-                {"op": "map_pick", "keys": ["name"]}
-            ]"""
-        )
-        assertTrue(result.isSuccess)
-        val output = result.output!!
-        assertTrue(output.contains("a"))
-        assertFalse(output.contains("secret"))
-        assertFalse(output.contains("title"))
-    }
-
-    @Test
-    fun `shape mismatch names the actual document type`() {
-        // 对 object 施 flatten → 报错指明期望 array。
-        val result = transform("""[{"op": "flatten"}]""")
-        assertFalse(result.isSuccess)
-        val error = result.error!!
-        assertEquals(
-            com.apex.agent.core.tools.ToolErrorCode.INVALID_ARGUMENT,
-            error.code
-        )
-        assertTrue(error.message!!.contains("expects a array"))
-        assertTrue(error.message!!.contains("got object"))
-    }
-
-    @Test
-    fun `unknown op and invalid json are rejected`() {
-        val badOp = transform("""[{"op": "explode"}]""")
-        assertFalse(badOp.isSuccess)
-        assertTrue(badOp.error!!.suggestion!!.contains("pick, omit, rename, flatten, map_pick, wrap, values"))
-
-        val badJson = kotlinx.coroutines.runBlocking {
-            JsonTransformTool().executeStructured(
-                """{"json": "not json at all", "operations": "[]"}"""
-            )
-        }
-        assertFalse(badJson.isSuccess)
-        assertEquals(
-            com.apex.agent.core.tools.ToolErrorCode.INVALID_JSON,
-            badJson.error!!.code
-        )
     }
 
     // ═══ VersionCompare ═════════════════════════════════════════════

@@ -31,6 +31,8 @@ fun rememberClaudeImportLauncher(controller: FusionBundleController): androidx.a
     val scope = rememberCoroutineScope()
     val donePattern = stringResource(R.string.fusion_import_claude_done)
     val failedPattern = stringResource(R.string.fusion_import_claude_failed)
+    // #776：脚本资源技能说明段收编 R.string（原硬编码中文）。
+    val resourceNoteFmt = stringResource(R.string.fusion_import_claude_resource_note_fmt)
 
     return rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -70,7 +72,12 @@ fun rememberClaudeImportLauncher(controller: FusionBundleController): androidx.a
                         onSuccess = {
                             val resourceNote =
                                 if (resourceFailures == 0 && imported.skillZips.isNotEmpty())
-                                    "（含 ${imported.skillZips.size} 个脚本资源技能）" else ""
+                                    String.format(
+                                        // #454：显式 Locale —— 防区域化数字漂移。
+                                        java.util.Locale.US,
+                                        resourceNoteFmt,
+                                        imported.skillZips.size
+                                    ) else ""
                             feedback.show(
                                 String.format(
                                     // #454：显式 Locale —— 防区域化数字漂移。

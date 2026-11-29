@@ -206,10 +206,10 @@ class TimeToolTest {
         assertTrue(result.error!!.suggestion!!.contains("1h30m"))
     }
 
-    // ═══ CronNextLegacy（next / explain / validate）═══════════════════════
+    // ═══ CronNext op（next / explain / validate；#589 起旧工具类已删除）═══
 
     @Test
-    fun `CronNextLegacy computes the next run from a fixed instant`() = runTest {
+    fun `CronNext op computes the next run from a fixed instant`() = runTest {
         val out = run(
             jsonArgs(
                 "op" to "CronNext",
@@ -223,7 +223,7 @@ class TimeToolTest {
     }
 
     @Test
-    fun `CronNextLegacy count returns consecutive runs`() = runTest {
+    fun `CronNext op count returns consecutive runs`() = runTest {
         val out = run(
             jsonArgs(
                 "op" to "CronNext",
@@ -239,7 +239,7 @@ class TimeToolTest {
     }
 
     @Test
-    fun `CronNextLegacy explain reads like a human`() = runTest {
+    fun `CronNext op explain reads like a human`() = runTest {
         val out = run(
             jsonArgs("op" to "CronNext", "expression" to "30 8 * * MON", "mode" to "explain")
         )
@@ -247,7 +247,7 @@ class TimeToolTest {
     }
 
     @Test
-    fun `CronNextLegacy validate accepts a good expression and names the bad field`() = runTest {
+    fun `CronNext op validate accepts a good expression and names the bad field`() = runTest {
         assertEquals("valid", run(jsonArgs("op" to "CronNext", "expression" to "30 8 * * MON", "mode" to "validate")))
 
         val bad = structured(jsonArgs("op" to "CronNext", "expression" to "65 8 * * *", "mode" to "validate"))

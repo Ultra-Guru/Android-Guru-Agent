@@ -31,10 +31,20 @@ shizuku = "13.1.5"
 core-ktx = "1.15.0"
 navigation = "2.8.5"
 work = "2.10.0"
+# #840：Baseline Profile 安装器（与 app/src/main/baseline-prof.txt 配套，缺一不生效）
+profileinstaller = "1.4.1"
 # KSP 2.3.12（KSP2）：Kotlin 2.3 时代起 KSP 版本脱离 <kotlin>-<ksp> 格式独立演进
 #（旧式 2.2.21-2.0.5 是最后的合并版本号），2.3.x KSP 支持全部 2.3.x Kotlin。
 ksp = "2.3.12"
 coil = "2.6.0"
+# security-crypto 1.1.0-alpha06（#802：alpha 构件锁定理由）——
+# EncryptedSharedPreferences 承载 GitHub token 等凭据与备份密钥，是安全
+# 边界组件：锁定的不是「alpha 凑合用」，而是指纹固定（凭据链组件不随上游
+# 发版节奏漂移）。上游对 EncryptedSharedPreferences 无演进的 stable 线
+#（1.1.0 stable 即 2025-07 终版，且该 API 已在 1.1.0 被官方弃用，指向回退
+# 普通 SharedPreferences / 自管密钥路线）。升级检查点 = 迁移
+# androidx.datastore + AndroidKeyStore 直存的评估（届时重评整条凭据存储链，
+# 而不是逐 alpha 追新）。
 security-crypto = "1.1.0-alpha06"
 junit = "4.13.2"
 # DCP ToolAuditLogger 兼容测试：JVM 单测侧 org.json（android.jar 桩在单测抛 Stub!，
@@ -97,6 +107,8 @@ compose-material-icons-core = { group = "androidx.compose.material", name = "mat
 # AndroidX
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core-ktx" }
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
+# #840：Baseline Profile 安装器（冷启动 AOT 预编译，规则在 app/src/main/baseline-prof.txt）
+profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 lifecycle-service = { group = "androidx.lifecycle", name = "lifecycle-service", version.ref = "lifecycle" }

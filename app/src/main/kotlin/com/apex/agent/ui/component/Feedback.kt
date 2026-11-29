@@ -1,5 +1,6 @@
 package com.apex.agent.ui.component
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -53,19 +55,28 @@ import java.util.concurrent.atomic.AtomicLong
  *  统一反馈层 —— 全 App 唯一的瞬时反馈组件（Snackbar 收敛层）
  * ═══════════════════════════════════════════════════════════════
  *
- * 现状（Task 5-d 之前）：全 app 17 处裸 `Toast.makeText` + 多处各自为政的
+ * 现状（#780 收敛后）：Task 5-d 之前全 app 17 处裸 `Toast.makeText` + 多处各自为政的
  * SnackbarHost（BrowserChrome / AggregationCenterScreen 各 remember 一套）+ AgentChat 的
  * `_uiFeedback` SharedFlow 再转 Toast —— 反馈路径六种风格混乱。本文件收敛为一个
- * 组件一条路径（主控接入：ApexRoot 外包一层 `FeedbackHost { ApexRoot() }`）：
+ * 组件一条路径（主控接入：ApexRoot 外包一层 `FeedbackHost { ApexRoot() }`），
+ * 此后旁路只剩白名单政策：
+ * - 组合内一律 [LocalFeedbackController]（禁止 Toast 直弹与私建 SnackbarHost）；
+ * - 非组合上下文（悬浮球管理器、脱离 Compose 树的 Service/回调层）允许系统
+ *   Toast 兜底，调用处必须注释白名单原因；[FileOpener] 等工具函数以可选
+ *   feedback 参数桥接两条路径（传入走 Snackbar，null 走 Toast 兜底）。
  *
  * ```
  * // 之后任意子树内（无需层层传回调）：
  * val feedback = LocalFeedbackController.current
- * feedback.show("已复制")                                        // INFO（中性档）
- * feedback.show("保存成功", FeedbackSeverity.SUCCESS)
- * feedback.show("下载失败", FeedbackSeverity.ERROR,
- *               withAction = "重试") { retryDownload() }
+ * feedback.showRes(R.string.chat_cd_copied)                          // INFO（中性档）
+ * feedback.showRes(R.string.chat_cd_copied, FeedbackSeverity.SUCCESS)
+ * feedback.showRes(R.string.chat_cd_copied, FeedbackSeverity.ERROR,
+ *               withAction = stringResource(R.string.code_dismiss)) { retryDownload() }
  * ```
+ *
+ * 取词口径（#776）：消息一律资源化 —— Compose 层先 `stringResource` 解析后
+ * 走 [show]（消息参数始终是最终文案）；组合外（VM / 控制器）走 [showRes]
+ * 给 @StringRes，控制器经 [FeedbackHost] 注入的 context 按当前语言解析。
  *
  * 视觉语言对齐 GlassComponents：INFO 走 surfaceVariant 中性档（轻、不抢焦点），
  * SUCCESS/ERROR 用固定语义容器色；WARNING 与 OfflineBanner 共用主题
@@ -126,7 +137,9 @@ private class FeedbackVisuals(
  */
 open class FeedbackController(
     private val snackbarHostState: SnackbarHostState? = null,
-    private val scope: CoroutineScope? = null
+    private val scope: CoroutineScope? = null,
+    // #776：资源取词通道 —— FeedbackHost 组合时注入，供 showRes 按当前语言解析。
+    private val context: Context? = null
 ) {
     private val lock = Any()
 
@@ -177,6 +190,23 @@ open class FeedbackController(
             }
         }
     }
+
+    /**
+     * 展示一条反馈（资源版，#776）：非 Compose 场景直接给 @StringRes，
+     * 控制器经注入的 context 按当前语言解析（无 context 的实例静默丢弃）。
+     * @param resId 文案资源
+     * @param formatArgs 可选格式化参数（同 Context.getString）
+     */
+    open fun showRes(
+        @StringRes resId: Int,
+        vararg formatArgs: Any,
+        severity: FeedbackSeverity = FeedbackSeverity.INFO,
+        withAction: String? = null,
+        onAction: (() -> Unit)? = null
+    ) {
+        val ctx = context ?: return
+        show(ctx.getString(resId, *formatArgs), severity, withAction, onAction)
+    }
 }
 
 /**
@@ -202,8 +232,9 @@ val LocalFeedbackController: ProvidableCompositionLocal<FeedbackController> =
 fun FeedbackHost(content: @Composable () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val controller = remember(snackbarHostState, scope) {
-        FeedbackController(snackbarHostState, scope)
+    val context = LocalContext.current
+    val controller = remember(snackbarHostState, scope, context) {
+        FeedbackController(snackbarHostState, scope, context)
     }
     CompositionLocalProvider(LocalFeedbackController provides controller) {
         Box(modifier = Modifier.fillMaxSize()) {
