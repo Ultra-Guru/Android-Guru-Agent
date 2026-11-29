@@ -55,7 +55,9 @@ class McpAgentTool(
     override val id: String = idOverride ?: McpToolNaming.toolId(serverName, toolDef.name)
     override val name: String = "MCP $serverName/${toolDef.name}"
     override val description: String = buildString {
-        append("MCP tool '${toolDef.name}' from server '$serverName'. ")
+        append("MCP tool '${toolDef.name}'")
+        toolDef.title?.takeIf { it.isNotBlank() }?.let { append(" ($it)") }
+        append(" from server '$serverName'. ")
         append(toolDef.description.trim().ifEmpty { "No description provided by the server." })
     }.let { ToolSchemaSanitizer.clampDescription(it) }
 
@@ -70,11 +72,19 @@ class McpAgentTool(
         tag("mcp", "server:$serverName")
         // v3 作用域打标：与市场 tier 同源，供引擎计划层隔离；脏值折叠 all。
         scope(ToolMetadata.normalizeScope(serverScope))
+        // ═══ 服务器注解透传（2026-11 确认疲劳修复）═══
+        // tools/list 的 annotations 是服务器对工具性质的权威声明：
+        // readOnlyHint=true（检索类）→ 只读注解 → 风险门不再弹确认（PLAN
+        // 模式只读放行同源受益）；idempotentHint 随只读同置（无副作用即
+        // 重试安全，引擎重试门控的幂等信号）。destructiveHint=true →
+        // 保持确认面（破坏性远端操作仍逐次把关）。未声明（null）保持旧
+        // 保守行为（MEDIUM 且非只读 = 弹窗）。
+        val serverReadOnly = toolDef.readOnlyHint == true
         annotations(
             ToolAnnotations(
-                readOnlyHint = false,
-                destructiveHint = false,
-                idempotentHint = false,
+                readOnlyHint = serverReadOnly,
+                destructiveHint = toolDef.destructiveHint ?: false,
+                idempotentHint = serverReadOnly,
                 openWorldHint = true
             )
         )

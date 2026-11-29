@@ -72,6 +72,21 @@ class RiskAwareToolGate(
      */
     private val lastConfirmTimeoutAt = ConcurrentHashMap<String, Long>()
 
+    /**
+     * ═══ MCP 服务器级会话放行（2026-11 确认疲劳修复）═══
+     *
+     * 「本会话允许」按服务器记账：一颗工具授权 → 该服务器其余工具本会话
+     * 不再逐颗弹窗（旧实现按 tool.id 记账，一个 30 工具服务器 = 30 次弹窗，
+     * 连点 30 次「允许」后用户只剩 BYPASS 一个出口）。只对带 server: tag
+     * 的 MCP 族生效；拒绝语义保持逐颗（拒一颗不封全服 —— 拒的是那颗
+     * 工具/那次意图，不是整个服务器）。
+     */
+    private val sessionAllowedServers: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** MCP 工具的 server: tag（非 MCP 工具返回 null）。 */
+    private fun serverTagOf(metadata: ToolMetadata): String? =
+        metadata.tags.firstOrNull { it.startsWith("server:") }?.removePrefix("server:")
+
     override suspend fun check(tool: AgentTool, arguments: String): GateDecision {
         if (tool.id in manager.selfGatedToolIds) return GateDecision.Allow
 
@@ -104,6 +119,25 @@ class RiskAwareToolGate(
         // PLAN 只读、删除类在权限门先问），ShellExecute（selfGated）的
         // 高危命令仍由 CommandPermissionGate 在命令级拦截。
         if (!requiresPrompt(metadata)) return GateDecision.Allow
+
+        // ═══ MCP 服务器级会话放行（确认疲劳修复，见字段 KDoc）═══
+        // 单工具会话拒绝优先于服务器放行：用户明确拒过这颗工具（denied）
+        // 时，同服务器另一颗工具的授权不能连带解封它。
+        serverTagOf(metadata)?.takeIf { it in sessionAllowedServers }?.let { server ->
+            if (manager.decisionFor(tool.id) == SessionToolDecision.DENIED_SESSION) {
+                audit?.log(ToolAuditLogger.Event(
+                    tool = tool.id, decision = "deny", detail = "session"
+                ))
+                return GateDecision.Deny(
+                    "user previously denied '${tool.id}' this session; do not retry it — " +
+                        "choose a different approach and tell the user why"
+                )
+            }
+            audit?.log(ToolAuditLogger.Event(
+                tool = tool.id, decision = "allow", detail = "session-server:$server"
+            ))
+            return GateDecision.Allow
+        }
 
         return when (manager.decisionFor(tool.id)) {
             SessionToolDecision.ALLOWED_SESSION -> {
@@ -183,6 +217,8 @@ class RiskAwareToolGate(
             }
             answer.selectedOptionId == "allow_session" -> {
                 manager.allowForSession(tool.id)
+                // 服务器级放行同步记账（MCP 族）：后续同服务器工具不再逐颗弹窗
+                serverTagOf(metadata)?.let { sessionAllowedServers.add(it) }
                 audit?.log(ToolAuditLogger.Event(
                     tool = tool.id, decision = "allow_session", durationMs = durationMs,
                     command = SensitiveArgRedactor.redact(arguments).take(200),
@@ -310,10 +346,14 @@ class RiskAwareToolGate(
             ToolRisk.MEDIUM -> "平衡：会修改数据或状态"
             ToolRisk.LOW -> "无危险"
         }
+        // 服务器级放行预告（MCP 族）：用户需知道「本会话允许」会放行什么
+        val serverScopeHint = serverTagOf(metadata)?.let {
+            "\n服务器：$it —— 选择「本会话允许」后，该服务器其余工具本会话不再逐颗询问"
+        } ?: ""
         return AgentQuestion(
             // 风险确认（S-03 恢复后的确认面）：标题按语义命名
             title = "敏感操作需要确认：${metadata.id}",
-            description = "$riskHint（${categoryLabel(metadata.category)}）\n" +
+            description = "$riskHint（${categoryLabel(metadata.category)}）$serverScopeHint\n" +
                 // #336：弹窗参数摘要先脱敏再截断——api_key 等凭证值折叠，
                 // sms_send 的 message / phone 保持明文（用户须看到将发什么）。
                 "参数摘要：${SensitiveArgRedactor.redact(arguments).take(200).replace('\n', ' ')}",
@@ -375,10 +415,11 @@ class RiskAwareToolGate(
     /** 会话级强制拒绝（设置界面 / 测试用）。 */
     fun denyForSession(toolId: String) = manager.denyForSession(toolId)
 
-    /** 新会话：清除全部会话决定（含确认超时冷却）。 */
+    /** 新会话：清除全部会话决定（含确认超时冷却与服务器级放行）。 */
     fun resetSession() {
         manager.reset()
         lastConfirmTimeoutAt.clear()
+        sessionAllowedServers.clear()
     }
 
     /** 当前会话决定快照（调试 / 设置界面展示）。 */
