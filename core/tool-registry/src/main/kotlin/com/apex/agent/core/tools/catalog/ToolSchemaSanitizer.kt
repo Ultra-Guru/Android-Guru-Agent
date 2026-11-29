@@ -72,9 +72,9 @@ object ToolSchemaSanitizer {
         val inlined = inlineRefs(root)
         var out = repairSchemaNode(inlined, forceObjectType = true).toString()
         if (out.length > MAX_SCHEMA_CHARS) {
-            out = repairSchemaNode(
-                clampDeepDescriptions(inlined), forceObjectType = true
-            ).toString()
+            val clamped = clampDeepDescriptions(inlined) as? JsonObject
+                ?: return SKELETON
+            out = repairSchemaNode(clamped, forceObjectType = true).toString()
         }
         return if (out.length <= MAX_SCHEMA_CHARS) out else SKELETON
     }
@@ -110,7 +110,8 @@ object ToolSchemaSanitizer {
         seen: MutableSet<JsonObject>
     ): JsonElement = when (node) {
         is JsonObject -> {
-            val ref = (node["$ref"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            // 字符串里的 $ref 必须转义（字符串模板会把 $ref 当插值变量）
+            val ref = (node["\$ref"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             if (ref != null) {
                 val target = resolvePointer(root, ref)
                     ?: return JsonObject(emptyMap())
@@ -258,7 +259,7 @@ object ToolSchemaSanitizer {
         val out = linkedMapOf<String, JsonElement>()
         node.entries.forEach { (k, v) -> if (k != "allOf") out[k] = v }
         val mergedProps = (node["properties"] as? JsonObject)
-            ?.let { linkedMapOf(it.entries) } ?: linkedMapOf()
+            ?.let { LinkedHashMap<String, JsonElement>(it) } ?: LinkedHashMap()
         val mergedRequired = (node["required"] as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNullSafe() }
             ?.toMutableList() ?: mutableListOf()
