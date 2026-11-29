@@ -511,23 +511,15 @@ class CodeStreamSession {
         // 溯源会计从恢复轴重建：恢复条目全部视为「本轮」基线（idle 期两档
         // 渲染等价，不消费；下一次 beginRun 归零后进入真实 run 粒度会计）
         runToolOrigins.clear()
-        restored.forEach { entry ->
-            if (entry is StreamEntry.ToolCapsuleEntry) {
-                runToolOrigins[entry.call.id] = entry.call.origin to entry.call.originLabel
-            }
+        val restoredCalls = restored.filterIsInstance<StreamEntry.ToolCapsuleEntry>()
+        restoredCalls.forEach { entry ->
+            runToolOrigins[entry.call.id] = entry.call.origin to entry.call.originLabel
+            toolCalls[entry.call.id] = entry.call
         }
-        runFailedCount = restored.count {
-            (it as? StreamEntry.ToolCapsuleEntry)?.call?.status == ToolCallStatus.FAILED
-        }
-        toolCallCount = restored.count { it is StreamEntry.ToolCapsuleEntry }
-        failedToolCallCount = restored.count {
-            (it as? StreamEntry.ToolCapsuleEntry)?.call?.status == ToolCallStatus.FAILED
-        }
-        restored.forEach { entry ->
-            if (entry is StreamEntry.ToolCapsuleEntry) {
-                toolCalls[entry.call.id] = entry.call
-            }
-        }
+        toolCallCount = restoredCalls.size
+        // 失败会计（run 粒度与跨 run 累计两档）恢复后同值：本 run 起点 = 恢复轴
+        runFailedCount = restoredCalls.count { it.call.status == ToolCallStatus.FAILED }
+        failedToolCallCount = runFailedCount
         dirty = true
     }
 
@@ -866,13 +858,18 @@ class CodeStreamSession {
                 cycle = VerifyCycle(cycleRound, openCycleEdits.toList(), openCycleVerifies.toList(), pendingVerifyPassed),
                 calls = calls
             )
-            // 只折叠轮内工具胶囊；思考/迭代状态等非工具条目原位保留
-            // （整段 subList 清空会把它们一并吞掉——时间轴数据丢失）
+            // 只折叠轮内工具胶囊：思考/迭代状态等非工具条目与轮外工具胶囊
+            // （edit 与 verify 之间夹的读取/命令——验证前先看现场是常见时序）
+            // 都原位保留；旧实现按「区间内全部工具胶囊」清空，轮外胶囊既不
+            // 入轮次明细也不留时间轴，整颗静默蒸发（随检查点持久化不可追溯）。
+            val foldIds = ids.mapTo(HashSet()) { toolEntryId(it) }
             val range = entries.subList(firstIdx, lastIdx + 1)
-            val nonTool = range.filterNot { it is StreamEntry.ToolCapsuleEntry }
+            val kept = range.filterNot { it.id in foldIds }
             range.clear()
             entries.add(firstIdx, cycleEntry)
-            nonTool.forEachIndexed { i, entry -> entries.add(firstIdx + 1 + i, entry) }
+            kept.forEachIndexed { i, entry -> entries.add(firstIdx + 1 + i, entry) }
+            // 区间清空 + 回插改变后续下标：索引整表重建（省掉热路径线性自愈）
+            entryIndex.rebuild(entries)
             dirty = true
         }
         openCycleEdits = mutableListOf()
@@ -963,7 +960,6 @@ class CodeStreamSession {
 
     private fun nextId(): String = "e-${++entrySeq}"
 
-    /** 从条目 id 提取序号（“e-42” / “cycle-1-e-43” → 42/43；其余 → 0）。 */
     private fun buildSnapshot(): CodeStreamSnapshot {
         val activeBuf = activeTerminalCallId?.let { terminalBuffers[it] }
         return CodeStreamSnapshot(

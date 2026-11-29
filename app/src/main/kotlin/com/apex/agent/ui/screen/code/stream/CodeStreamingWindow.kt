@@ -114,7 +114,7 @@ internal fun StreamingCodeWindow(
             if (writeContent != null) {
                 StreamOmittedHint(preview.writeContentTruncated)
                 StreamCodeBlock(
-                    text = tailLines(writeContent, maxLines) + cursor,
+                    text = tailLines(writeContent, maxLines, openTail = cursor.isNotEmpty()) + cursor,
                     color = STREAM_ADD,
                     lineBg = STREAM_ADD,
                     cursorAlpha = if (cursor.isNotEmpty()) cursorAlpha else null,
@@ -134,7 +134,7 @@ internal fun StreamingCodeWindow(
                 }
                 if (new != null) {
                     StreamCodeBlock(
-                        text = (tailLines(new, maxLines) + cursor).prependPlus(),
+                        text = (tailLines(new, maxLines, openTail = cursor.isNotEmpty()) + cursor).prependPlus(),
                         color = STREAM_ADD,
                         lineBg = STREAM_ADD,
                         cursorAlpha = if (cursor.isNotEmpty()) cursorAlpha else null,
@@ -252,9 +252,22 @@ private fun streamSizeText(preview: StreamArgsPreview): String {
     return ""
 }
 
-/** 尾窗截取：只展示最后 [maxLines] 行（流式增量永远在尾部）。 */
-private fun tailLines(content: String, maxLines: Int): String =
-    content.lineSequence().toList().takeLast(maxLines).joinToString("\n")
+/**
+ * 尾窗截取：只展示最后 [maxLines] 行（流式增量永远在尾部）。
+ *
+ * [openTail]（光标拼接场景）且内容以换行收尾时补一个空尾行：[lineSequence]
+ * 丢弃末尾空行，不补则「正文 + ▍」拼出的光标回跳到上一行行尾——模型每写完
+ * 一行（content 以 `\n` 结尾的分片）光标就上跳一次、下一字符到达再跳回来，
+ * 代码窗逐行抖动。
+ */
+private fun tailLines(content: String, maxLines: Int, openTail: Boolean = false): String {
+    val lines = content.lineSequence().toList().takeLast(maxLines).toMutableList()
+    if (openTail && (content.endsWith('\n') || content.endsWith('\r'))) {
+        if (lines.size >= maxLines) lines.removeAt(0)
+        lines += ""
+    }
+    return lines.joinToString("\n")
+}
 
 /** diff 语义前缀：删除行「− 」/新增行「+ 」（与 CodeDiffView 行首同口径）。 */
 private fun String.prependMinus(): String = lineSequence().joinToString("\n") { "− $it" }
