@@ -86,12 +86,18 @@ internal fun RikkaStreamTimeline(
     val completeActive = isStreaming && renderMode == CodeOutputMode.COMPLETE
     // SPE-07 P1-4：完整档切片缓存 —— remember 键用 (entries.size, completeActive)：
     // 流式文本分片走 replaceEntry 原位合并（size 不变）→ 不再每拍全量重扫切片；
-    // beginRun 追加 UserEntry / 新条目（size 变化）自动失效重算。流式档恒
-    // 直读快照（零切片零缓存——remember 键含快照实例会退化为每拍重算）。
+    // beginRun 追加 UserEntry / 新条目（size 变化）自动失效重算。流式档走
+    // rememberStableList 实例稳定（#864：快照每拍重建条目列表，结构等价时
+    // 复用上一实例——下游派生与条目 lambda 的强跳过得以命中）。
     val visibleEntries = if (completeActive) {
         remember(snapshot.entries.size, completeActive) { completeModeVisibleEntries(snapshot.entries) }
     } else {
-        snapshot.entries
+        // #864：快照每拍 toList() 重建条目列表（哪怕本拍只动了 terminalContent）
+        // ——强跳过下 remember 键按身份（===）比较，实例翻新即让下游
+        // remember(visibleEntries) 全部失效、所有可见条目 lambda 重执行。
+        // 结构等价时复用上一实例：单遍 O(n) 结构比较远比全列表条目
+        // lambda 重执行便宜；内容真变（末条目增长/状态翻转）才换新实例。
+        rememberStableList(snapshot.entries)
     }
     // Rikka 分段：连续工具胶囊（跨族）聚合为一块——聊天形态下工具过程
     // 整体收进抽屉，台面只留结论气泡与聚合块头行。
@@ -111,6 +117,11 @@ internal fun RikkaStreamTimeline(
     // 点时间轴空白收起输入法（与胶囊时间轴同款 IME 纪律）
     val imeDismisser = rememberImeDismisser()
     val showFab by remember { derivedStateOf { anchor.isDetachedFromBottom } }
+    // #864：低频字段提升为独立实例后供条目 lambda 捕获 —— 不再捕获整只
+    // 快照（每拍新实例，捕获即所有可见条目 lambda 每拍重执行）。重试态/
+    // 工具计数只在重试窗口与胶囊建立点翻转，实例低频翻新。
+    val llmRetry = snapshot.llmRetry
+    val toolUsage = snapshot.toolUsage
 
     // 展开动画补锚（终端尾窗 busy 翻转的弹簧收敛期再补一次贴尾）
     LaunchedEffect(terminal?.busy, terminal?.collapsed) {
@@ -155,23 +166,31 @@ internal fun RikkaStreamTimeline(
         ) {
             segments.forEach { segment ->
                 when (segment) {
-                    is RikkaSegment.Single ->
-                        item(key = segment.entry.id) {
+                    is RikkaSegment.Single -> {
+                        // #864：条目 lambda 只捕获实例稳定的 entry 与提升后的
+                        // llmRetry——entry 只在该条目被 replaceEntry 替换时换实例，
+                        // 其余条目（含末条目增长拍）=== 命中、整体跳过。
+                        val entry = segment.entry
+                        item(key = entry.id) {
                             RikkaStreamCard(
-                                entry = segment.entry,
+                                entry = entry,
                                 onToolClick = onToolClick,
-                                llmRetry = snapshot.llmRetry,
+                                llmRetry = llmRetry,
                                 onRetryRun = onRetryRun
                             )
                         }
+                    }
 
-                    is RikkaSegment.ToolBlock ->
+                    is RikkaSegment.ToolBlock -> {
+                        // 同上：捕获 calls（分段实例稳定时同实例）而非 segment。
+                        val calls = segment.calls
                         item(key = segment.blockKey) {
                             RikkaToolBlock(
-                                calls = segment.calls,
+                                calls = calls,
                                 onToolClick = onToolClick
                             )
                         }
+                    }
                 }
             }
             // ═══ 内联终端胶囊：时间轴末条（与胶囊时间轴同款接线）═══
@@ -191,8 +210,8 @@ internal fun RikkaStreamTimeline(
             if (completeActive) {
                 item(key = KEY_RIKKA_COMPLETE_GENERATING) {
                     CompleteModeGeneratingCard(
-                        toolUsage = snapshot.toolUsage,
-                        llmRetry = snapshot.llmRetry
+                        toolUsage = toolUsage,
+                        llmRetry = llmRetry
                     )
                 }
             }
@@ -277,3 +296,27 @@ private const val KEY_RIKKA_COMPLETE_GENERATING = "rikka-complete-generating"
 
 /** 展开弹簧收敛时长（补锚延时；与胶囊时间轴同值）。 */
 private const val EXPAND_SETTLE_MS = 350L
+
+// ═══ 派生结构实例稳定（Issue #864）═══
+
+/** 上一稳定实例持有者（普通字段写不经快照系统，零重组副作用）。 */
+private class StableListRef<T>(var value: List<T>? = null)
+
+/**
+ * 结构等价复用：内容未变时返回上一 List 实例（=== 命中 → 下游
+ * remember(visibleEntries) 与 LazyColumn 条目 lambda 的强跳过不失效），
+ * 内容真变才换新实例。单遍 O(n) 结构比较（数据类 equals），比「全列表
+ * 条目 lambda 重执行」便宜几个数量级。
+ *
+ * 形态上等价于 remember(raw) 的结构键语义，但强跳过模式下不稳定类型的
+ * remember 键按身份比较——本助手显式补上「身份翻新但内容等价」时的
+ * 实例复用，两种键比较口径下行为一致。
+ */
+@Composable
+private fun <T> rememberStableList(raw: List<T>): List<T> {
+    val ref = remember { StableListRef<T>() }
+    return remember(raw) {
+        val prev = ref.value
+        if (prev != null && prev == raw) prev else raw.also { ref.value = it }
+    }
+}

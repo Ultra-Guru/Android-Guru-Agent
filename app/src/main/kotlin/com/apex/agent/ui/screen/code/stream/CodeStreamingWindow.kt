@@ -1,10 +1,5 @@
 package com.apex.agent.ui.screen.code.stream
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,12 +97,14 @@ internal fun StreamingCodeWindow(
             // perf-20261114：动画 State 直接下传、仅在末行 CursorLine 内取值
             // —— 旧实现组合期取值，呼吸期间整个代码窗（14 行 + 头行）每帧
             // 重组；现每帧仅末行一个小 Text 重组。
-            val transition = rememberInfiniteTransition(label = "stream-cursor")
-            val cursorAlpha = transition.animateFloat(
-                initialValue = 0.15f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-                label = "stream-cursor-alpha"
+            // #866：光标只在 WAITING（参数生成中）亮起（cursor 非空才读取
+            // 动画值），RUNNING 起值已不被读取——旧无条件过渡让执行期（写入
+            // 的主要时长）白跑帧循环；改由 generating 门控，视觉口径不变。
+            val cursorAlpha = rememberLiveBreathAlpha(
+                live = generating,
+                minValue = 0.15f,
+                durationMillis = 750,
+                label = "stream-cursor"
             )
             val cursor = if (generating) STREAM_CURSOR else ""
             val writeContent = preview.writeContent

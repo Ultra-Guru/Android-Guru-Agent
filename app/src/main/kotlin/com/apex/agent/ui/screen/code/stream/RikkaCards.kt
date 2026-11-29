@@ -290,16 +290,13 @@ private fun RikkaThinkingCard(
     // 流式标题呼吸（rikkahub shimmer 同语义的轻量替代）。
     // perf-20261114：State 直传 + graphicsLayer 块内读取 —— 零重组零重测
     //（旧实现组合期取值改 Text 颜色，思考卡随脉冲 60fps 重组）。
-    val titlePulse = rememberInfiniteTransition(label = "rikka-think-pulse")
-        .animateFloat(
-            initialValue = 0.6f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 800, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "rikka-think-pulse-alpha"
-        )
+    // #866：isStreaming 才组合无限过渡 —— 思考收束后计时卡常驻时间轴
+    // （「思考了 X 秒」定格），旧无条件过渡让空闲态每帧空转；视觉不变：
+    // isStreaming 呼吸（0.6↔1 线性）/ 终态静态 1f 同口径。
+    val titlePulse = rememberLinearBreathAlpha(
+        live = isStreaming,
+        label = "rikka-think-pulse"
+    )
     // v1.7 部件皮肤（PartSkin spec FR-5）：思考卡默认浅白液态玻璃 ——
     // 重试红只上图标/标题（FR-11）。纯状态卡无 onClick：无涟漪反馈。
     PartSurface(
@@ -332,7 +329,8 @@ private fun RikkaThinkingCard(
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .graphicsLayer {
-                            alpha = if (isStreaming) titlePulse.value else 1f
+                            // idle 分支恒 1f（#866 门控在 rememberLinearBreathAlpha 内）
+                            alpha = titlePulse.value
                         }
                 )
             }
