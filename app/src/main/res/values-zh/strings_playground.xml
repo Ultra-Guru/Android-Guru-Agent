@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 游乐场（插件街机 + 字符风暴）字符串（中文）。与 values/strings_playground.xml
+     键键镜像（scripts/check_string_mirror.py 门禁）。 -->
+<resources>
+    <!-- 街机目录屏 -->
+    <string name="playground_title">游乐场 · 插件街机</string>
+    <string name="playground_intro">每个游戏都是一个自包含 HTML 插件（内联 chenglou/pretext，MIT，零网络请求）。十款内置各锚定一个不同的测量 API —— 宽度、行数、收缩包裹、逐行变宽路由。任意 .html 游戏文件也可以导入即玩；同一 HTML 还能包成 APK 插件（见仓库 playground/README.md 的转化指南）。</string>
+    <string name="playground_import_button">导入游戏 HTML</string>
+    <string name="playground_arcade_section_fmt">PRETEXT 插件街机 · %1$d 内置</string>
+
+    <!-- 导入反馈（activity-result 回调里经 context.getString 解析） -->
+    <string name="playground_import_read_fail">读取所选文件失败</string>
+    <string name="playground_import_installed_fmt">已安装游戏插件「%1$s」—— 目录见</string>
+    <string name="playground_import_conflict_fmt">插件 id「%1$s」与内置或已装游戏冲突 —— 拒绝覆盖</string>
+    <string name="playground_import_not_html">所选文件不是 HTML —— 无法安装</string>
+    <string name="playground_import_io_error">安装写盘失败（详见运行日志）</string>
+
+    <!-- 卸载流程 -->
+    <string name="playground_uninstall_title">卸载游戏插件</string>
+    <string name="playground_uninstall_confirm_fmt">确定卸载「%1$s」？其本地目录与战绩将被删除。</string>
+    <string name="playground_uninstalled_fmt">已卸载「%1$s」</string>
+    <string name="playground_uninstall_fail">卸载失败（详见运行日志）</string>
+    <string name="playground_uninstall_action">卸载</string>
+    <string name="playground_cancel">取消</string>
+    <string name="playground_uninstall_game">卸载游戏</string>
+
+    <!-- 游戏卡片 -->
+    <string name="playground_source_builtin">内置</string>
+    <string name="playground_source_installed">已装</string>
+    <string name="playground_native_badge">原生</string>
+    <string name="playground_native_card_desc">Compose TextMeasurer 实测宽度驱动的物理拼词街机 —— 插件街机的原生孪生</string>
+    <string name="playground_enter">进入</string>
+
+    <!-- 插件化说明卡 -->
+    <string name="playground_docs_title">把游戏做成插件 / 把插件变成 APK</string>
+    <string name="playground_docs_desc">游戏插件格式（game.json + 单文件 index.html）、安装目录与「HTML → WebView 壳 APK 插件」转化模板见仓库 playground/ 与 docs/playground-plugin-arcade.md。</string>
+
+    <!-- HTML 游戏街机屏（WebView 宿主） -->
+    <string name="playground_exit_game">退出游戏</string>
+    <string name="playground_reload_game">重载游戏</string>
+    <string name="playground_html_plugin_badge">HTML 插件</string>
+
+    <!-- 导入插件 manifest（导入时写盘的 game.json）+ 目录日志 -->
+    <string name="playground_imported_tagline_fmt">导入的 HTML 游戏插件 · %1$d 字符 · 单文件自包含</string>
+    <string name="playground_imported_controls">见游戏内说明</string>
+    <string name="playground_log_builtin_scan_fail_fmt">内置游戏目录扫描失败：%1$s</string>
+    <string name="playground_log_builtin_no_manifest_fmt">内置游戏 %1$s 缺少合法 game.json —— 目录如实跳过</string>
+    <string name="playground_log_installed_scan_fail_fmt">安装游戏目录扫描失败：%1$s</string>
+    <string name="playground_log_installed_incomplete_fmt">安装游戏 %1$s 形状不完整 —— 目录如实跳过</string>
+    <string name="playground_log_import_not_html">导入失败：内容不是 HTML</string>
+    <string name="playground_log_import_conflict_fmt">导入失败：id「%1$s」与内置或已装游戏冲突</string>
+    <string name="playground_log_import_write_fail_fmt">导入写盘失败：%1$s</string>
+    <string name="playground_log_uninstall_fail_fmt">卸载失败：%1$s</string>
+
+    <!-- 字符风暴 · 原生街机详情页头 -->
+    <string name="glyph_storm_title">字符风暴 · GLYPH STORM</string>
+    <string name="glyph_storm_subtitle">原生街机 · Compose TextMeasurer 实测排版宽度驱动物理</string>
+    <string name="glyph_storm_intro">每个字符的物理半径都是真实排版宽度（i 窄、W 宽、「你」满格）—— 与 WebView 插件游戏里的 chenglou/pretext 完成同一测量契约。引力井、捕获环、拍虫与连击都在这套真实尺寸的物理里发生。</string>
+    <string name="glyph_storm_back">← 返回插件目录</string>
+    <string name="glyph_storm_mode_pretext">pretext 实测</string>
+    <string name="glyph_storm_mode_mono">等宽近似</string>
+    <string name="glyph_storm_mode_pretext_desc">pretext 实测：字符宽度 = 真实排版宽度 —— 目标字符带虚线假宽框可对照</string>
+    <string name="glyph_storm_mode_mono_desc">等宽近似：所有字符按 0.6em 假宽度算物理 —— 等宽思维，手感立变笨拙</string>
+
+    <!-- 战绩档案 -->
+    <string name="glyph_storm_stats_title">战绩档案</string>
+    <string name="glyph_storm_stat_high_score">最高分</string>
+    <string name="glyph_storm_stat_games">场次</string>
+    <string name="glyph_storm_stat_words">累计清词</string>
+    <string name="glyph_storm_stat_combo">最长连击</string>
+    <string name="glyph_storm_stats_note">本机持久化（应用私有目录），换词库 / 重装即清零 —— 街机的诚实计分板。</string>
+
+    <!-- pretext 实测展窗 -->
+    <string name="glyph_storm_showcase_title">pretext 实测展窗</string>
+    <string name="glyph_storm_showcase_desc">同一字号（20sp 等宽字体）下，这些字符的实测宽度各不相同 —— 字符风暴的全部物理都建立在这张表上：</string>
+    <string name="glyph_storm_showcase_note">灵感与测量契约来自 chenglou/pretext（MIT）—— 一个把「文本测量」本身做成 API 的排版库；插件街机里的十款 HTML 游戏与原生街机是它的一体两面。</string>
+
+    <!-- 玩法速查 -->
+    <string name="glyph_storm_howto_title">玩法速查</string>
+    <string name="glyph_storm_howto_1">按住屏幕拖动 —— 手指就是引力井，字符被吸向指尖</string>
+    <string name="glyph_storm_howto_2">把发光的目标字符吸进中央捕获环，空槽幽灵字提示缺什么</string>
+    <string name="glyph_storm_howto_3">拼满整词清场奖励 + 难度爬升（虫子更快更多）</string>
+    <string name="glyph_storm_howto_4">虫子爬向环会咬血（三颗心），点按直接拍死 +15</string>
+    <string name="glyph_storm_howto_5">连续捕获攒连击倍率；被咬断连击</string>
+
+    <!-- 目标词表（按「 · 」分隔，见 GlyphStormEngine.WORD_LIST_SEPARATOR） -->
+    <string name="glyph_storm_words">终端 · 玻璃 · 智能 · 推理 · 引力 · 量子 · 风暴 · PRETEXT · STORM · AGENT · TOKEN · GLASS · PIXEL · LOGIC</string>
+
+    <!-- 局内 HUD、遮罩与控制排 -->
+    <string name="glyph_storm_ready_hint">按住屏幕拖动 = 引力井，把发光的目标字符吸进中央环；\n点按虫子可以拍死；虫子咬到环会掉一颗心。拼满整词大额加分。</string>
+    <string name="glyph_storm_start">开始游戏</string>
+    <string name="glyph_storm_start_short">开始</string>
+    <string name="glyph_storm_pause_short">暂停</string>
+    <string name="glyph_storm_paused">已暂停</string>
+    <string name="glyph_storm_resume">继续</string>
+    <string name="glyph_storm_restart">重新开始</string>
+    <string name="glyph_storm_over">游戏结束</string>
+    <string name="glyph_storm_over_summary_fmt">本局 %1$d 分 · 清词 %2$d 个</string>
+    <string name="glyph_storm_play_again">再来一局</string>
+    <string name="glyph_storm_hint_running">引力井随手指移动 —— 拖住不放</string>
+    <string name="glyph_storm_hint_paused">已暂停 —— 环与字符停在原地</string>
+    <string name="glyph_storm_hint_ready">PRETEXT 实测宽度驱动物理 —— 每个字符都是真实排版尺寸</string>
+</resources>

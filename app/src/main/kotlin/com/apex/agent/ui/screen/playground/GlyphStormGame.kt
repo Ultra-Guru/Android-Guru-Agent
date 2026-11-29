@@ -49,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.apex.agent.R
 import com.apex.agent.ui.glass.GlassButton
 import kotlin.math.sin
 
@@ -95,8 +97,11 @@ internal fun GlyphStormGame(
         fontSize = 22.sp,
         fontWeight = FontWeight.Bold
     )
-    val charset = remember {
-        (GlyphStormEngine.WORDS.flatMap { it.toList() } +
+    // 目标词表本地化：glyph_storm_words 资源按引擎约定的分隔符切分注入
+    val wordsRaw = stringResource(R.string.glyph_storm_words)
+    val stormWords = remember(wordsRaw) { wordsRaw.split(GlyphStormEngine.WORD_LIST_SEPARATOR) }
+    val charset = remember(stormWords) {
+        (stormWords.flatMap { it.toList() } +
             GlyphStormEngine.DEFAULT_DISTRACTORS).distinct()
     }
     val layouts: Map<Char, TextLayoutResult> = remember(glyphStyle, charset, textMeasurer) {
@@ -108,15 +113,15 @@ internal fun GlyphStormGame(
     // 等宽近似：0.6em 假宽度（拉丁等宽终端的平均口径）—— sp→px 含 fontScale
     val monoWidth = remember(density) { with(density) { 22.sp.toPx() } * 0.60f }
 
-    // ═══ 引擎：测量模式切换即重建（宽度表是构造参数）═══
-    val engine = remember(monoMode, pxPerDp) {
+    // ═══ 引擎：测量模式 / 词表切换即重建（宽度表与词表都是构造参数）═══
+    val engine = remember(monoMode, pxPerDp, stormWords) {
         val widthProvider: (Char) -> Float = if (monoMode) {
             { _ -> monoWidth }
         } else {
             { c -> layouts[c]?.size?.width?.toFloat() ?: monoWidth }
         }
         GlyphStormEngine(
-            words = GlyphStormEngine.WORDS,
+            words = stormWords,
             glyphWidth = widthProvider,
             pxPerDp = pxPerDp
         )
@@ -290,43 +295,58 @@ private fun StormOverlay(
     when (hud.phase) {
         GlyphStormEngine.Phase.READY -> OverlayPanel {
             Text(
-                "字符风暴 · GLYPH STORM",
+                stringResource(R.string.glyph_storm_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
             Text(
-                "按住屏幕拖动 = 引力井，把发光的目标字符吸进中央环；\n" +
-                    "点按虫子可以拍死；虫子咬到环会掉一颗心。拼满整词大额加分。",
+                stringResource(R.string.glyph_storm_ready_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            GlassButton(text = "开始游戏", onClick = onStart, leadingIcon = Icons.Default.PlayArrow)
+            GlassButton(
+                text = stringResource(R.string.glyph_storm_start),
+                onClick = onStart,
+                leadingIcon = Icons.Default.PlayArrow
+            )
         }
         GlyphStormEngine.Phase.PAUSED -> OverlayPanel {
             Text(
-                "已暂停",
+                stringResource(R.string.glyph_storm_paused),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassButton(text = "继续", onClick = onResume, leadingIcon = Icons.Default.PlayArrow)
-                GlassButton(text = "重新开始", onClick = onRestart, leadingIcon = Icons.Default.Refresh)
+                GlassButton(
+                    text = stringResource(R.string.glyph_storm_resume),
+                    onClick = onResume,
+                    leadingIcon = Icons.Default.PlayArrow
+                )
+                GlassButton(
+                    text = stringResource(R.string.glyph_storm_restart),
+                    onClick = onRestart,
+                    leadingIcon = Icons.Default.Refresh
+                )
             }
         }
         GlyphStormEngine.Phase.OVER -> OverlayPanel {
             Text(
-                "游戏结束",
+                stringResource(R.string.glyph_storm_over),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.error
             )
             Text(
-                "本局 ${hud.score} 分 · 清词 ${hud.wordsCleared} 个",
+                stringResource(R.string.glyph_storm_over_summary_fmt, hud.score, hud.wordsCleared),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            GlassButton(text = "再来一局", onClick = onRestart, leadingIcon = Icons.Default.Refresh)
+            GlassButton(
+                text = stringResource(R.string.glyph_storm_play_again),
+                onClick = onRestart,
+                leadingIcon = Icons.Default.Refresh
+            )
         }
         GlyphStormEngine.Phase.RUNNING -> Unit
     }
@@ -365,19 +385,23 @@ private fun StormControls(hud: StormHud, onStart: () -> Unit, onPause: () -> Uni
     ) {
         when (hud.phase) {
             GlyphStormEngine.Phase.READY -> GlassButton(
-                text = "开始", onClick = onStart, leadingIcon = Icons.Default.PlayArrow
+                text = stringResource(R.string.glyph_storm_start_short),
+                onClick = onStart,
+                leadingIcon = Icons.Default.PlayArrow
             )
             GlyphStormEngine.Phase.RUNNING -> GlassButton(
-                text = "暂停", onClick = onPause, leadingIcon = Icons.Default.Pause
+                text = stringResource(R.string.glyph_storm_pause_short),
+                onClick = onPause,
+                leadingIcon = Icons.Default.Pause
             )
             GlyphStormEngine.Phase.PAUSED -> Unit
             GlyphStormEngine.Phase.OVER -> Unit
         }
         Text(
             text = when (hud.phase) {
-                GlyphStormEngine.Phase.RUNNING -> "引力井随手指移动 —— 拖住不放"
-                GlyphStormEngine.Phase.PAUSED -> "已暂停 —— 环与字符停在原地"
-                else -> "PRETEXT 实测宽度驱动物理 —— 每个字符都是真实排版尺寸"
+                GlyphStormEngine.Phase.RUNNING -> stringResource(R.string.glyph_storm_hint_running)
+                GlyphStormEngine.Phase.PAUSED -> stringResource(R.string.glyph_storm_hint_paused)
+                else -> stringResource(R.string.glyph_storm_hint_ready)
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -472,7 +496,7 @@ private fun DrawScope.drawRing(
     )
     // 卡槽排：pretext 宽度直出 —— 每槽宽 = 该字符实测宽 + 内边距
     val slotH = glyphHeight + 14.dp.toPx()
-    val word = GlyphStormEngine.WORDS[engine.wordIndex % GlyphStormEngine.WORDS.size]
+    val word = engine.currentWord
     for (i in engine.slotXs.indices) {
         val x = engine.slotXs[i]
         val sw = engine.slotWidths[i]
@@ -560,7 +584,7 @@ private fun DrawScope.drawGlyphs(
 
 /** 该字符在当前词里是否还有空槽可填（目标字符判定）。 */
 private fun hasEmptySlotFor(engine: GlyphStormEngine, ch: Char): Boolean {
-    val word = GlyphStormEngine.WORDS[engine.wordIndex % GlyphStormEngine.WORDS.size]
+    val word = engine.currentWord
     for (i in engine.slots.indices) {
         if (engine.slots[i] == null && word[i] == ch) return true
     }
