@@ -1,0 +1,62 @@
+name: Checkout apex-kit (pinned)
+description: >-
+  apex-kit composite 库的「读 lock → 检出嵌套目录」两步样板，收编为单一
+  事实源（#783 第一步）：六套 kit 在 4 个 workflow 共 33 处复制同一模板，
+  任何接入策略变更都要人工同步 5+ 个文件 —— 新增检出一律用本动作；存量
+  33 处随各流水线例行重构逐步迁移（迁移时保持输出与内联版等价）。
+
+# 与内联版的等价关系（迁移对照）：
+#   内联「Read apex-kit-X pin」+「Checkout apex-kit-X (pinned)」两步
+#   = 本动作一次调用；缺锁回退 main 的防御语义与 ::warning 提示保留；
+#   输出 sha 供后续步骤引用（如审计对照）。
+#
+# 用法示例：
+#   - uses: ./.github/actions/kit-checkout
+#     with:
+#       kit-repo: apex-kit-browser
+#       lock-file: gradle/browser-kit.lock
+#       path: apex-kit-browser
+
+inputs:
+  kit-repo:
+    description: 上游 kit 仓库名（Ultra-Guru/ 下的仓库名，如 apex-kit-browser）
+    required: true
+  lock-file:
+    description: 仓库内锁定文件路径（如 gradle/browser-kit.lock；缺锁回退 main）
+    required: true
+  path:
+    description: 检出到 workspace 内的嵌套路径（settings.gradle.kts 的兜底 includeBuild 分支命中）
+    required: true
+  kit-desc:
+    description: 检出用途的简短说明（进 step 名，便于日志检索；如 composite build, pinned）
+    required: false
+    default: ''
+
+outputs:
+  sha:
+    description: 实际解析出的 pin（锁定 SHA 或回退的 main）
+    value: ${{ steps.pin.outputs.sha }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read ${{ inputs.kit-repo }} pin
+      id: pin
+      # 锁定文件由 sync-*-kit 工作流自动维护：上游 main 有新绿提交 → 锁
+      # 文件 bump → 本仓库 push → 全流水线以新锁定版本构建。缺锁回退
+      # main（防御旧分支/分叉构建）—— CI 只验证不发货，回退可接受；
+      # 发布流水线 release.yml 同场景 fail-closed，绝不回退。
+      shell: bash
+      run: |
+        set -euo pipefail
+        PIN=$(head -n 1 ${{ inputs.lock-file }} 2>/dev/null || true)
+        if [ -z "$PIN" ]; then
+          echo "::warning::${{ inputs.lock-file }} 缺失 —— 防御性回退 ${{ inputs.kit-repo }} main HEAD（仅限 CI 验证；发布流水线缺锁即硬失败）"
+        fi
+        echo "sha=${PIN:-main}" >> "$GITHUB_OUTPUT"
+    - name: Checkout ${{ inputs.kit-repo }} (${{ inputs.kit-desc }})
+      uses: actions/checkout@v4
+      with:
+        repository: Ultra-Guru/${{ inputs.kit-repo }}
+        ref: ${{ steps.pin.outputs.sha }}
+        path: ${{ inputs.path }}

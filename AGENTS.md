@@ -7,7 +7,12 @@
 
 ## 构建与验证
 
-- **模块**：多模块 Gradle（app / core×6 / platform×6 / 终端双模块），
+- **模块**：多模块 Gradle（app / core×8 / platform×6 / 终端×3 /
+  plugin-sdk×2 / plugins×1 / vendor×1）+ 仓库内嵌独立 Gradle 工程
+  ComposeFoundry（UI DSL 预览器，不入 settings，CI foundry-build 门禁
+  + check_file_size 同口径覆盖，见 settings.gradle.kts 口径注释）+
+  六套 apex-kit composite 库（browser/standard/loom/courier/workspace/
+  memory，兄弟目录自动 includeBuild，CI 检出嵌套目录）；
   Kotlin 2.3.21 + AGP 8.13.2 + Gradle 8.14 + JDK 17 + Compose BOM 2026.02.00
   （KSP2 2.3.12 / Hilt 2.58 / Room 2.8.5 配套矩阵；液态玻璃 backdrop 保持
   vendored —— 上游 1.0.6 二进制缺 diag-20261011 热修，
@@ -30,7 +35,10 @@
   自动化插件壳已删除（PluginManager 对旧插件 id 拦截并引导卸载）；
 - **本地验证顺序**：改 core 层先跑对应模块 `test`，改 app 层跑
   `:app:compileDebugKotlin`；CI（pr 触发）跑静态分析 + app 编译 +
-  9 步测试 + debug APK + 结构质量四门禁；
+  18 项模块单测 + Android Lint（baseline 强制）+ debug APK + 结构质量
+  四门禁；依赖锁文件（#791）随 CI 生成入库，锁漂移即红 —— 依赖升级/
+  kit 锁 bump 后重跑 app-compile 取 dependency-lockfiles 工件随同 PR
+  提交（本地等价：`./gradlew :app:assembleDebug --write-locks`）；
 - **插件体系（Plugin System v2，双类型）**：功能性插件
   （`:plugin-sdk:plugin-host` functional 包）与 APK 插件（PluginManager
   AIDL）统一经 `UnifiedPluginRegistry` 门面；改 functional 包跑

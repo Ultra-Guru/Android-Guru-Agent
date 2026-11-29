@@ -158,6 +158,16 @@ android {
         // GitHub Releases 侧载分发，不受 Play targetSdk 政策约束；lintVitalRelease
         // 对 release 构建是 fatal，此检查必须显式关闭（否则 tag 构建永远失败）。
         disable += "ExpiredTargetSdkVersion"
+
+        // #798：Android Lint 进 CI（ci.yml app-compile 的 Android Lint 步骤）。
+        // baseline 语义：文件在仓库时只对基线外的新问题翻红（存量问题存档在
+        // 基线里，修一个基线条目就少一个豁免）；文件缺失时 AGP 自动生成基线
+        // 并放行（bootstrap 态，零强制力）—— 首次生成后从 CI artifact 下载提交
+        // 入库，之后新问题即红。checkReleaseBuilds=false：release 变体 lint 由
+        // release.yml 发布构建覆盖，CI 只验 debug 变体增量，避免双跑时间。
+        baseline = file("lint-baseline.xml")
+        checkReleaseBuilds = false
+        abortOnError = true
     }
 
     buildTypes {
@@ -225,6 +235,27 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+// ═══ Compose 编译器稳定性配置 + 重组计量（#867）════════════════════════
+//
+// 问题：渲染性能零护栏 —— 无 compose-compiler 稳定性报告、无重组指标；
+// 本仓知识库 assets/knowledge/android.md 自己写的 @Stable 纪律未用于自身。
+// 流式重组放大类问题（#864/#865 同批）靠肉眼 code review 不可能发现。
+//
+// 落地（两件）：
+//   1. gradle/compose-stability.conf —— 声明 app 消费的核心流式模型为
+//      stable（不可变数据类，但含 List 字段被编译器推断为 unstable）；
+//      声明后强跳过模式按 === 比较 Lambda 捕获才真正命中；
+//   2. reportsDestination / metricsDestination —— 每次构建产出重组
+//      报告与计量（ci.yml app-compile 上传 compose-compiler-reports 工件，
+//      审计重组问题从工件取报告）。
+// 注意：模型字段仍全 val + 无后写 —— 稳定性声明只是兑现事实，若未来
+// 加 var 字段须同步删掉对应条目（那时声明就是谎言）。
+composeCompiler {
+    stabilityConfigurationFile = rootProject.layout.projectDirectory.file("gradle/compose-stability.conf")
+    reportsDestination = layout.buildDirectory.dir("compose_reports")
+    metricsDestination = layout.buildDirectory.dir("compose_metrics")
 }
 
 dependencies {
@@ -295,6 +326,12 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.service)
     implementation(libs.navigation.compose)
+    // #840：Baseline Profile 安装器 —— app/src/main/baseline-prof.txt 的
+    // 规则在安装/后台优化期经 ProfileInstaller 预编译，冷启动从全 JIT
+    // 裸奔转为部分 AOT（官方口径冷启动提速 ~30%）。重启动型应用
+    // （ApexApp.onCreate 同步注入 16 个单例 + WorkManager + logcat 采集）
+    // 收益最直接；profileinstaller 与 baseline-prof.txt 同时存在才生效。
+    implementation(libs.profileinstaller)
 
     // Hilt
     implementation(libs.hilt.android)
@@ -357,10 +394,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
-// 依赖锁定：固定已解析版本，避免 JitPack/EasyFloat 在不同时刻解析到不同工件，提升 CI 复现性
-dependencyLocking {
-    lockAllConfigurations()
-}
+// 依赖锁定：全模块统一经根 build.gradle.kts 的 allprojects { dependencyLocking }
+// 闭环（#791 —— 原先仅 :app 启用且锁文件从未入库，保障未兑现；锁文件经 CI
+// app-compile 的 --write-locks + dependency-lockfiles 工件生成入库）。
 
 // ═══ P0 修复（构建地雷）：内置 Ubuntu rootfs 档案守卫 ═══
 //

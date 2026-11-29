@@ -127,6 +127,18 @@ when {
 // 主APK
 include(":app")
 
+// ── ComposeFoundry：刻意不入本 settings 的独立 Gradle 工程（#275 口径）──
+// 仓库内嵌的 ComposeFoundry/（UI DSL 预览器）是**独立 Gradle 工程**，自带
+// settings.gradle.kts / wrapper / AGP 版本，与主 APK 零代码依赖 —— 主仓
+// 若把它 includeBuild 会把两套构建配置耦合进同一次 configuration（版本
+// 冲突 / 缓存互相失效），故保持独立。它的 CI 门禁不悬空：
+//   - 编译门禁：ci.yml 的 foundry-build job（assembleDebug 编译门）；
+//   - 源码预算：scripts/check_file_size.sh 的 find . 扫描天然覆盖
+//     ComposeFoundry/app/src/main（单文件 1200 行预算同口径）；
+//   - 它自身还有 TRAE_RULES.md 规则文件自治。
+// 统计口径提醒：凡「仓库模块数」统计，ComposeFoundry 计入「独立工程 1」
+// 而非 Gradle 模块数（AGENTS.md 模块清单按此口径）。
+
 // Liquid Glass 底层引擎 —— vendored kyant0/AndroidLiquidGlass（上游 tag 1.0.0
 // 血统 + 本仓 diag-20261011 热修 + PR #364 彩色 DefaultHighlight，Apache-2.0）。
 // 工具链（Kotlin 2.3.21 / BOM 2026.02.00）已具备消费 Maven 线

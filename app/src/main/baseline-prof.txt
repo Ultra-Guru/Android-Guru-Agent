@@ -1,0 +1,40 @@
+# Baseline Profile（#840）—— 手写保守规则集
+#
+# 语义：安装/后台优化期 ProfileInstaller 把这些方法预编译为 AOT（首启动
+# 免全 JIT 冷路径）。规则只影响编译时机，绝不影响正确性（写错只是白编）。
+#
+# 为什么手写而不是 macrobenchmark 录制：macrobenchmark 模块需要真机矩阵，
+# 本轮先落地「ProfileInstaller + 保守规则 + reportFullyDrawn」三件套；
+# 后续有真机基准再替换为录制 profile（升级路径见 docs/benchmark.md）。
+#
+# 覆盖面（冷启动热路径）：
+#   1. Application 同步注入链（ApexApp.onCreate 的单例装配）
+#   2. MainActivity 首帧链（onCreate / attachBaseContext 首层组合）
+#   3. Hilt 生成类（注入图构造：Hilt_ 前缀超类）
+#   4. 终端渲染 / 流式缓冲热路径（冷启动恢复 + 首屏）
+#
+# 行语法：[flags]Lcom/pkg/Class;->methodName(params)return ；类与方法名
+# 均可用 ** 通配（->**(**)** = 全部方法）。
+
+# ── Application 启动链 ──
+HSPLcom/apex/agent/ApexApp;->**(**)**
+Lcom/apex/agent/ApexApp;
+
+# ── MainActivity 首帧链 ──
+HSPLcom/apex/agent/MainActivity;->**(**)**
+Lcom/apex/agent/MainActivity;
+
+# ── Hilt 生成超类（注入图构造）──
+HSPLcom/apex/agent/Hilt_ApexApp;->**(**)**
+Lcom/apex/agent/Hilt_ApexApp;
+
+# ── 首层组合根（setContent 的主控壳）──
+HSPLcom/apex/agent/ui/ApexRoot;->**(**)**
+Lcom/apex/agent/ui/ApexRoot;
+
+# ── 终端 VT 渲染热路径（冷启动恢复 + 回看首屏）──
+HSPLcom/apex/agent/terminalview/TerminalCanvasRenderer;->**(**)**
+HSPLcom/apex/agent/terminalview/TerminalTextGrid;->**(**)**
+
+# ── 流式快照管道（首消息到达时的热路径）──
+HSPLcom/apex/agent/core/code/stream/TerminalPulseBuffer;->**(**)**
