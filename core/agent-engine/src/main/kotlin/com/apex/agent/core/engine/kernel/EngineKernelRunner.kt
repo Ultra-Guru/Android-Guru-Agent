@@ -64,7 +64,7 @@ internal suspend fun ApexAgentEngine.executeKernelLoop(
                 is KernelEvent.ClarificationRequested -> answerClarification(event, control, mapper, emit)
                 is KernelEvent.Failed -> {
                     anyActionFailed = true
-                    mapper.map(event).forEach(emit)
+                    mapper.map(event).forEach { emit(it) }
                 }
                 is KernelEvent.Completed -> {
                     steps = event.result.budgetUsage.steps
@@ -74,9 +74,9 @@ internal suspend fun ApexAgentEngine.executeKernelLoop(
                 }
                 is KernelEvent.ObservationReceived -> {
                     if (!event.observation.ok) anyActionFailed = true
-                    mapper.map(event).forEach(emit)
+                    mapper.map(event).forEach { emit(it) }
                 }
-                else -> mapper.map(event).forEach(emit)
+                else -> mapper.map(event).forEach { emit(it) }
             }
         }
     } finally {
@@ -95,7 +95,7 @@ private suspend fun ApexAgentEngine.answerClarification(
 ) {
     val answer = awaitUserInput(
         onExpired = { emit(AgentEvent.UserInputExpired) },
-        beforeWait = { mapper.map(event).forEach(emit) },
+        beforeWait = { mapper.map(event).forEach { emit(it) } },
     )
     val text = answer?.trim().orEmpty()
     val option = event.options.firstOrNull { it.equals(text, ignoreCase = true) }

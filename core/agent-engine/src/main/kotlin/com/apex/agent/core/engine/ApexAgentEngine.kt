@@ -3,8 +3,8 @@ package com.apex.agent.core.engine
 import com.apex.agent.core.tools.contextpolicy.ContextPreset
 import com.apex.agent.core.tools.contextpolicy.ContextPolicyState
 import com.apex.agent.core.engine.compression.ContextCompressor
-import com.apex.agent.core.engine.kernel.KernelControl
 import com.apex.agent.core.engine.kernel.executeKernelLoop
+import com.apex.agent.core.mcode.loop.KernelControl
 import com.apex.agent.core.engine.compression.CompressionReport
 import com.apex.agent.core.engine.compression.TokenEstimator
 import com.apex.agent.core.engine.compression.ToolOutputTruncator
