@@ -29,12 +29,25 @@ object ReasonCodeBridge {
     fun toCause(failure: FailureClass): CauseCode =
         ErrorTaxonomy.map(ErrorVocabulary.FAILURE_CLASS, failure.name).cause
 
+    /**
+     * CauseCode → legacy [FailureClass]（**重试语义**视图，Spec 2.2 B2）：
+     * - FATAL：重放同一调用必然同样失败（代码/参数/装配/预算），或恢复动作
+     *   是「重新接地 / 换路」而非重放（感知失效类 —— REGROUND ≠ retry）；
+     * - PERMISSION：授权或换路后才能继续，重试同一调用无用；
+     * - TRANSIENT：环境抖动 / IPC / 进程生命周期 —— 值得有界退避重试。
+     * 供 [com.apex.agent.core.engine.orchestrator.FailureClassifier] 的结构化
+     * 错误码路径与旧调用方消费；与本文件 toCause 的反向视图语义一致但按
+     * 重试后果重排（PERCEPTION / BUDGET 归 FATAL：重新接地与预算耗尽都
+     * 不是「再试一次同一调用」能解决的）。
+     */
     fun toFailureClass(cause: CauseCode): FailureClass = when (cause.category) {
         FailureCategory.CODE,
         FailureCategory.INFRA,
         FailureCategory.SCHEMA,
         FailureCategory.ALIGNMENT,
         FailureCategory.ASSEMBLY,
+        FailureCategory.PERCEPTION,
+        FailureCategory.BUDGET,
         -> FailureClass.FATAL
         FailureCategory.CAPABILITY,
         FailureCategory.SLOT,
@@ -42,8 +55,6 @@ object ReasonCodeBridge {
         FailureCategory.CONSENT,
         -> FailureClass.PERMISSION
         FailureCategory.ENV,
-        FailureCategory.PERCEPTION,
-        FailureCategory.BUDGET,
         FailureCategory.IPC,
         FailureCategory.LIFECYCLE,
         -> FailureClass.TRANSIENT
