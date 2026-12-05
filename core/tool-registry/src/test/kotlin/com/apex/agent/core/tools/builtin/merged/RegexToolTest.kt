@@ -161,7 +161,9 @@ class RegexToolTest {
         assertTrue(out.contains("2 match(es)"))
         val arrayText = out.substringAfter(":\n")
         val array = Json.parseToJsonElement(arrayText)
-        assertEquals(2, array.toString().let { Regex(""""user":"""").findAll(it).count() })
+        // 同 ToolSystemV4CatalogTest：四引号 raw string 会多吞一个尾引号（模式实为 "user":"），
+        // 这里因 user 值恒为字符串而碰巧通过；改显式转义消除隐患。
+        assertEquals(2, array.toString().let { Regex("\"user\":").findAll(it).count() })
         assertTrue(out.contains(""""user":"a""""))
         assertTrue(out.contains(""""host":"x.com""""))
     }
