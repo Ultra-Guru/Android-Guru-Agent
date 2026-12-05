@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rk://schema/plan_delta@1",
+  "title": "PlanDelta — RK-Spec 1.2.1 A2-10 (additionalProperties:false = INV-01)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["plan_delta_id", "run_id", "step", "plan_epoch", "assembly_id", "ground_snapshot_ref", "intent", "candidate_actions", "incremental_note"],
+  "properties": {
+    "plan_delta_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "step": { "type": "integer", "minimum": 0 },
+    "plan_epoch": { "type": "integer" },
+    "assembly_id": { "type": "string" },
+    "ground_snapshot_ref": { "type": "string" },
+    "intent": { "type": "string" },
+    "target": { "type": ["string", "null"] },
+    "subgoals": { "type": "array", "items": { "type": "object" } },
+    "candidate_actions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/CandidateAction" }
+    },
+    "incremental_note": { "type": ["object", "null"] },
+    "procedure_ref": { "type": ["string", "null"] },
+    "consent_required": { "type": "boolean" }
+  },
+  "$defs": {
+    "CandidateAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_id", "args"],
+      "properties": {
+        "tool_id": { "type": "string" },
+        "args": { "type": "object" },
+        "consent_required": { "type": "boolean" }
+      }
+    }
+  }
+}

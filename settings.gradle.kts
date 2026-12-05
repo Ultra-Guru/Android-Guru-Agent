@@ -142,6 +142,13 @@ include(":core:tool-registry")
 include(":core:logging")
 include(":core:su")  // shared, side-effect-free su candidate registry for terminal + privilege
 
+// Mcode 推理内核（RK-Spec 1.2.1）：内核协议 v2 + 闭环契约库 —— SGC-Loop / StateBelief /
+// PlanDelta 校验 / StreamAccumulator / TaskJournal / ConsentLedger / 六层命名验证器 /
+// ToolAggregator 规划器 / 双 APK 信任。纯 Kotlin JVM、零 Android 依赖，且刻意不依赖
+// :core:agent-engine（接入方向只能是 engine -> kernel）。契约测试为 mcode_contracts 夹具
+// 的 Kotlin 移植（Q-01 / Q-02 / Q-07 / INV-01 / INV-05 / C1）。
+include(":core:mcode-kernel")
+
 // Coding 模式（与 Agent 模式同级别）：编码工具集 + 编码引擎
 include(":core:code-tools")
 include(":core:code-engine")

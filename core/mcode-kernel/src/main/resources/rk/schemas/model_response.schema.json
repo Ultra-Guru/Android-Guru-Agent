@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rk://schema/model_response@1",
+  "title": "ModelResponse — RK-Spec 1.2.1 A2-9 / A2-17",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["call_id", "content_blocks_raw", "tool_calls_assembled", "truncated", "run_usage", "error_class"],
+  "properties": {
+    "call_id": { "type": "string" },
+    "content_blocks_raw": { "type": "array" },
+    "tool_calls_assembled": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ToolCall" }
+    },
+    "finish_reason": { "type": ["string", "null"] },
+    "run_usage": { "$ref": "#/$defs/RunUsage" },
+    "error_class": { "enum": [null, "RATE_LIMIT", "SERVER_ERROR", "TIMEOUT", "CONTENT_FILTER", "CONTEXT_OVERFLOW"] },
+    "truncated": { "type": "boolean" },
+    "thinking_signature_present": { "type": "boolean" }
+  },
+  "$defs": {
+    "ToolCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "id", "name", "arguments_complete", "arguments"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "id": { "type": ["string", "null"] },
+        "name": { "type": "string" },
+        "arguments_complete": { "type": "boolean" },
+        "arguments": { "type": ["string", "object"] }
+      }
+    },
+    "RunUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["usage_complete", "usage_raw", "input_tokens", "output_tokens", "reasoning_tokens", "cache_tokens"],
+      "properties": {
+        "usage_complete": { "type": "boolean" },
+        "usage_raw": { "type": ["object", "null"] },
+        "input_tokens": { "type": ["integer", "null"] },
+        "output_tokens": { "type": ["integer", "null"] },
+        "reasoning_tokens": { "type": ["integer", "null"] },
+        "cache_tokens": { "type": ["integer", "null"] },
+        "provider": { "type": ["string", "null"] },
+        "model_actual_id": { "type": ["string", "null"] },
+        "model_version": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

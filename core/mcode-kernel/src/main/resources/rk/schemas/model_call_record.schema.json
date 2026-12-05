@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rk://schema/model_call_record@1",
+  "title": "ModelCallRecord — RK-Spec 1.2.1 A2-17",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["record_id", "call_id", "run_id", "step", "purpose", "request_fingerprint", "response_raw_ref", "content_blocks_pairing", "thinking_signature_present", "finish_reason", "run_usage", "latency_ms", "error_class", "repair_attempt", "pruned_hash"],
+  "properties": {
+    "record_id": { "type": "string" },
+    "call_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "step": { "type": "integer", "minimum": 0 },
+    "purpose": { "enum": ["PRIMARY", "REPAIR", "COMPACT", "SUMMARIZE", "SUBAGENT", "VERIFY_EXPLAIN"] },
+    "provider": { "type": "string" },
+    "model_actual_id": { "type": ["string", "null"] },
+    "model_version": { "type": ["string", "null"] },
+    "request_fingerprint": { "type": "string" },
+    "response_raw_ref": { "type": "string" },
+    "content_blocks_pairing": { "const": "preserved" },
+    "thinking_signature_present": { "type": "boolean" },
+    "finish_reason": { "type": ["string", "null"] },
+    "run_usage": { "$ref": "#/$defs/RunUsage" },
+    "latency_ms": { "type": "integer", "minimum": 0 },
+    "error_class": { "enum": [null, "RATE_LIMIT", "SERVER_ERROR", "TIMEOUT", "CONTENT_FILTER", "CONTEXT_OVERFLOW"] },
+    "repair_attempt": { "type": "integer", "minimum": 0 },
+    "pruned_hash": { "type": ["string", "null"] }
+  },
+  "$defs": {
+    "RunUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["usage_complete", "usage_raw", "input_tokens", "output_tokens", "reasoning_tokens", "cache_tokens"],
+      "properties": {
+        "usage_complete": { "type": "boolean" },
+        "usage_raw": { "type": ["object", "null"] },
+        "input_tokens": { "type": ["integer", "null"] },
+        "output_tokens": { "type": ["integer", "null"] },
+        "reasoning_tokens": { "type": ["integer", "null"] },
+        "cache_tokens": { "type": ["integer", "null"] },
+        "provider": { "type": ["string", "null"] },
+        "model_actual_id": { "type": ["string", "null"] },
+        "model_version": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
