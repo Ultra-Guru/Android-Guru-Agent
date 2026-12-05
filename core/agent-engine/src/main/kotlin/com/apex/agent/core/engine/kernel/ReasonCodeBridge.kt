@@ -18,13 +18,38 @@ import com.apex.agent.core.tools.ToolErrorCode
  * - [FailureClass]（legacy FailureClassifier）→ [CauseCode]：TRANSIENT / TIMEOUT / PERMISSION / FATAL 四类；
  * - [CauseCode] → [FailureClass]：给仍在消费 legacy 分类器的调用方一个反向视图；
  * - [RecoveryRoute] → [RecoveryAction]：内核处置路线 → 既有任务状态机的恢复动作；
- * - [ReasonCode]（执行器 final_reason_code）→ [CauseCode]：A3-2 映射（不削表）。
+ * - [ReasonCode]（执行器 final_reason_code）→ [CauseCode]：A3-2 映射（不削表）；
+ * - [ToolErrorCode] → [ReasonCode]：引擎侧派发端口写回执的原子码口径（6 码封闭，error_kind 保留原 slug）。
  * 本桥只做查表，不发明新分类；查不到一律 CODE_ERROR 并保留原码。
  */
 object ReasonCodeBridge {
 
     fun toCause(code: ToolErrorCode): CauseCode =
         ErrorTaxonomy.map(ErrorVocabulary.TOOL_ERROR_CODE, code.slug).cause
+
+    /**
+     * [ToolErrorCode]（tool-registry 结构化码）→ 执行器原子 [ReasonCode]（回执 `final_reason_code`）。
+     *
+     * 执行器只能产出 6 个原子码（A3-2：映射不是替换，不得削表），本表是引擎侧派发端口写回执的唯一口径：
+     * - 参数类（JSON / 缺参 / 非法参数）→ [ReasonCode.SCHEMA_INVALID]；
+     * - 权限 / 沙箱 → [ReasonCode.CONSENT_REQUIRED]（授权后才可能继续，重放同一调用无用）；
+     * - 超时 → [ReasonCode.TIMEOUT]；
+     * - 其余（资源不存在 / 执行失败 / 取消）→ [ReasonCode.PRECONDITION_FAILED]，`error_kind` 原样保留原 slug。
+     */
+    fun toReasonCode(code: ToolErrorCode): ReasonCode = when (code) {
+        ToolErrorCode.INVALID_JSON,
+        ToolErrorCode.MISSING_ARGUMENT,
+        ToolErrorCode.INVALID_ARGUMENT,
+        -> ReasonCode.SCHEMA_INVALID
+        ToolErrorCode.PERMISSION_DENIED,
+        ToolErrorCode.SANDBOX_VIOLATION,
+        -> ReasonCode.CONSENT_REQUIRED
+        ToolErrorCode.TIMEOUT -> ReasonCode.TIMEOUT
+        ToolErrorCode.NOT_FOUND,
+        ToolErrorCode.EXECUTION_FAILED,
+        ToolErrorCode.CANCELLED,
+        -> ReasonCode.PRECONDITION_FAILED
+    }
 
     fun toCause(failure: FailureClass): CauseCode =
         ErrorTaxonomy.map(ErrorVocabulary.FAILURE_CLASS, failure.name).cause
