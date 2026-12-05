@@ -195,7 +195,9 @@ class ToolSystemV4CatalogTest {
         assertFalse(out.contains("${'$'}ref"))
         assertFalse(out.contains("${'$'}defs"))
         assertTrue("被引用形状就位", out.contains(""""type":"string""""))
-        assertEquals("双引用各自展开", 2, Regex(""""v":"""").findAll(out).count())
+        // 陷阱：四引号 raw string 的首尾引号会进入内容 —— """"v":""" 的实际模式是 "v":"
+        //（多吞一个尾引号），对 `"v":{` 永远计 0。改用显式转义（AGENTS.md Kotlin 陷阱 #6）。
+        assertEquals("双引用各自展开", 2, Regex("\"v\":").findAll(out).count())
     }
 
     @Test

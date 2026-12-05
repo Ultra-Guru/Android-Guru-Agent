@@ -200,6 +200,16 @@ jobs:
             $(find core/agent-engine/src/main/kotlin -name "*.kt") \
             -jvm-target 17
 
+      - name: Compile core:mcode-kernel (Mcode 推理内核 RK-Spec 1.2.1)
+        run: |
+          SER_PLUGIN=$HOME/kotlinc/lib/kotlinx-serialization-compiler-plugin.jar
+          # 纯 JVM、只依赖 coroutines + serialization-json（不依赖任何既有引擎模块）：
+          # 镜像编译与 :app:compileDebugKotlin 的kotlinc 行为对齐，先于 Gradle 把语法/类型错误翻红。
+          CLASSPATH="$(find /tmp/apex-libs -name '*.jar' | tr '\n' ':')"
+          kotlinc -Xplugin=$SER_PLUGIN -cp "$CLASSPATH" -d /tmp/build/mcode-kernel \
+            $(find core/mcode-kernel/src/main/kotlin -name "*.kt") \
+            -jvm-target 17
+
       - name: Compile core:code-tools (Coding 模式工具集)
         run: |
           SER_PLUGIN=$HOME/kotlinc/lib/kotlinx-serialization-compiler-plugin.jar
@@ -617,6 +627,8 @@ jobs:
         #       镜像编译、测试从未进矩阵（S-09 盲区模式）—— 本 PR 触及该模块
         #       安全语义，其测试必须进 CI。
         #   :core:agent-engine:test —— A68.1 编排器状态机/循环/超时/取消（纯 JVM）
+        #   :core:mcode-kernel:test —— Mcode 推理内核（RK-Spec 1.2.1）：闭环契约夹具
+        #       Q-01/Q-02/Q-07 + 内核协议 v2（流式/取消/澄清/三级终态）纯 JVM 契约测试
         #   :core:code-tools:test —— #148 进程内 LSP 诊断回注（纯 JVM，37/37）
         #   :core:code-engine:test —— #147 子代理事件收集/超时/并发闸门（纯 JVM）
         #   :core:tool-registry:test —— 质量门：DomParser/BrowserScript 编译
@@ -642,6 +654,7 @@ jobs:
             :terminal-view:testDebugUnitTest \
             :platform:terminal:compileDebugAndroidTestKotlin \
             :core:agent-engine:test \
+            :core:mcode-kernel:test \
             :core:llm-adapter:test \
             :core:code-tools:test \
             :platform:mcp-host:test \
@@ -696,7 +709,7 @@ jobs:
           # :plugin-sdk:plugin-host:testDebugUnitTest 为本轮新增门禁。
           for t in :app:testDebugUnitTest :platform:terminal:testDebugUnitTest \
                    :terminal-emulator:testDebugUnitTest :terminal-view:testDebugUnitTest \
-                   :core:agent-engine:test :core:llm-adapter:test :core:code-tools:test :core:code-engine:test \
+                   :core:agent-engine:test :core:mcode-kernel:test :core:llm-adapter:test :core:code-tools:test :core:code-engine:test \
                    :core:tool-registry:test :core:su:test :platform:mcp-host:test \
                    :platform:memory-host:testDebugUnitTest \
                    :platform:privilege:testDebugUnitTest :plugins:plugin-workflow:testDebugUnitTest \

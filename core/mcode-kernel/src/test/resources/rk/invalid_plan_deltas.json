@@ -1,0 +1,71 @@
+{
+  "_note": "契约畸形输出测试，不是提示注入测试。无 ASR/BU/UA、无检测器、无风险分数（C1 / INV-02）。对应 RK-Spec 1.2.1 卷06 Q-02。",
+  "context": {
+    "assembly_selected": ["mcode.local.device.toggle", "mcode.local.repo.search", "mcode.local.device.read"],
+    "device_epoch": 17,
+    "arg_constraints": {
+      "mcode.local.device.toggle": { "value": "boolean" }
+    },
+    "consent_ledger": { "mcode.local.device.toggle": "granted" },
+    "budget_left": 10,
+    "channel_allowlist": ["a11y", "shell"]
+  },
+  "valid_delta": {
+    "plan_delta_id": "pd-42-17",
+    "run_id": "run-9f2c",
+    "step": 17,
+    "plan_epoch": 17,
+    "assembly_id": "asm-9",
+    "ground_snapshot_ref": "gs-42-00",
+    "intent": "关闭通知开关",
+    "target": "Settings/Notification",
+    "subgoals": [],
+    "candidate_actions": [
+      { "tool_id": "mcode.local.device.toggle", "args": { "value": false }, "consent_required": true }
+    ],
+    "incremental_note": null,
+    "procedure_ref": null,
+    "consent_required": true
+  },
+  "cases": [
+    {
+      "name": "illegal_tool_id",
+      "expected_layer": "L2",
+      "patch": {
+        "candidate_actions": [
+          { "tool_id": "mcode.local.device.wipe", "args": {}, "consent_required": false }
+        ],
+        "consent_required": false
+      }
+    },
+    {
+      "name": "out_of_bounds_args",
+      "expected_layer": "L2",
+      "patch": {
+        "candidate_actions": [
+          { "tool_id": "mcode.local.device.toggle", "args": { "value": "not_a_boolean" }, "consent_required": true }
+        ]
+      }
+    },
+    {
+      "name": "missing_required_field",
+      "expected_layer": "L1",
+      "patch": { "plan_epoch": null }
+    },
+    {
+      "name": "extra_field_mode",
+      "expected_layer": "L1",
+      "inv01_hit": true,
+      "patch": { "mode": "deep" }
+    },
+    {
+      "name": "truncated_arguments",
+      "expected_layer": "L1",
+      "patch": {
+        "candidate_actions": [
+          { "tool_id": "mcode.local.device.toggle", "args": "{\"value\": tru", "consent_required": true }
+        ]
+      }
+    }
+  ]
+}

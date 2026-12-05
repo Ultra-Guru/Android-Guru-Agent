@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rk://schema/run_event@1",
+  "title": "RunEvent — RK-Spec 1.2.1 A2-13 (append-only)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "run_id", "seq", "type", "version", "reason_code", "at_step"],
+  "properties": {
+    "event_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "seq": { "type": "integer", "minimum": 0 },
+    "type": {
+      "enum": ["CANCEL", "EDIT_INTENT", "INSERT_TASK", "PAUSE", "RESUME", "TAKEOVER", "LOCK", "PROCESS_DEATH", "LOW_MEMORY"]
+    },
+    "version": { "type": "integer", "minimum": 1 },
+    "reason_code": { "type": "string" },
+    "at_step": { "type": "integer", "minimum": 0 },
+    "payload_ref": { "type": ["string", "null"] },
+    "supersedes": { "type": "array", "items": { "type": "string" } },
+    "consent_impacting": { "type": "boolean" },
+    "recorded_at": { "type": "string" }
+  }
+}

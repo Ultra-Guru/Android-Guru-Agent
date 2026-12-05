@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rk://schema/consent_ledger@1",
+  "title": "ConsentLedger — RK-Spec 1.2.1 A2-16 (single source of truth)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ledger_id", "run_id", "entries", "dirty"],
+  "properties": {
+    "ledger_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "dirty": { "type": "boolean" },
+    "entries": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ConsentEntry" }
+    }
+  },
+  "$defs": {
+    "ConsentEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_id", "idempotency_key", "scope", "risk", "ttl_ms", "issuer", "state", "consumed", "consent_id"],
+      "properties": {
+        "request_id": { "type": "string" },
+        "idempotency_key": { "type": "array", "items": { "type": "string" }, "minItems": 4, "maxItems": 4 },
+        "scope": { "enum": ["one_shot", "session"] },
+        "risk": { "enum": ["read", "write", "external", "payment"] },
+        "ttl_ms": { "type": "integer", "minimum": 0 },
+        "issuer": { "enum": ["PlanGraph_user_confirm", "MCP_per_call", "user_settings"] },
+        "state": { "enum": ["granted", "denied", "expired", "revoked"] },
+        "consumed": { "type": "boolean" },
+        "consent_id": { "type": "string" }
+      }
+    }
+  }
+}

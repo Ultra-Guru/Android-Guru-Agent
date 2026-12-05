@@ -8,6 +8,10 @@ core-engine:
 core-tools:
   - changed-files:
       - any-glob-to-any-file: core/tool-registry/**
+
+mcode-kernel:
+  - changed-files:
+      - any-glob-to-any-file: core/mcode-kernel/**
 llm:
   - changed-files:
       - any-glob-to-any-file: core/llm-adapter/**
