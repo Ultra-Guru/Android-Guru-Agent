@@ -143,7 +143,7 @@ Spec 01 §8 的目标目录写 `core/kernel` + `core/contract/rk`。本版合并
 
 ## 6. 宿主接入清单（产品层义务，内核不内置文案与 UI）
 
-- 实现 `KernelPorts` 的五个端口：`ModelGateway`（流式 SSE 原文）、`ToolDispatcher`（经聚合层）、`AssemblyRefresher`（整表重装配）、`GroundingPort`（只读快照）、可选 `GoalVerifierPort`；
+- 实现 `KernelPorts` 的五个端口：`ModelGateway`（流式 SSE 原文）、`ToolDispatcher`（经聚合层）、`AssemblyRefresher`（整表重装配）、`GroundingPort`（只读快照）、可选 `GoalVerifierPort`；——引擎侧实现见 §6.2；
 - 注入 `KernelSettings`：时钟、id、执行器身份、渠道 / 变体、澄清策略与超时；
 - 只消费 `KernelEvent` 渲染 UI；澄清经 `KernelControl.submitClarification`，取消经 `KernelControl.cancel`，外部事件经 `submitEvent`；
 - 持久化：`JournalStore`（`FileJournalStore` 已提供 fsync JSONL）、`BlobStore`、`MemoryPort`；
@@ -160,6 +160,23 @@ Spec 01 §8 的目标目录写 `core/kernel` + `core/contract/rk`。本版合并
 | `ReasonCodeBridge` | `ToolErrorCode` / `FailureClass` ↔ `CauseCode`；`RecoveryRoute` → `RecoveryAction`；`ReasonCode` → `UnifiedError`（A3-2 映射不削表；fallback 只在 `fallbackEligible` 时保留） | 不发明新分类；查不到落 `CODE_ERROR` 并保留原码 |
 
 既有 UI 因此可以直接消费内核事件流（ADR-60 的产品层解释落点），`FailureClassifier` / `RecoveryPlanner` 的消费者拿到的是同一张错误表。
+
+### 6.2 宿主端口的引擎侧实现（`core/agent-engine/engine/kernel/`，PR #995）
+
+§6 清单第 1 条的落地：`SgcKernel` 现在可以用既有引擎的 ModelRuntime / ToolRegistry / ToolExecutor 跑起来（`EngineKernelHost.newRun()` → `KernelRunBundle.ports/settings` → `SgcKernel.run`）。
+接入方向不变（engine → kernel）；**不改主循环、不改 AgentConfig**，是否启用内核仍由特性开关 / 运行器决定（下一部分）。
+
+| 组件 | 做什么 | 关键裁决 |
+|---|---|---|
+| `KernelRunScope` | 每 run 的宿主侧共享作用域：登记装配 / 接地摘要 / 回执转写，持有 `BlobStore` | 内核的 `ModelRequest` 是引用布局（assembly_id / snapshot_id / `blob://`），网关解析引用所需的对象正是其它端口**自己生产**的；端口被内核单协程顺序调用，登记无竞态，不依赖事件流收集时序 |
+| `EngineModelGateway` | 引用 → 消息（system 协议 + 用户查询 + 转写回合）；`plan_delta` schema 作为**第一个工具**下发（内核只从 `plan_delta` 调用参数读 PlanDelta）；`LlmStreamChunk` → OpenAI 形态 chunk；调用结束登记助手回合 | llm-adapter 没有原始帧出口，网关**不伪造字段**：没有的字段不出现，`finish_reason` 只在 `[DONE]` 时补 `stop`；引用字段（run_id / step / plan_epoch / assembly_id / ground_snapshot_ref）逐字写进提示词（L2 校验 `plan_epoch`）；接地缺失写「none. Do not assume device state」而非编造 |
+| `EngineToolDispatcher` | 执行端最后两道门（装配成员 + 快照版本 B1）→ `executeStream` → `Observation`；全量输出进 blob（`blob://obs-<receipt_id>`） | 成败规则与 `EngineToolExecution` 同一（exitCode 优先，否则流错误 / `Error` 前缀）；失败原因码只用执行器 6 个原子码（`ReasonCodeBridge.toReasonCode`），`error_kind` 取结构化码枚举名；协程取消上抛（N-09），工具 `cancelled` 是结果不重放 |
+| `EngineAssemblyRefresher` | 引擎工具计划（`EngineToolPlanner.buildToolPlan`：CORE 优先 + 会话激活 + 强制 / 允许集）→ `ToolDescriptor` → `ToolAggregatorPlanner.assemble`（≤ P-12） | **稳定 assembly_id**（选中集 + 各 hash 不变即原样返回）；**plan_epoch 不自增**（内核 device_epoch 只在 begin 取自初始装配，端口抬纪元会让每轮 L2 RESAMPLE）；角色授权不翻译成 `required_capabilities`（避免双重门禁）；`contains_code` 暂恒 false。**调用约定**：宿主构造 `KernelRequest` 前必须 `refresh(null)` 取初始装配——内核循环顶只在快照变化 / 账本脏时才调端口 |
+| `EngineGroundingPort` | 环境探针（`EnvironmentInfoProvider` / `PrivilegeInfoProvider` / `ConnectedServicesProvider`）→ `InitialGroundSnapshot` + blob 摘要 | 无探针时摘要写「telemetry=none」，仍是真源（装配事实），不让模型想象设备 |
+| `EngineGoalVerifierPort` | 既有 LLM 验收器 `GoalVerifier` → 第三级终态 | 工作报告 = 转写；无可验收工作 → `achieved=false`；验收器异常 → `achieved=null`（内核记 undetermined，不伪造通过） |
+| `EngineTerminalSpec` / `EngineKernelHost` | 开放式任务的终态规格（零断言 → 完成与否由第三级 GoalVerifier 裁决；预算自 `AgentConfig.maxIterations` 派生）；每 run 端口束工厂 | 没有 GoalVerifier 时首个成功回执即 SUCCESS（内核三级终态语义），所以多步任务必须接 `EngineGoalVerifierPort` |
+
+验证（`core/agent-engine` 测试，JUnit4 + `runTest` + 手写 fake）：网关 chunk 重编码 / 提示词引用字段 / 转写回合 / 信封解析；派发端口成败与原因码表巡检（全码 `authoredBy(EXECUTOR)`）/ 取消上抛 / 装配外与陈旧快照拒发；装配稳定 id / 预算与激活优先 / MCP 命名空间 / 风险与副作用自元数据 / hash 不含描述；接地摘要；**金色路径端到端**——真实 `SgcKernel` + 假 LLM（`plan_delta` 调用）+ 假执行器 + GoalVerifier → `Completed(SUCCESS, GOAL_VERIFIER)`，回执全文在 blob、第二轮消息以 tool result 回到模型。
 
 ---
 
