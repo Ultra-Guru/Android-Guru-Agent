@@ -1,5 +1,6 @@
 package com.apex.agent.core.engine
 
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,7 +19,7 @@ class UnifiedConsentLedgerTest {
     }
 
     @Test
-    fun `both gates write their user decisions into the same ledger`() {
+    fun `both gates write their user decisions into the same ledger`() = runTest {
         val ledger = UnifiedConsentLedger { 1_000L }
         val commandGate = CommandPermissionGate(FakeGateway("allow_session"), ledger)
         val intentGate = DeviceIntentGate(
@@ -27,7 +28,7 @@ class UnifiedConsentLedgerTest {
         )
 
         assertTrue(commandGate.ensureAllowed("rm -rf /data/local/tmp/x"))
-        assertTrue(intentGate.decide("package.uninstall_for_user", DeviceGateRisk.CRITICAL, reversible = false, dryRun = false))
+        assertTrue(intentGate.decide("package.uninstall_for_user", DeviceGateRisk.CRITICAL, reversible = false, dryRun = false) is DeviceGateDecision.Allow)
 
         val entries = ledger.entries()
         assertEquals(2, entries.size)
@@ -46,7 +47,7 @@ class UnifiedConsentLedgerTest {
     }
 
     @Test
-    fun `denials are decisions too and count toward the denial signal`() {
+    fun `denials are decisions too and count toward the denial signal`() = runTest {
         val ledger = UnifiedConsentLedger { 0L }
         val gate = CommandPermissionGate(FakeGateway("deny"), ledger)
 
@@ -59,7 +60,7 @@ class UnifiedConsentLedgerTest {
     }
 
     @Test
-    fun `allow_once never grants a session and the late allow_session on irreversible intents is denied`() {
+    fun `allow_once never grants a session and the late allow_session on irreversible intents is denied`() = runTest {
         val ledger = UnifiedConsentLedger { 0L }
         val commandGate = CommandPermissionGate(FakeGateway("allow_once"), ledger)
         assertTrue(commandGate.ensureAllowed("rm -rf /data/local/tmp/y"))
@@ -71,7 +72,9 @@ class UnifiedConsentLedgerTest {
             ask = { asked.incrementAndGet(); AgentAnswer("q", "allow_session") },
             ledger = ledger,
         )
-        assertFalse(intentGate.decide("file.purge", DeviceGateRisk.CRITICAL, reversible = false, dryRun = false))
+        assertTrue(
+            intentGate.decide("file.purge", DeviceGateRisk.CRITICAL, reversible = false, dryRun = false) is DeviceGateDecision.Deny,
+        )
         assertEquals(
             UnifiedConsentLedger.Decision.DENY,
             ledger.entries().last { it.issuer == UnifiedConsentLedger.Issuer.DCP && it.subject == "file.purge" }.decision,
@@ -79,7 +82,7 @@ class UnifiedConsentLedgerTest {
     }
 
     @Test
-    fun `a ledger-less gate behaves exactly as before`() {
+    fun `a ledger-less gate behaves exactly as before`() = runTest {
         val gate = CommandPermissionGate(FakeGateway("allow_once"))
         assertTrue(gate.ensureAllowed("rm -rf /data/local/tmp/z"))
         assertTrue(gate.ensureAllowed("reboot"))

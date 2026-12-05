@@ -6,6 +6,7 @@ import com.apex.agent.core.engine.ApexAgentEngine
 import com.apex.agent.core.engine.InputType
 import com.apex.agent.core.engine.goal.GoalCheckResult
 import com.apex.agent.core.engine.goal.GoalModeCoordinator
+import com.apex.agent.core.engine.goal.GoalVerifier
 import com.apex.agent.core.engine.orchestrator.FakeLlmClient
 import com.apex.agent.core.engine.orchestrator.FakeToolExecutor
 import com.apex.agent.core.engine.orchestrator.FakeToolRegistry
@@ -71,7 +72,9 @@ class EngineKernelRunnerTest {
     ): Harness {
         val registry = FakeToolRegistry()
         registry.register(MetaTool("read_file", metadata = ToolMetadata("read_file", ToolCategory.FILE, ToolRisk.LOW, annotations = ToolAnnotations(readOnlyHint = true))))
-        val coordinator = verifier?.let { GoalModeCoordinator { spec, report -> it(spec.statement, report) } }
+        val coordinator = verifier?.let { v ->
+            GoalModeCoordinator(verifier = GoalVerifier { spec, report -> v(spec.statement, report) })
+        }
         val client = FakeLlmClient(responses)
         val executor = FakeToolExecutor()
         val engine = ApexAgentEngine(
