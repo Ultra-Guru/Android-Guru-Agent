@@ -3,6 +3,8 @@ package com.apex.agent.core.engine
 import com.apex.agent.core.tools.contextpolicy.ContextPreset
 import com.apex.agent.core.tools.contextpolicy.ContextPolicyState
 import com.apex.agent.core.engine.compression.ContextCompressor
+import com.apex.agent.core.engine.kernel.executeKernelLoop
+import com.apex.agent.core.mcode.loop.KernelControl
 import com.apex.agent.core.engine.compression.CompressionReport
 import com.apex.agent.core.engine.compression.TokenEstimator
 import com.apex.agent.core.engine.compression.ToolOutputTruncator
@@ -147,7 +149,8 @@ class ApexAgentEngine(
      * v3 GOAL 模式协调器：每轮纯文本收尾前调 [GoalModeCoordinator.onAgentTurn]
      * 快速验收——未达标注入差距续跑，达标/轮次耗尽照常收尾。null = 无目标。
      */
-    private val goalCoordinator: GoalModeCoordinator? = null,
+    // internal —— EngineKernelRunner 复用其验收器（goalCoordinator.verifier → EngineGoalVerifierPort）。
+    internal val goalCoordinator: GoalModeCoordinator? = null,
     // #395 abort 语义收口：桥接层挂起提问的收口口（AskUserChoice/权限门 gateway.ask；abort 路径
     // 经 abortConfirmationChannels 统一收口 —— 弹窗取消卡死根因）；internal 供同包扩展直调；null 兼容旧测试。
     internal val userQuestionGateway: UserQuestionGateway? = null
@@ -322,6 +325,15 @@ class ApexAgentEngine(
     // 收敛为显式队列（diag-20261011 已消主要并发源：compressNow 运行期拒绝）。
     @Volatile
     internal var isRunning = false
+
+    /**
+     * Mcode 内核运行时的控制面（§6.3）：开关开启的 run 在此登记；[abort] 经
+     * [KernelControl.cancel] 触发 N-09（至多再跑 1 个原子动作），澄清等待由
+     * 内核自行超时收场。run 结束由运行器清空。@Volatile：UI 线程 abort vs
+     * IO 协程登记的跨线程可见性（与 isRunning 同一顾虑）。
+     */
+    @Volatile
+    internal var activeKernelControl: KernelControl? = null
 
     /**
      * 任务内是否有任何工具动作失败（跨 [executeToolCallStreaming] 调用累计；
@@ -625,7 +637,20 @@ class ApexAgentEngine(
                 )
             )
 
-            when (config.mode) {
+            when {
+                // ═══ Mcode 内核循环（Spec 2.2 修订 §6.3；K8 迁移开关）═══
+                // kernelLoopEnabled=true：分流到 SgcKernel（端口由 EngineKernelHost 装配，
+                // 事件经 KernelEventMapper 回到本流）；false = 下方既有路径字节不变。
+                config.kernelLoopEnabled -> {
+                    val kernelSteps = executeKernelLoop(input) { event ->
+                        if (event is AgentEvent.ToolCallComplete) totalToolCalls++
+                        AppLogger.instance.logEvent(event)
+                        emit(event)
+                    }
+                    totalIterations = maxOf(totalIterations, kernelSteps)
+                }
+
+                else -> when (config.mode) {
                 // Agent 模式移除（PR 3/6）：档位收敛为编码工位三档
                 // BUILD / GOAL —— ReAct 主循环；PLAN —— 规划确认后逐步骤执行。
                 AgentMode.BUILD, AgentMode.GOAL -> {
@@ -650,6 +675,7 @@ class ApexAgentEngine(
                         emit(event)
                     }
                     totalIterations = maxOf(totalIterations, planIterations)
+                }
                 }
             }
 
@@ -1055,6 +1081,8 @@ class ApexAgentEngine(
 
     override suspend fun abort() {
         isRunning = false
+        // Mcode 内核运行中：N-09 取消（至多再跑 1 个原子动作；澄清等待即刻以 skipped 收场）。
+        activeKernelControl?.cancel("USER_CANCELLED")
         // #340：三对 complete-then-null 原子收进 confirmationLock（含 #395 桥接层收口，详见 ConfirmationChannels.kt）。
         abortConfirmationChannels()
     }

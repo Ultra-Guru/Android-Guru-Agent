@@ -78,8 +78,12 @@ class EngineToolDispatcher(
         val full = complete?.output?.takeIf { it.isNotBlank() } ?: streamed.toString()
         val meta = complete?.meta
         val exit = meta?.exitCode
+        // DCP 结构化失败（§4.4）：JSON 输出携带统一表内的 "error":"<CODE>" ——
+        // 旧的 Error 前缀 / exitCode 判定会把这种失败当成功，回执必须如实落败。
+        val dcpCode = if (streamError == null) DcpResultCodes.errorOf(full) else null
         val success = when {
             streamError != null -> false
+            dcpCode != null -> false
             exit != null -> exit == 0
             else -> !full.startsWith("Error")
         }
@@ -103,10 +107,11 @@ class EngineToolDispatcher(
         val structured = classifier.structuredErrorCode(ToolFailure(action.tool, action.receiptId, errorText, false, null))
         val reason = when {
             structured != null -> ReasonCodeBridge.toReasonCode(structured)
+            dcpCode != null -> ReasonCodeBridge.toReasonCode(dcpCode)
             exit != null && exit != 0 -> ReasonCode.PRECONDITION_FAILED
             else -> reasonForLegacyClass(classifier.classify(ToolFailure(action.tool, action.receiptId, errorText, false, null)))
         }
-        val errorKind = structured?.name ?: meta?.errorKind ?: if (exit != null) "NONZERO_EXIT" else ToolErrorCode.EXECUTION_FAILED.name
+        val errorKind = structured?.name ?: dcpCode ?: meta?.errorKind ?: if (exit != null) "NONZERO_EXIT" else ToolErrorCode.EXECUTION_FAILED.name
         val excerpted = errorText.take(excerptBudget)
         scope.recordObservation(action.receiptId, action.tool, ok = false, exitCode = exit, errorKind = errorKind, excerpt = excerpted)
         return Observation.failure(

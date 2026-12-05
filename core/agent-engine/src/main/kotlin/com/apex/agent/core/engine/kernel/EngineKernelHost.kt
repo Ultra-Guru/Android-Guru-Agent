@@ -58,6 +58,8 @@ class EngineKernelHost(
     private val adapterProfile: AdapterProfile = AdapterProfile.openAiLike(),
     private val constants: RkConstants = RkConstants.DEFAULT,
     private val clarificationPolicy: KernelClarificationPolicy = KernelClarificationPolicy.INTERACTIVE,
+    /** 澄清等待上限：运行器把它设得比引擎 UI 输入超时长一档，保证宿主先收场（内核随后收 skipped）。 */
+    private val clarificationTimeoutMs: Long = 300_000L,
     private val degradationLevel: () -> Int = { 0 },
     private val serviceToolIds: () -> Set<String> = { emptySet() },
 ) {
@@ -100,6 +102,7 @@ class EngineKernelHost(
                 KernelClarificationPolicy.TERMINAL -> com.apex.agent.core.mcode.loop.ClarificationPolicy.TERMINAL
                 KernelClarificationPolicy.INTERACTIVE -> com.apex.agent.core.mcode.loop.ClarificationPolicy.INTERACTIVE
             },
+            clarificationTimeoutMs = clarificationTimeoutMs,
             fastPathEnabled = true,
         )
         return KernelRunBundle(scope, ports, settings, refresher, gateway, dispatcher, grounding, goal, config)
@@ -110,7 +113,8 @@ class EngineKernelHost(
         config = next, registry = registry, executor = executor, runtime = runtime, identity = identity,
         activation = activation, capabilities = capabilities, environment = environment, privilege = privilege, connected = connected,
         goalVerifier = goalVerifier, channel = channel, clock = clock, blobFactory = blobFactory, adapterProfile = adapterProfile,
-        constants = constants, clarificationPolicy = clarificationPolicy, degradationLevel = degradationLevel, serviceToolIds = serviceToolIds,
+        constants = constants, clarificationPolicy = clarificationPolicy, clarificationTimeoutMs = clarificationTimeoutMs,
+        degradationLevel = degradationLevel, serviceToolIds = serviceToolIds,
     )
 }
 

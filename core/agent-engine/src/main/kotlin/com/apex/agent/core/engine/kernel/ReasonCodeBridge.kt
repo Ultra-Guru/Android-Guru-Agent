@@ -27,6 +27,26 @@ object ReasonCodeBridge {
     fun toCause(code: ToolErrorCode): CauseCode =
         ErrorTaxonomy.map(ErrorVocabulary.TOOL_ERROR_CODE, code.slug).cause
 
+    /** DCP 结果码（`STALE_CONFIRM_TOKEN` / `DENIED_BY_USER` / …，§4.4）→ [CauseCode]：查 [ErrorTaxonomy.DCP] 单表。 */
+    fun toCause(dcpCode: String): CauseCode =
+        ErrorTaxonomy.map(ErrorVocabulary.DCP, dcpCode).cause
+
+    /**
+     * DCP 结果码 → 执行器原子 [ReasonCode]（§4.4 规则 1/2 的执行端口回执口径）：
+     * - 同意类（拒绝 / 需 token）→ [ReasonCode.CONSENT_REQUIRED]（重放同一调用无用，A3-2 含 CONSENT_DENIED）；
+     * - 陈旧 token → [ReasonCode.SLOT_STALE]（需要重跑 preflight 取新 token，不是同一调用可解决的）；
+     * - 能力 / 装配类（权限档位不足 / 未知意图）→ [ReasonCode.CAPABILITY_UNAVAILABLE]；
+     * - 参数类 → [ReasonCode.SCHEMA_INVALID]；
+     * - 渠道拒绝 / 执行 / 验证失败 → [ReasonCode.PRECONDITION_FAILED]（`error_kind` 保留原码）。
+     */
+    fun toReasonCode(dcpCode: String): ReasonCode = when (dcpCode) {
+        "DENIED_BY_USER", "CONFIRM_TOKEN_REQUIRED" -> ReasonCode.CONSENT_REQUIRED
+        "STALE_CONFIRM_TOKEN" -> ReasonCode.SLOT_STALE
+        "DEVICE_PERMISSION_REQUIRED", "UNKNOWN_INTENT" -> ReasonCode.CAPABILITY_UNAVAILABLE
+        "INVALID_PARAMS" -> ReasonCode.SCHEMA_INVALID
+        else -> ReasonCode.PRECONDITION_FAILED
+    }
+
     /**
      * [ToolErrorCode]（tool-registry 结构化码）→ 执行器原子 [ReasonCode]（回执 `final_reason_code`）。
      *

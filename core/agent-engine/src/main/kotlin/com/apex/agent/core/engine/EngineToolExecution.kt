@@ -5,6 +5,7 @@ import com.apex.agent.core.llm.ToolCall
 import com.apex.agent.core.logging.AppLogger
 import com.apex.agent.core.logging.LogCategory
 import com.apex.agent.core.engine.orchestrator.RetryPolicy
+import com.apex.agent.core.engine.orchestrator.ToolFailure
 import com.apex.agent.core.tools.ToolResultMeta
 import com.apex.agent.core.tools.ToolStreamEvent
 import kotlinx.serialization.json.Json
@@ -399,6 +400,17 @@ internal suspend fun ApexAgentEngine.executeToolCallStreamingCore(
         // 最终失败：异常路径补 "Error: " 前缀（Error 事件路径已在流内追加原文）。
         if (streamException != null) {
             outputBuilder.append("Error: $streamErrorMessage")
+        }
+        // A68.2 收口 + Spec 2.2 B2：重试确实发生过（retryAttempt > 1）才注入 ——
+        // 失败分解走统一错误表（结构化码 / DCP 码优先，启发式兜底），处置路线
+        // 一并写给模型；经 deferSystemNote 落在完整 tool 块之后（配对纪律）。
+        if (retryAttempt > 1) {
+            deferSystemNote(
+                loopRecovery.buildUnifiedFailureNote(
+                    toolCall.name, retryAttempt,
+                    ToolFailure(toolCall.name, toolCall.id, streamErrorMessage ?: "", false, streamException),
+                )
+            )
         }
         break
     }

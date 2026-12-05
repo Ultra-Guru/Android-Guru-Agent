@@ -33,7 +33,8 @@ import kotlinx.coroutines.sync.withLock
  * 轮次耗尽时目标转 STOPPED（UI 提示「继续」可重新 startGoal 续跑）。
  */
 class GoalModeCoordinator(
-    private val verifier: GoalVerifier,
+    /** internal —— 内核运行器复用同一验收器实例（EngineKernelRunner → EngineGoalVerifierPort）。 */
+    internal val verifier: GoalVerifier,
     /** 验收开关（设置层实时快照：关闭后信任主模型自评，不调快速模型）。 */
     private val verifyEnabled: () -> Boolean = { true },
     private val clock: () -> Long = System::currentTimeMillis,
