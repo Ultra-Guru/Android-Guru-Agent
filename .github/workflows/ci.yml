@@ -191,15 +191,6 @@ jobs:
           kotlin -cp "$CLASSPATH:/tmp/build/mcp-tests" org.junit.runner.JUnitCore \
             com.apex.agent.core.tools.mcp.McpManagerToolAggregationTest
 
-      - name: Compile core:agent-engine
-        run: |
-          SER_PLUGIN=$HOME/kotlinc/lib/kotlinx-serialization-compiler-plugin.jar
-          CLASSPATH="$(find /tmp/apex-libs -name '*.jar' | tr '\n' ':')/tmp/build/llm-adapter:/tmp/build/tool-registry:/tmp/build/logging"
-          # T76：task/ 包（@Serializable + .serializer()）依赖 serialization 插件
-          kotlinc -Xplugin=$SER_PLUGIN -cp "$CLASSPATH" -d /tmp/build/agent-engine \
-            $(find core/agent-engine/src/main/kotlin -name "*.kt") \
-            -jvm-target 17
-
       - name: Compile core:mcode-kernel (Mcode 推理内核 RK-Spec 1.2.1)
         run: |
           SER_PLUGIN=$HOME/kotlinc/lib/kotlinx-serialization-compiler-plugin.jar
@@ -208,6 +199,16 @@ jobs:
           CLASSPATH="$(find /tmp/apex-libs -name '*.jar' | tr '\n' ':')"
           kotlinc -Xplugin=$SER_PLUGIN -cp "$CLASSPATH" -d /tmp/build/mcode-kernel \
             $(find core/mcode-kernel/src/main/kotlin -name "*.kt") \
+            -jvm-target 17
+
+      - name: Compile core:agent-engine
+        run: |
+          SER_PLUGIN=$HOME/kotlinc/lib/kotlinx-serialization-compiler-plugin.jar
+          CLASSPATH="$(find /tmp/apex-libs -name '*.jar' | tr '\n' ':')/tmp/build/llm-adapter:/tmp/build/tool-registry:/tmp/build/logging:/tmp/build/mcode-kernel"
+          # T76：task/ 包（@Serializable + .serializer()）依赖 serialization 插件
+          # :core:mcode-kernel 在上一步先编译（engine → kernel 单向依赖，R8）
+          kotlinc -Xplugin=$SER_PLUGIN -cp "$CLASSPATH" -d /tmp/build/agent-engine \
+            $(find core/agent-engine/src/main/kotlin -name "*.kt") \
             -jvm-target 17
 
       - name: Compile core:code-tools (Coding 模式工具集)

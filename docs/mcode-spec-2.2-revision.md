@@ -149,6 +149,18 @@ Spec 01 §8 的目标目录写 `core/kernel` + `core/contract/rk`。本版合并
 - 持久化：`JournalStore`（`FileJournalStore` 已提供 fsync JSONL）、`BlobStore`、`MemoryPort`；
 - 现有引擎接入点：`ApexAgentEngine.additionalSystemContext` / `patchConfig` 继续由 engine 侧管理；内核通过 `CognitiveContext.planNotes`（增量 delta）接收等价注入，模式层不得 fork 主循环（R8）。
 
+### 6.1 既有引擎侧的桥接（`core/agent-engine/engine/kernel/`，PR #991）
+
+接入方向 engine → kernel 的第一条实线：`:core:agent-engine` 依赖 `:core:mcode-kernel`，只新增桥接、不改主循环。
+
+| 桥 | 做什么 | 不做什么 |
+|---|---|---|
+| `KernelEventMapper` | `KernelEvent` → 既有 `AgentEvent`（`ActionsEmitted` → `ToolCallStart`（callId = receipt_id）；`ObservationReceived` → `ToolCallComplete`（按 receipt_id 回填工具名）；`PlanAccepted` → `PlanGenerated`；`ClarificationRequested` → `UserInputRequired(CHOICE / CONFIRMATION)`；`Completed` / `Cancelled` / `Failed` → `Complete` / `Aborted` / `Error`） | 不改契约字段；usage 缺失时不编造 `UsageUpdated`；文案不含档位名 |
+| `KernelEventBridge.toExecutionPlan` | `PlanDelta` → `ExecutionPlan`（候选动作 → PlanStep，需同意的动作 → HIGH 风险） | 不推断未声明的步骤 |
+| `ReasonCodeBridge` | `ToolErrorCode` / `FailureClass` ↔ `CauseCode`；`RecoveryRoute` → `RecoveryAction`；`ReasonCode` → `UnifiedError`（A3-2 映射不削表；fallback 只在 `fallbackEligible` 时保留） | 不发明新分类；查不到落 `CODE_ERROR` 并保留原码 |
+
+既有 UI 因此可以直接消费内核事件流（ADR-60 的产品层解释落点），`FailureClassifier` / `RecoveryPlanner` 的消费者拿到的是同一张错误表。
+
 ---
 
 ## 7. 验证
