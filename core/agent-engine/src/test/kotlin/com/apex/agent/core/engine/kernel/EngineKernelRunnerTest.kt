@@ -99,7 +99,9 @@ class EngineKernelRunnerTest {
         assertTrue(events.any { it is AgentEvent.ToolCallStart && it.toolName == "read_file" })
         val complete = events.filterIsInstance<AgentEvent.ToolCallComplete>().single()
         assertTrue(complete.success)
-        assertEquals("hello world", complete.output)
+        // 内核回执成功不内联 payload（output_ref 指向 blob）—— UI 事件按 mapper 语义渲染 "ok"；
+        // 真实输出断言见下方历史转写（ToolResult 携带摘录）。
+        assertEquals("ok", complete.output)
         assertEquals(1, events.filterIsInstance<AgentEvent.Complete>().single().totalToolCalls)
         assertEquals(listOf("read_file" to "{\"path\":\"a.txt\"}"), h.executor.callLog)
         assertTrue(events.none { it is AgentEvent.Error })
@@ -130,7 +132,7 @@ class EngineKernelRunnerTest {
         assertTrue(required.prompt.contains("read_file"))
         val complete = events.filterIsInstance<AgentEvent.ToolCallComplete>().single()
         assertTrue("consent granted → the action executed", complete.success)
-        assertEquals("after consent", complete.output)
+        assertEquals("ok", complete.output)
         assertEquals(1, events.filterIsInstance<AgentEvent.Complete>().single().totalToolCalls)
     }
 
