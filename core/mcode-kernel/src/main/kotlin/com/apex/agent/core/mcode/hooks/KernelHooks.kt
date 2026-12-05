@@ -71,8 +71,10 @@ class KernelHooks {
         return this
     }
 
-    fun setEnabled(hook: KernelHook, on: Boolean) {
+    /** 用户只配置开关与阈值；返回 this 以便与 [register] 链式装配。 */
+    fun setEnabled(hook: KernelHook, on: Boolean): KernelHooks {
         enabled[hook] = on
+        return this
     }
 
     fun isEnabled(hook: KernelHook): Boolean = enabled[hook] == true

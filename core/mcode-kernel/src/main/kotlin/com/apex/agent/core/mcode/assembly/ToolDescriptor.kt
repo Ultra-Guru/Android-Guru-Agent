@@ -158,7 +158,8 @@ data class AssemblyPlan(
         val changed = mutableSetOf<String>()
         for ((id, d) in descriptors) {
             val old = previous.descriptors[id]
-            if (old == null || old.definitionHash != d.definitionHash || id !in previous.selected) changed += id
+            val selectionChanged = (id in selected) != (id in previous.selected)
+            if (old == null || old.definitionHash != d.definitionHash || selectionChanged) changed += id
         }
         changed += previous.selected.filter { it !in selected }
         return changed

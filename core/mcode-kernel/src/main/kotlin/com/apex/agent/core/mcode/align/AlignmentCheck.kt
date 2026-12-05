@@ -144,8 +144,9 @@ object JsonArgs {
         val type = (schema["type"] as? JsonPrimitive)?.content
         if (type != null && type != "object") return ArgError("$", "object", type)
         val required = (schema["required"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+        // JSON Schema 语义：required 只检查键是否存在；键存在但值为 null 由类型校验报 non-null（或 nullable 放行）
         for (key in required) {
-            if (!args.containsKey(key) || args[key] is kotlinx.serialization.json.JsonNull) {
+            if (!args.containsKey(key)) {
                 return ArgError(key, "required", "missing")
             }
         }
@@ -200,5 +201,5 @@ object JsonArgs {
 
     /** 对布尔字段的便捷判定（Python 夹具的 `arg_constraints: {value: boolean}` 同语义）。 */
     fun isBoolean(value: kotlinx.serialization.json.JsonElement?): Boolean =
-        (value as? JsonPrimitive)?.booleanOrNull != null
+        (value as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull != null
 }
