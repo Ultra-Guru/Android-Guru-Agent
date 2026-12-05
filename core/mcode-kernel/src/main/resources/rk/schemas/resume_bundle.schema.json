@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rk://schema/resume_bundle@1",
+  "title": "ResumeBundle — RK-Spec 1.2.1 A4-6 (authoritative sources only)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["resume_id", "run_id", "checkpoint_seq", "authoritative_sources", "assembly_version", "plan_epoch", "pending_consents", "verified_artifacts", "reflection_used", "receipt_ids_committed"],
+  "properties": {
+    "resume_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "checkpoint_seq": { "type": "integer", "minimum": 0 },
+    "authoritative_sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["journal_ref", "full_trace_ref", "pruned_hash"],
+      "properties": {
+        "journal_ref": { "type": "string" },
+        "full_trace_ref": { "type": "string" },
+        "pruned_hash": { "type": "string" }
+      }
+    },
+    "assembly_version": { "type": "string" },
+    "plan_epoch": { "type": "integer" },
+    "pending_consents": { "type": "array", "items": { "type": "string" } },
+    "verified_artifacts": { "type": "array", "items": { "type": "string" } },
+    "reflection_used": { "enum": [0, 1] },
+    "receipt_ids_committed": { "type": "array", "items": { "type": "string" } }
+  }
+}

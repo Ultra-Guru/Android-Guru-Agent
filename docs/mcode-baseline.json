@@ -1,0 +1,10 @@
+{
+  "core_tool_count": 79,
+  "legacy_alias_count": 14,
+  "tool_id_count": 201,
+  "jvm_test_count": 3882,
+  "workflow_count": 19,
+  "kernel_contract_version": "RK-Spec 1.2.1",
+  "mcode_kernel_test_count": 475,
+  "generated_by": "scripts/mcode_baseline.py"
+}

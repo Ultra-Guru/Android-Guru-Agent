@@ -1,0 +1,83 @@
+{
+  "_note": "协议一致性测试，不是提示注入测试。字段名全部经 AdapterProfile 映射，内核不硬编码 provider 字段名（RK-Spec 1.2.1 A2-9 限定语版）。",
+  "cases": [
+    {
+      "name": "openai_like_normal_late_id",
+      "profile": {
+        "kind": "delta_array",
+        "provider": "openai_like",
+        "delta_root": ["choices", 0, "delta", "tool_calls"],
+        "index_field": "index",
+        "id_field": "id",
+        "name_path": ["function", "name"],
+        "args_path": ["function", "arguments"],
+        "finish_path": ["choices", 0, "finish_reason"],
+        "usage_path": ["usage"],
+        "thinking_path": ["choices", 0, "delta", "thinking"]
+      },
+      "chunks": [
+        { "choices": [ { "delta": { "tool_calls": [ { "index": 0, "function": { "name": "mcode.local.device.toggle", "arguments": "{\"value\":" } } ] }, "finish_reason": null } ] },
+        { "choices": [ { "delta": { "tool_calls": [ { "index": 0, "id": "call_A", "function": { "arguments": "false}" } } ] }, "finish_reason": null } ] },
+        { "choices": [ { "delta": { "tool_calls": [ { "index": 1, "id": "call_B", "function": { "name": "mcode.local.repo.search", "arguments": "{\"q\":\"x\"}" } } ] }, "finish_reason": null } ] },
+        { "choices": [ { "finish_reason": "tool_calls" } ], "usage": { "prompt_tokens": 10, "completion_tokens": 5 } }
+      ],
+      "stream_end": true,
+      "expected": "PASS"
+    },
+    {
+      "name": "out_of_order_index",
+      "profile": {
+        "kind": "delta_array",
+        "provider": "openai_like",
+        "delta_root": ["choices", 0, "delta", "tool_calls"],
+        "index_field": "index",
+        "id_field": "id",
+        "name_path": ["function", "name"],
+        "args_path": ["function", "arguments"],
+        "finish_path": ["choices", 0, "finish_reason"],
+        "usage_path": ["usage"],
+        "thinking_path": ["choices", 0, "delta", "thinking"]
+      },
+      "chunks": [
+        { "choices": [ { "delta": { "tool_calls": [ { "index": 1, "id": "call_B", "function": { "name": "mcode.local.repo.search", "arguments": "{\"q\":\"y\"}" } } ] }, "finish_reason": null } ] },
+        { "choices": [ { "delta": { "tool_calls": [ { "index": 0, "id": "call_A", "function": { "name": "mcode.local.device.read", "arguments": "{}" } } ] }, "finish_reason": null } ] },
+        { "choices": [ { "finish_reason": "stop" } ] }
+      ],
+      "stream_end": true,
+      "expected": "PASS"
+    },
+    {
+      "name": "truncated_no_termination",
+      "profile": {
+        "kind": "delta_array",
+        "provider": "openai_like",
+        "delta_root": ["choices", 0, "delta", "tool_calls"],
+        "index_field": "index",
+        "id_field": "id",
+        "name_path": ["function", "name"],
+        "args_path": ["function", "arguments"],
+        "finish_path": ["choices", 0, "finish_reason"],
+        "usage_path": ["usage"],
+        "thinking_path": ["choices", 0, "delta", "thinking"]
+      },
+      "chunks": [
+        { "choices": [ { "delta": { "tool_calls": [ { "index": 0, "id": "call_A", "function": { "name": "mcode.local.device.toggle", "arguments": "{\"value\": tru" } } ] }, "finish_reason": null } ] }
+      ],
+      "stream_end": false,
+      "expected": "TRUNCATED"
+    }
+  ],
+  "anthropic_blocks": {
+    "_note": "thinking signature 字节级原样；压缩只能整段丢弃，不得裁剪或改后重用（A2-9 Anthropic 附款）。",
+    "blocks": [
+      { "type": "thinking", "thinking": "need to re-read tree", "signature": "sig-RAW-9f2c-DO-NOT-CHANGE" },
+      { "type": "tool_use", "id": "tu_1", "name": "mcode.local.device.read", "input": {} },
+      { "type": "tool_use", "id": "tu_2", "name": "mcode.local.repo.search", "input": { "q": "x" } }
+    ],
+    "tool_results": [
+      { "type": "tool_result", "tool_use_id": "tu_1" },
+      { "type": "tool_result", "tool_use_id": "tu_2" }
+    ],
+    "expected_signature": "sig-RAW-9f2c-DO-NOT-CHANGE"
+  }
+}

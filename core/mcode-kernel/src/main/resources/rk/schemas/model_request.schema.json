@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rk://schema/model_request@1",
+  "title": "ModelRequest — RK-Spec 1.2.1 A2-9",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "call_id", "run_id", "step", "purpose", "layout", "params_fingerprint", "response_contract"],
+  "properties": {
+    "contract_version": { "const": "mcc@1" },
+    "call_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "step": { "type": "integer", "minimum": 0 },
+    "purpose": { "enum": ["PRIMARY", "REPAIR", "COMPACT", "SUMMARIZE", "SUBAGENT", "VERIFY_EXPLAIN"] },
+    "provider": { "type": "string" },
+    "model_actual_id": { "type": ["string", "null"] },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assembly_ref", "plan_epoch", "ground_snapshot_ref", "plan_delta_schema_ref"],
+      "properties": {
+        "system_constraints_ref": { "type": "string" },
+        "assembly_ref": { "type": "string" },
+        "plan_epoch": { "type": "integer" },
+        "ground_snapshot_ref": { "type": "string" },
+        "cognitive_context_ref": { "type": ["string", "null"] },
+        "plan_delta_schema_ref": { "type": "string" },
+        "data_envelopes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "params_fingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tools_hash"],
+      "properties": {
+        "temperature": { "type": ["number", "string", "null"] },
+        "top_p": { "type": ["number", "string", "null"] },
+        "seed_effective": { "type": "boolean" },
+        "tools_hash": { "type": "string" }
+      }
+    },
+    "response_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strict_schema", "streaming", "thinking_signature_passthrough"],
+      "properties": {
+        "strict_schema": { "enum": ["negotiated", "off"] },
+        "streaming": { "type": "boolean" },
+        "thinking_signature_passthrough": { "const": true }
+      }
+    }
+  }
+}
