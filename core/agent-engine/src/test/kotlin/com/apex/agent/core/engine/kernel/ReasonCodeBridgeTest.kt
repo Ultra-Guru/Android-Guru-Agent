@@ -42,6 +42,11 @@ class ReasonCodeBridgeTest {
         assertEquals(FailureClass.FATAL, ReasonCodeBridge.toFailureClass(CauseCode.NOT_ASSEMBLED))
         assertEquals(FailureClass.TRANSIENT, ReasonCodeBridge.toFailureClass(CauseCode.ENV_ANOMALY))
         assertEquals(FailureClass.TRANSIENT, ReasonCodeBridge.toFailureClass(CauseCode.EXECUTOR_DEAD))
+        // 重试语义视图（Spec 2.2 B2）：重新接地 / 预算耗尽都不是重放能解决的 → FATAL
+        assertEquals(FailureClass.FATAL, ReasonCodeBridge.toFailureClass(CauseCode.SELECTOR_STALE))
+        assertEquals(FailureClass.FATAL, ReasonCodeBridge.toFailureClass(CauseCode.GROUND_STALE))
+        assertEquals(FailureClass.FATAL, ReasonCodeBridge.toFailureClass(CauseCode.BUDGET_EXHAUSTED))
+        assertEquals(FailureClass.FATAL, ReasonCodeBridge.toFailureClass(CauseCode.BELIEF_INCONSISTENT))
     }
 
     @Test

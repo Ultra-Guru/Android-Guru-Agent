@@ -1,5 +1,8 @@
 package com.apex.agent.core.engine.orchestrator
 
+import com.apex.agent.core.engine.kernel.ReasonCodeBridge
+import com.apex.agent.core.tools.ToolErrorCode
+
 /**
  * A68.2 — Failure classification.
  *
@@ -53,15 +56,22 @@ class FailureClassifier {
      *
      * Order of precedence:
      * 1. Timeout flag ([ToolFailure.timedOut] / TimeoutCancellationException) → [FailureClass.TIMEOUT]
-     * 2. Permission-ish exception types → [FailureClass.PERMISSION]
-     * 3. Permission-ish message patterns → [FailureClass.PERMISSION]
-     * 4. **Rate-limit guard (P2 修复) → [FailureClass.FATAL]**：本应用
+     * 2. **结构化错误码（Spec 2.2 B2：失败分解唯一输入 = 统一错误表）**：
+     *    [ToolResult.render] 产出的 `"Error: <slug>: …"` 前缀是工具自己声明的
+     *    结构化事实 —— 命中已知 [ToolErrorCode] slug 即经 `ErrorTaxonomy`
+     *    归并到 CauseCode 后取确定性 [FailureClass]（`timeout` slug 直接
+     *    TIMEOUT，保留阶梯的 extraTimeoutRetries 语义）。比词表启发式精确：
+     *    工具说 `not found` 是确定性失败，而自由文本里的 "host not found"
+     *    仍可能是瞬时 DNS 故障（见第 5 步的刻意排除）。
+     * 3. Permission-ish exception types → [FailureClass.PERMISSION]
+     * 4. Permission-ish message patterns → [FailureClass.PERMISSION]
+     * 5. **Rate-limit guard (P2 修复) → [FailureClass.FATAL]**：本应用
      *    执行器自身的限流拒绝（"Error: rate limited: …"）不重试 ——
      *    引擎退避上限 30s < 限流窗口 60s，重放同一调用只会再撞一次
      *    限流白烧预算；文案已要求模型换路/等冷却。
-     * 5. Transient message patterns → [FailureClass.TRANSIENT]
-     * 6. Transient-ish exception types (IOException family) → [FailureClass.TRANSIENT]
-     * 7. Anything else → [FailureClass.FATAL]
+     * 6. Transient message patterns → [FailureClass.TRANSIENT]
+     * 7. Transient-ish exception types (IOException family) → [FailureClass.TRANSIENT]
+     * 8. Anything else → [FailureClass.FATAL]
      */
     fun classify(failure: ToolFailure): FailureClass {
         // 1. Timeout — explicit flag wins (set by the orchestrator's withTimeout catch),
@@ -70,20 +80,27 @@ class FailureClassifier {
             return FailureClass.TIMEOUT
         }
 
-        // 2. Permission exception types (AccessControlException is a
+        // 2. 结构化错误码优先（Spec 2.2 B2）：工具在 ToolResult 里声明的
+        //    错误码是权威事实；命中即确定性分类，启发式只作兜底。
+        structuredErrorCode(failure)?.let { code ->
+            if (code == ToolErrorCode.TIMEOUT) return FailureClass.TIMEOUT
+            return ReasonCodeBridge.toFailureClass(ReasonCodeBridge.toCause(code))
+        }
+
+        // 3. Permission exception types (AccessControlException is a
         //    SecurityException subclass — one check covers both).
         val exception = failure.exception
         if (exception is SecurityException) {
             return FailureClass.PERMISSION
         }
 
-        // 3–6. Message / exception-type heuristics (case-insensitive)
+        // 4–7. Message / exception-type heuristics (case-insensitive)
         val message = buildString {
             append(failure.errorMessage)
             exception?.let { append(" | ").append(it::class.java.simpleName) }
         }.lowercase()
 
-        // 4. Rate-limit guard（先于 transient 匹配）—— 见方法 KDoc。
+        // 5. Rate-limit guard（先于 transient 匹配）—— 见方法 KDoc。
         if (RATE_LIMIT_GUARD_PATTERNS.any { message.contains(it) }) return FailureClass.FATAL
 
         if (PERMISSION_PATTERNS.any { message.contains(it) }) return FailureClass.PERMISSION
@@ -100,6 +117,20 @@ class FailureClassifier {
         if (exception is java.io.IOException) return FailureClass.TRANSIENT
 
         return FailureClass.FATAL
+    }
+
+    /**
+     * 从失败文案里提取结构化错误码：[com.apex.agent.core.tools.ToolResult.render]
+     * 的固定格式是 `"Error: <slug(下划线换空格)>: <message>…"`。只认已知 slug
+     * （防止 "Error: 权限不足…" 之类自由文本误命中）；非该格式返回 null 落回启发式。
+     */
+    internal fun structuredErrorCode(failure: ToolFailure): ToolErrorCode? {
+        val message = failure.errorMessage.trim()
+        if (!message.startsWith("Error:", ignoreCase = true)) return null
+        val token = message.removePrefix("Error:").trim().substringBefore(':').trim()
+        if (token.isEmpty() || token.length > 40) return null
+        val normalized = token.replace(' ', '_')
+        return ToolErrorCode.entries.firstOrNull { it.slug == normalized }
     }
 
     companion object {
