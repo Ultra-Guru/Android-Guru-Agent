@@ -247,7 +247,16 @@ data class AgentConfig(
      * 快照恒空而从未进入请求的 P0。子代理工厂置 false：子代理**默认不继承**
      * browser 角色（v2.1.0 文档口径），仅认 cfg 显式携带的 [grantedRoles]。
      */
-    val inheritDynamicRoleGrants: Boolean = true
+    val inheritDynamicRoleGrants: Boolean = true,
+
+    /**
+     * Mcode 推理内核循环开关（Spec 2.2 修订 §6.3；K8 迁移开关纪律）：true 时
+     * [ApexAgentEngine.execute] 分流到 `SgcKernel`（经 `EngineKernelHost` 装配
+     * 端口，事件经 `KernelEventMapper` 回到既有 [AgentEvent] 流），澄清 / 取消
+     * 经 `KernelControl`；false = 既有 ReAct 循环，**字节不变**。默认关闭 ——
+     * 内核路径是并行的实验轨道，产品默认口径仍走旧路径。
+     */
+    val kernelLoopEnabled: Boolean = false
 ) {
     companion object {
         /** 快速模式：Build + 无思考 */

@@ -13,7 +13,7 @@
 | R1 | 00 §2 / 01 §9 | 事实基线整表重做，全部数字脚本化 | `scripts/mcode_baseline.py` → `docs/mcode-baseline.json` | 每个数字有脚本出处；`--check` 可比对 |
 | R2 | 00 §7 第 4 件 | Ubuntu / PRoot 不进默认路径、不进口径（V4 / V5 / V16 通过前） | 本 PR 不改终端路径；在 §9 留白登记 | 三项真机门禁绿前不得写进对外口径 |
 | R3 | 02 全文 | ToolAggregator 改「提炼 v4 + 补缺」 | `assembly/ToolAggregatorPlanner` + `ToolDescriptor` | 命名空间 / `definition_hash` pin / 冲突检测 / `requiredCapabilities` 装配 / fallback 解析（`ToolAggregatorPlannerTest`） |
-| R4 | 01 §10、§14 | consent / audit / dry-run 复用 DCP；两门合一 | `align/ConsentBook`（唯一账本）+ `ErrorTaxonomy.DCP` 映射；两门合一裁决见 §4.4 | 单次写操作弹窗数 = 1（`SgcKernelTest` 交互式同意用例） |
+| R4 | 01 §10、§14 | consent / audit / dry-run 复用 DCP；两门合一 | `align/ConsentBook`（内核每 run 唯一账本）+ `ErrorTaxonomy.DCP` 映射 + 引擎侧 `UnifiedConsentLedger` / `DcpResultCodes`（§4.4 / §6.3） | 单次写操作弹窗数 = 1（`SgcKernelTest` 交互式同意用例）；两门答复同账（`UnifiedConsentLedgerTest`） |
 | R5 | 03 新增 | 工具链钉死禁令 | 本 PR 不动版本目录；写进 §8 规则 | CI 检查 vendored 依赖是否影响版本目录（留白，待 03） |
 | R6 | 01 §12、03 §7 | 体积与分发一等约束 | 留白（不属内核） | — |
 | R7 | 04 §5.5 A3 | OOM / 密钥轮换 / 混沌审计固化为回归夹具 | 留白（不属内核） | — |
@@ -113,6 +113,8 @@ Spec 01 §8 的目标目录写 `core/kernel` + `core/contract/rk`。本版合并
 3. 两条门都不得绕过 `ToolAggregator`：内核只发 `Action`，执行端在 PRE_DISPATCH 校验 `assembly.selected` + `receipt_id` + 账本。
 落地映射：`ErrorTaxonomy.DCP` 把 DCP 的 11 个结果码归并到 `CauseCode`（`STALE_CONFIRM_TOKEN → STALE_CHECKPOINT`、`DENIED_BY_USER → CONSENT_DENIED` 等），`fallbackToolId` 与失败分解因此只有一张输入表。
 
+**引擎侧落地（PR #996）**：规则 1 的 DCP 结构化意图走既有 `confirm_token` 链（`DeviceIntentGate` / `DeviceOpsExecutor`，未改）；规则 2 的自由文本命令仍走 `CommandPermissionGate`，但两条门的用户答复现在写进**同一本账**（`UnifiedConsentLedger`）；DCP 结果码经 `DcpResultCodes` / `ReasonCodeBridge` 进入统一错误表（分类器 2b 步 + 内核派发端口回执）；规则 3 的 PRE_DISPATCH 装配校验由 `EngineToolDispatcher`（§6.2）承担。
+
 ### 4.5 常量与上界
 
 `RkConstants` 是 S / N / P / M 四组的单一来源；自环上界（重采样 ≤ 1、刷新 ≤ 1、修复 3 / 12、候选 ≤ 2、子 agent ≤ 2）来自常量而不是模型输出（G14）。工程类常量（phantom 并发、有界重启 N/M/K、parity 窗、补丁链深、soak、四线淘汰阈值）**仍留白**（00 §7 第 9 件），本模块不越权定稿。
@@ -147,7 +149,8 @@ Spec 01 §8 的目标目录写 `core/kernel` + `core/contract/rk`。本版合并
 - 注入 `KernelSettings`：时钟、id、执行器身份、渠道 / 变体、澄清策略与超时；
 - 只消费 `KernelEvent` 渲染 UI；澄清经 `KernelControl.submitClarification`，取消经 `KernelControl.cancel`，外部事件经 `submitEvent`；
 - 持久化：`JournalStore`（`FileJournalStore` 已提供 fsync JSONL）、`BlobStore`、`MemoryPort`；
-- 现有引擎接入点：`ApexAgentEngine.additionalSystemContext` / `patchConfig` 继续由 engine 侧管理；内核通过 `CognitiveContext.planNotes`（增量 delta）接收等价注入，模式层不得 fork 主循环（R8）。
+- 现有引擎接入点：`ApexAgentEngine.additionalSystemContext` / `patchConfig` 继续由 engine 侧管理；内核通过 `CognitiveContext.planNotes`（增量 delta）接收等价注入，模式层不得 fork 主循环（R8）；
+- **运行器已接线（§6.3）**：`AgentConfig.kernelLoopEnabled`（默认关）开启时 `execute` 分流到内核，事件经 `KernelEventMapper` 回到既有 `AgentEvent` 流 —— UI / ViewModel / 记忆零改动。
 
 ### 6.1 既有引擎侧的桥接（`core/agent-engine/engine/kernel/`，PR #991）
 
@@ -177,6 +180,21 @@ Spec 01 §8 的目标目录写 `core/kernel` + `core/contract/rk`。本版合并
 | `EngineTerminalSpec` / `EngineKernelHost` | 开放式任务的终态规格（零断言 → 完成与否由第三级 GoalVerifier 裁决；预算自 `AgentConfig.maxIterations` 派生）；每 run 端口束工厂 | 没有 GoalVerifier 时首个成功回执即 SUCCESS（内核三级终态语义），所以多步任务必须接 `EngineGoalVerifierPort` |
 
 验证（`core/agent-engine` 测试，JUnit4 + `runTest` + 手写 fake）：网关 chunk 重编码 / 提示词引用字段 / 转写回合 / 信封解析；派发端口成败与原因码表巡检（全码 `authoredBy(EXECUTOR)`）/ 取消上抛 / 装配外与陈旧快照拒发；装配稳定 id / 预算与激活优先 / MCP 命名空间 / 风险与副作用自元数据 / hash 不含描述；接地摘要；**金色路径端到端**——真实 `SgcKernel` + 假 LLM（`plan_delta` 调用）+ 假执行器 + GoalVerifier → `Completed(SUCCESS, GOAL_VERIFIER)`，回执全文在 blob、第二轮消息以 tool result 回到模型。
+
+### 6.3 内核运行器 + 两门合一 + 统一错误表收口（`engine/kernel/EngineKernelRunner.kt` 等，PR #996）
+
+| 组件 | 做什么 | 关键裁决 |
+|---|---|---|
+| `AgentConfig.kernelLoopEnabled`（默认 false） | K8 迁移开关：true 时 `ApexAgentEngine.execute` 分流到 `executeKernelLoop`；false = 既有 ReAct 循环**字节不变** | 产品默认口径仍走旧路径；是否切换由宿主 / 设置层决定 |
+| `executeKernelLoop` | `EngineKernelHost.newRun()` → `SgcKernel.run` → `KernelEventMapper` → 既有 `AgentEvent` 流 | 不 fork 事件流：UI / ViewModel / 记忆沉淀（`onTaskFinish` / `onConversationTurn`）零改动；失败回执与 FAILED 终态置 `anyActionFailed` |
+| 澄清桥 | 内核 `ClarificationRequested` → 复用引擎 `awaitUserInput`（#340 注册先行 + 5 分钟超时 + abort 收口），`beforeWait` 里发映射后的 `UserInputRequired`；答案回填 `KernelControl.submitClarification` | 超时 / 取消 → `skipped`（沉默绝不等于默许）；内核澄清超时比 UI 输入超时长 30s，宿主永远先收场 |
+| 取消桥 | `abort()` → `KernelControl.cancel`（N-09：至多再跑 1 个原子动作）→ 内核 `Cancelled` → `Aborted` → finally 的 `Complete` 照常 | 优雅收尾而非协程截断，未派发动作零副作用 |
+| 历史桥 | run 结束把内核转写（助手回合 + 回执）追加进 `conversationHistory`；先前历史以有界文本前情进内核 systemContext（R8 等价注入点） | 记忆沉淀 / 压缩门 / 跨轮上下文继续工作；本轮用户输入不重复（网关以 `scope.query` 单独成 User 消息） |
+| `UnifiedConsentLedger`（§4.4 两门合一） | 会话级 append-only 同意账本：`CommandPermissionGate`（自由文本命令，规则 2）与 `DeviceIntentGate`（DCP 结构化意图，规则 1）的用户答复落**同一本账** | 会话放行查询按 issuer 隔离（命令文本与意图 id 的风险口径不串门）；`allow_once` 永不产生会话放行；deny 也是决策；账本只作记录与查询面，放行判定仍走各门自身逻辑（零回归） |
+| DCP 结果码 → 统一错误表（§4.4 落地映射 + B2） | `DcpResultCodes`：从工具 JSON 输出提取 `"error":"<CODE>"`（只认 `ErrorTaxonomy.DCP` 已登记码）；`ReasonCodeBridge.toCause/toReasonCode(dcpCode)`；`FailureClassifier.classify` 的 2b 步；`EngineToolDispatcher` 把 DCP JSON 失败如实落败（旧的 `Error` 前缀 / exitCode 判定会误判成功） | 全表巡检 reason code 恒为执行器原子码；同意 / 陈旧 token / 渠道拒绝都非瞬时 —— 绝不进重试阶梯 |
+| `RecoveryPlanner.buildUnifiedFailureNote`（B2 收口） | 引擎重试耗尽处（`retryAttempt > 1`）注入处置提示：`ToolFailure` → 结构化码 → DCP 码 → 启发式（与 classifier 同一优先级）→ `ReasonCodeBridge.toLegacy` → (FailureClass, RecoveryAction)，写明**处置路线** | A68.2 原始意图（重试耗尽 → 恢复提示）此前从未接线；legacy `buildRetryExhaustedNote` 原样保留 |
+
+验证：运行器端到端（事件流 / 澄清往返 / 澄清超时不等于默许 / abort N-09 / 转写落历史 / 前情渲染 / 开关默认关）；账本（两门入账 / issuer 隔离 / 迟到 allow_session 防御 / 无账本零回归）；DCP（提取器边界 / 全表原因码 / 派发端口 JSON 失败 / 分类器不盲重试 / 恢复提示含 cause 与路线）。
 
 ---
 

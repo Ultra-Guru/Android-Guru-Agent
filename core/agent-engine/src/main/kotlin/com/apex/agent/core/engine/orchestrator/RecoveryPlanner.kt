@@ -1,5 +1,8 @@
 package com.apex.agent.core.engine.orchestrator
 
+import com.apex.agent.core.engine.kernel.ReasonCodeBridge
+import com.apex.agent.core.engine.task.RecoveryAction
+
 /**
  * A68.2 — Recovery / re-planning.
  *
@@ -70,6 +73,46 @@ class RecoveryPlanner(
     fun buildRetryExhaustedNote(toolName: String, attempts: Int, failureClass: FailureClass): String =
         "[orchestrator] tool '$toolName' failed $attempts time(s) after retries " +
             "(classified as $failureClass). Consider a different approach or arguments."
+
+    /**
+     * 统一错误表版失败处置提示（Spec 2.2 修订 B2 / §6.2：失败分解唯一输入 = 统一错误表）。
+     *
+     * 与 [buildRetryExhaustedNote] 的区别：分类不再只报 legacy [FailureClass]，而是把
+     * [ToolFailure] 交给 [FailureClassifier]（结构化码 → DCP 码 → 启发式，同一优先级），
+     * 经 [ReasonCodeBridge] 取 (FailureClass, RecoveryAction) —— 提示词写明**处置路线**
+     * （重试已耗尽时路线恒非 RETRY：换路 / 验证 / 问用户 / 收尾），而不是只报分类名。
+     * 纯查表渲染，不消耗恢复预算（预算只管循环注入）。
+     */
+    fun buildUnifiedFailureNote(toolName: String, attempts: Int, failure: ToolFailure): String {
+        val classifier = FailureClassifier()
+        val failureClass = classifier.classify(failure)
+        val unified = classifier.structuredErrorCode(failure)?.let { code ->
+            com.apex.agent.core.mcode.error.UnifiedError(
+                com.apex.agent.core.mcode.error.ErrorVocabulary.TOOL_ERROR_CODE, code.slug, ReasonCodeBridge.toCause(code),
+            )
+        } ?: classifier.dcpErrorCode(failure)?.let { code ->
+            com.apex.agent.core.mcode.error.UnifiedError(
+                com.apex.agent.core.mcode.error.ErrorVocabulary.DCP, code, ReasonCodeBridge.toCause(code),
+            )
+        } ?: com.apex.agent.core.mcode.error.UnifiedError(
+            com.apex.agent.core.mcode.error.ErrorVocabulary.FAILURE_CLASS, failureClass.name, ReasonCodeBridge.toCause(failureClass),
+        )
+        val (_, action) = ReasonCodeBridge.toLegacy(unified)
+        return buildString {
+            append("[orchestrator] tool '$toolName' failed $attempts time(s) after retries ")
+            append("(unified cause ${unified.cause.name} / class $failureClass). ")
+            append("Retry budget is exhausted — do NOT repeat the same call. ")
+            append(
+                when (action) {
+                    RecoveryAction.RETRY -> "Change the tool or arguments materially before trying again."
+                    RecoveryAction.VERIFY -> "Verify the actual effect with a read-only tool before doing anything else."
+                    RecoveryAction.SKIP -> "Skip this step and continue with a different approach."
+                    RecoveryAction.ASK_USER -> "Ask the user how to proceed (permission or clarification is missing)."
+                    RecoveryAction.FAIL -> "State the blocker and finish, or pick a completely different approach."
+                },
+            )
+        }
+    }
 
     /** Reset for a new task. */
     fun reset() {

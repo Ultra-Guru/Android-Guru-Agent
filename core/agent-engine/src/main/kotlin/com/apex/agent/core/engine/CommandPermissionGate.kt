@@ -14,7 +14,13 @@ import java.util.concurrent.ConcurrentHashMap
  *   3. 拒绝
  */
 class CommandPermissionGate(
-    private val gateway: UserQuestionGateway
+    private val gateway: UserQuestionGateway,
+    /**
+     * 统一同意账本（Spec 2.2 §4.4 规则 2）：本门的用户答复（允许一次 / 本会话允许 / 拒绝）
+     * 与 DCP 的 confirm_token 决策落同一本账；null = 未注入（既有调用方零改动，行为不变）。
+     * 账本只作记录与查询面 —— 放行判定仍走本门自身的会话集，不读账本（防口径耦合）。
+     */
+    private val ledger: UnifiedConsentLedger? = null,
 ) {
 
     // P2-8 修复：ensureAllowed 是 suspend，可能从多个工具执行协程并发进入；
@@ -164,12 +170,28 @@ class CommandPermissionGate(
         val answer = gateway.ask(question)
 
         return when (answer.selectedOptionId) {
-            "allow_once" -> true
-            "allow_session" -> {
-                sessionAllowedCommands.add(normalized)
+            "allow_once" -> {
+                ledger?.record(
+                    UnifiedConsentLedger.Issuer.COMMAND_GATE, normalized,
+                    UnifiedConsentLedger.Decision.ALLOW_ONCE,
+                )
                 true
             }
-            else -> false
+            "allow_session" -> {
+                sessionAllowedCommands.add(normalized)
+                ledger?.record(
+                    UnifiedConsentLedger.Issuer.COMMAND_GATE, normalized,
+                    UnifiedConsentLedger.Decision.ALLOW_SESSION,
+                )
+                true
+            }
+            else -> {
+                ledger?.record(
+                    UnifiedConsentLedger.Issuer.COMMAND_GATE, normalized,
+                    UnifiedConsentLedger.Decision.DENY,
+                )
+                false
+            }
         }
     }
 

@@ -87,6 +87,14 @@ class FailureClassifier {
             return ReasonCodeBridge.toFailureClass(ReasonCodeBridge.toCause(code))
         }
 
+        // 2b. DCP 结构化结果码（Spec 2.2 §4.4 落地映射）：DeviceOps 的失败以
+        //     JSON `"error":"<CODE>"` 形态出现（不经 ToolResult.render 前缀），
+        //     命中统一表 DCP 词汇即确定性分类 —— 同意 / 陈旧 token / 渠道
+        //     拒绝都不是瞬时故障，绝不进重试阶梯。
+        dcpErrorCode(failure)?.let { code ->
+            return ReasonCodeBridge.toFailureClass(ReasonCodeBridge.toCause(code))
+        }
+
         // 3. Permission exception types (AccessControlException is a
         //    SecurityException subclass — one check covers both).
         val exception = failure.exception
@@ -132,6 +140,13 @@ class FailureClassifier {
         val normalized = token.replace(' ', '_')
         return ToolErrorCode.entries.firstOrNull { it.slug == normalized }
     }
+
+    /**
+     * 从失败文本里提取 DCP 结果码（[com.apex.agent.core.engine.kernel.DcpResultCodes.errorOf]）：
+     * 只认统一表已登记的码，防任意 JSON 字段误读。
+     */
+    internal fun dcpErrorCode(failure: ToolFailure): String? =
+        com.apex.agent.core.engine.kernel.DcpResultCodes.errorOf(failure.errorMessage)
 
     companion object {
         /**

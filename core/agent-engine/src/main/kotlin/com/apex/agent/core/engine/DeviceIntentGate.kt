@@ -31,7 +31,13 @@ class DeviceIntentGate(
     private val ask: suspend (AgentQuestion) -> AgentAnswer,
     private val rules: () -> List<DeviceGateRule> = { emptyList() },
     private val mode: () -> DeviceGateMode = { DeviceGateMode.DEFAULT },
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = System::currentTimeMillis,
+    /**
+     * 统一同意账本（Spec 2.2 §4.4 规则 1）：本门的用户答复落同一本账（consent_id 由账本生成，
+     * `ref` 记 DCP 的 auditId 由调用方传入 —— decide 里拿不到，保持 null，审计关联由
+     * app 层 DeviceOpsExecutor 的审计链完成）。null = 未注入，行为不变。
+     */
+    private val ledger: UnifiedConsentLedger? = null,
 ) {
 
     /** 会话级放行记忆（reversible=true 的意图才允许进这里）。 */
@@ -166,18 +172,38 @@ class DeviceIntentGate(
         )
         val answer = ask(question)
         return when (answer.selectedOptionId) {
-            "allow_once" -> true
+            "allow_once" -> {
+                ledger?.record(
+                    UnifiedConsentLedger.Issuer.DCP, intentId,
+                    UnifiedConsentLedger.Decision.ALLOW_ONCE,
+                )
+                true
+            }
             "allow_session" -> {
                 // 防御分支：不可逆意图的弹窗不提供本会话选项；迟到/伪造的
                 // allow_session 答案按拒绝处理（fail-safe，不放行）。
                 if (allowSession) {
                     sessionAllowed.add(intentId)
+                    ledger?.record(
+                        UnifiedConsentLedger.Issuer.DCP, intentId,
+                        UnifiedConsentLedger.Decision.ALLOW_SESSION,
+                    )
                     true
                 } else {
+                    ledger?.record(
+                        UnifiedConsentLedger.Issuer.DCP, intentId,
+                        UnifiedConsentLedger.Decision.DENY,
+                    )
                     false
                 }
             }
-            else -> false
+            else -> {
+                ledger?.record(
+                    UnifiedConsentLedger.Issuer.DCP, intentId,
+                    UnifiedConsentLedger.Decision.DENY,
+                )
+                false
+            }
         }
     }
 
