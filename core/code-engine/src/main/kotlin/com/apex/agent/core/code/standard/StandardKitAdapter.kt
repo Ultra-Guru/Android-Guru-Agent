@@ -397,8 +397,10 @@ class StandardKitAdapter(
     override fun execute(input: String): Flow<AgentEvent> =
         execute(UserInput.text(input))
 
+    // closeThinkingSegments：标准线事件集没有思考完成事件——在适配器边界
+    // 对齐宿主的思考链路契约（ThinkingChunk 之后必有 ThinkingComplete）。
     override fun execute(input: UserInput): Flow<AgentEvent> =
-        loopEngine.execute(input.toKitUserInput()).map { it.toAgentEvent() }
+        loopEngine.execute(input.toKitUserInput()).map { it.toAgentEvent() }.closeThinkingSegments()
 
     override suspend fun abort() = loopEngine.abort()
 

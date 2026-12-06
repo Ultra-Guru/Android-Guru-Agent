@@ -74,7 +74,10 @@
 
 引擎侧同步收口「思考段必须有终态」契约：降级提示 / GOAL 验收提示 /
 空响应退避提示 / 流中途异常四条路径此前只发 `ThinkingChunk`，现均补发
-`ThinkingComplete`（`EngineThinkingCompleteContractTest` 锁定）。
+`ThinkingComplete`（`EngineThinkingCompleteContractTest` 锁定）。标准线
+kit 的事件集本身没有思考完成事件——在适配器边界由
+`closeThinkingSegments()` 补齐（`KitThinkingContractTest` 锁定）；织造 /
+信使两条线自带 Complete，无需处理。
 
 ## 动效语言（「绝对丝滑」的来源）
 
