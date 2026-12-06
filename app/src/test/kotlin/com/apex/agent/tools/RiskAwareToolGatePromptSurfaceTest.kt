@@ -150,7 +150,8 @@ class RiskAwareToolGatePromptSurfaceTest {
             AgentAnswer(questionId = q.id, selectedOptionId = if (call == 1) "allow_session" else "allow_once")
         }
         val gate = RiskAwareToolGate(gateway)
-        val tool = mediumWrite("GitCommit")
+        // 2026-12：只有危险操作才进确认面——会话记忆用 HIGH 风险工具验证
+        val tool = highRisk("DeleteFile")
 
         assertTrue(gate.check(tool, "{}") is GateDecision.Allow)
         assertTrue(gate.check(tool, "{}") is GateDecision.Allow)
