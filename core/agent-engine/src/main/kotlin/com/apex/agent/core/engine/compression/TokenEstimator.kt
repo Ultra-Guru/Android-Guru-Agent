@@ -16,6 +16,14 @@ import com.apex.agent.core.llm.LlmMessage
  *   计保守固定成本（每张 [IMAGE_FIXED_TOKENS]）+ base64 体量分量，
  *   使压缩门与用量仪表盘对图片占位不再失明（旧实现计 0 → 永不触发压缩
  *   → 服务端 400 兑底）。远端 URL 图片按 URL 文本估算 + 固定成本。
+ *
+ * ## 校准（2026-12 上下文管理）
+ *
+ * 启发式是**脚本盲**的：业界实测 chars/4 对 CJK 文本低估约 2.3 倍（纯
+ * 英文则误差在 15% 内）。低估 → 压缩门「合格」而服务端 400 超窗；高估 →
+ * 过早丢上下文。各估算函数接受 `scale`（缺省 1f = 旧行为逐字节一致），
+ * 由引擎按「真实 prompt_tokens / 估算值」的滑动均值校准后传入
+ * （见 [TokenCalibrator]）；图片固定成本不参与缩放。
  */
 object TokenEstimator {
 
@@ -28,7 +36,7 @@ object TokenEstimator {
     /**
      * 估算单条消息的token数
      */
-    fun estimateMessage(msg: LlmMessage): Int {
+    fun estimateMessage(msg: LlmMessage, scale: Float = 1f): Int {
         val text = when (msg) {
             is LlmMessage.System -> msg.content
             is LlmMessage.User -> msg.content
@@ -38,7 +46,7 @@ object TokenEstimator {
             is LlmMessage.ToolResult -> msg.content
         }
         val imageTokens = if (msg is LlmMessage.User) estimateImages(msg) else 0
-        return estimateText(text) + imageTokens
+        return estimateText(text, scale) + imageTokens
     }
 
     /**
@@ -57,16 +65,16 @@ object TokenEstimator {
     /**
      * 估算整个对话历史的token数
      */
-    fun estimateHistory(history: List<LlmMessage>): Int {
+    fun estimateHistory(history: List<LlmMessage>, scale: Float = 1f): Int {
         // 每条消息有角色标记等开销，约4 tokens
         val overhead = history.size * 4
-        return history.sumOf { estimateMessage(it) } + overhead
+        return history.sumOf { estimateMessage(it, scale) } + overhead
     }
 
     /**
      * 估算文本token数
      */
-    fun estimateText(text: String): Int {
+    fun estimateText(text: String, scale: Float = 1f): Int {
         if (text.isEmpty()) return 0
 
         var cjkChars = 0
@@ -94,7 +102,7 @@ object TokenEstimator {
         val asciiTokens = asciiChars / 4.0
         val otherTokens = otherChars / 3.0
 
-        return (cjkTokens + asciiTokens + otherTokens).toInt().coerceAtLeast(1)
+        return ((cjkTokens + asciiTokens + otherTokens) * scale).toInt().coerceAtLeast(1)
     }
 
     /**

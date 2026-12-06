@@ -536,6 +536,11 @@ internal object EnginePrompts {
             appendLine("- For large outputs, use pagination (offset, page, scroll)")
             appendLine("- Prefer targeted queries over broad ones")
             appendLine("- Use shell pipes (| head, | grep, | tail) to pre-filter")
+            // 2026-12 上下文管理：旧工具结果清理（视图层，Anthropic context editing 同款）——
+            // 告知模型清理桩的语义与取回路径，避免它把「[cleared: ...]」当成工具故障。
+            appendLine("- Older tool results are replaced by a short \"[cleared: ...]\" placeholder once the context")
+            appendLine("  nears its budget (a head preview is kept). That is expected, not an error: re-run the tool,")
+            appendLine("  or use ContextSearch / ContextFetch, when you need the full content again.")
             appendLine()
             appendLine("## Rules")
             appendLine("- Use the most appropriate tool for each task (prefer specific tools over raw shell).")

@@ -6,7 +6,9 @@ import com.apex.agent.core.engine.compression.ContextCompressor
 import com.apex.agent.core.engine.kernel.executeKernelLoop
 import com.apex.agent.core.mcode.loop.KernelControl
 import com.apex.agent.core.engine.compression.CompressionReport
+import com.apex.agent.core.engine.compression.ContextOverflowDetector
 import com.apex.agent.core.engine.compression.TokenEstimator
+import com.apex.agent.core.engine.compression.TokenCalibrator
 import com.apex.agent.core.engine.compression.ToolOutputTruncator
 import com.apex.agent.core.engine.goal.GoalDecision
 import com.apex.agent.core.engine.goal.GoalModeCoordinator
@@ -199,6 +201,27 @@ class ApexAgentEngine(
 
     /** diag-20261011：配对类 400 自愈重试已用次数（每任务至多 1 次）。 */
     private var pairingRepairAttempts = 0
+
+    /** 上下文溢出恢复已用次数（每任务至多 [MAX_OVERFLOW_RECOVERIES] 次；2026-12 上下文管理）。 */
+    internal var overflowRecoverAttempts = 0
+        private set
+
+    /**
+     * 估算校准器（引擎实例级，2026-12 上下文管理）：流尾真实 `prompt_tokens`
+     * 反馈启发式估算器的比例——CJK / JSON 密集会话此前被系统性低估，压缩门
+     * 「合格」而服务端 400 超窗。样本纪律与会话边界复位见 [TokenCalibrator]。
+     */
+    internal val tokenCalibrator = TokenCalibrator()
+
+    /** 上一请求的估算 prompt 规模（校准样本的分母；0 = 无可用样本）。 */
+    @Volatile
+    internal var lastPromptEstimateTokens = 0
+        private set
+
+    /** 上一请求是否可作校准样本（含图片的请求不采样——固定成本与真实计费口径差异大）。 */
+    @Volatile
+    internal var lastPromptEstimateCalibratable = false
+        private set
 
     /**
      * #826 — 上一轮请求固定开销（system prompt + tools 数组载荷）的 token
@@ -447,6 +470,8 @@ class ApexAgentEngine(
         contextArchive?.clear()
         // 圆环口径修复（2026-11）：旧会话的 lastRealUsage 会泄漏到新会话 ——清史后圆环仍显上一会话的 token 占用（首个 usage 帧到达前全部失真）。
         usageTracker.reset()
+        // 估算校准随会话边界复位（新会话可能换了模型，旧比例不作数）
+        tokenCalibrator.reset()
     }
 
     /** 恢复会话：内存历史与持久化记忆同步替换；归档随会话边界重置。 */
@@ -461,6 +486,7 @@ class ApexAgentEngine(
         contextArchive?.clear()
         // 同 clearHistory：陈旧 usage 必须随会话边界失效（回退估算器口径）。
         usageTracker.reset()
+        tokenCalibrator.reset()
     }
 
     /** 当前持久化的消息条数（UI 显示历史深度）。 */
@@ -487,7 +513,25 @@ class ApexAgentEngine(
 
     /** 累加一轮真实 usage 并发射仪表盘事件（无统计时零开销；主循环用）。 */
     internal suspend fun recordAndEmitUsage(u: Usage?, emit: suspend (AgentEvent) -> Unit) {
+        calibrateEstimatorFromUsage(u)
         usageTracker.accumulate(u)?.let { emit(it) }
+    }
+
+    /**
+     * 2026-12 上下文管理：流尾真实 prompt_tokens 反馈估算器（样本纪律见
+     * [TokenCalibrator]——小请求 / 口径异常的样本自行拒收）。估算值取本请求
+     * 组装点的 [lastPromptEstimateTokens]（历史视图 + system + tools 载荷）。
+     */
+    private fun calibrateEstimatorFromUsage(u: Usage?) {
+        val estimated = lastPromptEstimateTokens
+        if (u == null || estimated <= 0 || !lastPromptEstimateCalibratable || u.promptTokens <= 0) return
+        tokenCalibrator.calibrate(estimated, u.promptTokens)?.let { scale ->
+            AppLogger.instance.debug(
+                LogCategory.ENGINE, "ApexAgentEngine",
+                "token estimator calibrated: scale=" + "%.2f".format(scale) +
+                    " (estimated=$estimated, actual=${u.promptTokens}, samples=${tokenCalibrator.samples})"
+            )
+        }
     }
 
     /**
@@ -516,6 +560,8 @@ class ApexAgentEngine(
             )
             return null
         }
+        // 2026-12：预算口径同步（校准比例 / 输出预留）——手动压缩与自动门同源。
+        compressor.updateBudget(config.reserveOutputTokens.coerceAtLeast(0), tokenCalibrator.scale)
         // #165：PreCompact——手动压缩（压缩器动历史前）。
         sessionHooks?.onPreCompact()
         val report = runCatching {
@@ -572,6 +618,10 @@ class ApexAgentEngine(
         toolActivation.reset()
         toolDegradationLevel = 0
         pairingRepairAttempts = 0
+        overflowRecoverAttempts = 0
+        // 校准样本分子复位：内核路径 / 上一请求的估算不得冒充本任务的样本
+        lastPromptEstimateTokens = 0
+        lastPromptEstimateCalibratable = false
         pendingSystemNotes.clear()
         // 长任务韧性：新任务重置重试/换路/熔断预算（冷却期不跨任务）。
         resilience.resetForTask()
@@ -843,7 +893,10 @@ class ApexAgentEngine(
             val messages = buildMessages()
             // #826：组装态计量 —— 本轮请求固定开销（system prompt + tools数组）缓存给压缩门（下一轮判定用），避免门内重复整段估算。
             lastRequestOverheadTokens =
-                estimateRequestOverhead(messages, plan.tools)
+                estimateRequestOverhead(messages, plan.tools, tokenCalibrator.scale)
+            // 2026-12 上下文管理：本请求的估算 prompt 规模 = 校准样本的分母
+            lastPromptEstimateTokens = estimatePromptTokens(messages, plan.tools, tokenCalibrator.scale)
+            lastPromptEstimateCalibratable = !messagesContainImages(messages)
             // P97：AFTER_SEND fire-and-forget（无钩子零开销，不阻塞回包）
             promptPipeline.dispatchAfterSend()
 
@@ -910,6 +963,17 @@ class ApexAgentEngine(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // ═══ 上下文溢出恢复（2026-12）═══服务端报「超窗」（OpenAI 兼容端点上是普通 400）
+                // 不再直接报废任务：压缩 + 紧急裁剪后原地重试本轮（每任务至多 MAX_OVERFLOW_RECOVERIES
+                // 次）。必须先于配对自愈 / 工具降级判定——超窗报错体常含「tokens in the tools /
+                // functions」字样，降级重发只是把同一个超窗请求体再发一遍。
+                if (overflowRecoverAttempts < MAX_OVERFLOW_RECOVERIES && ContextOverflowDetector.isOverflow(e)) {
+                    overflowRecoverAttempts++
+                    if (recoverFromContextOverflow(emit)) {
+                        iteration--
+                        continue
+                    }
+                }
                 // ═══ diag-20261011：配对类 400 自愈（每任务至多一次）═══历史里存在修复器来不及归位的配对破坏（遗留会话/极端 provider
                 // 分片）时，就地归一化后重试本轮，而不是直接报废任务。
                 if (pairingRepairAttempts < 1 && EngineToolPlanner.isDanglingPairRejection(e)) {
