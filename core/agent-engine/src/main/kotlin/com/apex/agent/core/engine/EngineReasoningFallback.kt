@@ -68,6 +68,8 @@ internal suspend fun ApexAgentEngine.finishEmptyTurn(
             "reasoning-only 响应：正文恒空，思考通道文本兜底为最终回答（${reasoning.length} chars）"
         )
         addMessage(LlmMessage.Assistant(reasoning))
+        // 思考链路契约：这段推理同时是最终回答 —— 思考卡先收口再出正文气泡。
+        emit(AgentEvent.ThinkingComplete(reasoning))
         emit(AgentEvent.ResponseChunk(reasoning))
         emit(AgentEvent.ResponseComplete(reasoning))
         return EmptyTurnOutcome.FINISHED
@@ -77,12 +79,11 @@ internal suspend fun ApexAgentEngine.finishEmptyTurn(
         LogCategory.LLM, "ApexAgentEngine",
         "LLM 空响应（重试 ${emptyRetry.attempt}/${resilience.policy.maxEmptyResponseRetries}）"
     )
-    emit(
-        AgentEvent.ThinkingChunk(
-            "[engine] 模型返回空响应 — ${emptyRetry.delayMs / 1000.0}s 后自动重试 " +
-                "（${emptyRetry.attempt}/${resilience.policy.maxEmptyResponseRetries}）\n"
-        )
-    )
+    // notice 分片以 ThinkingComplete 即时收口（思考链路契约：思考卡不悬挂）。
+    val notice = "[engine] 模型返回空响应 — ${emptyRetry.delayMs / 1000.0}s 后自动重试 " +
+        "（${emptyRetry.attempt}/${resilience.policy.maxEmptyResponseRetries}）\n"
+    emit(AgentEvent.ThinkingChunk(notice))
+    emit(AgentEvent.ThinkingComplete(notice))
     delay(emptyRetry.delayMs)
     return EmptyTurnOutcome.RETRY
 }

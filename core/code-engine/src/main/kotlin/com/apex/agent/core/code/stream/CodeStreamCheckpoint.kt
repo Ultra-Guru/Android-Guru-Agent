@@ -95,7 +95,14 @@ object CodeStreamCheckpoint {
         val runSkillCalls: Int = 0,
         val runMcpCalls: Int = 0,
         val runSkills: List<String> = emptyList(),
-        val runMcpServers: List<String> = emptyList()
+        val runMcpServers: List<String> = emptyList(),
+        // 思考态势元数据（type="thinking"，2026-12 思考链路完善）：轮次 /
+        // 档位 / 起表时刻 / 收束时长。缺省 0 / null + ignoreUnknownKeys
+        // 双向兼容：旧档读回即「未知」，新档旧 App 忽略未知键。
+        val thinkingIteration: Int = 0,
+        val thinkingLevel: String? = null,
+        val thinkingStartedAt: Long = 0,
+        val thinkingDurationMs: Long = 0
     )
 
     @Serializable
@@ -153,7 +160,13 @@ object CodeStreamCheckpoint {
             when (storable.type) {
                 "user" -> StreamEntry.UserEntry(storable.id, storable.text.orEmpty())
                 "assistant" -> StreamEntry.AssistantEntry(storable.id, storable.text.orEmpty(), false)
-                "thinking" -> StreamEntry.ThinkingEntry(storable.id, storable.text.orEmpty(), false)
+                "thinking" -> StreamEntry.ThinkingEntry(
+                    storable.id, storable.text.orEmpty(), false,
+                    iteration = storable.thinkingIteration,
+                    level = storable.thinkingLevel,
+                    startedAt = storable.thinkingStartedAt,
+                    durationMs = storable.thinkingDurationMs
+                )
                 "tool" -> storable.call?.let { c ->
                     val status = runCatching { ToolCallStatus.valueOf(c.statusName) }
                         .getOrNull()?.let { if (it == ToolCallStatus.RUNNING || it == ToolCallStatus.WAITING) ToolCallStatus.PARTIAL else it }
@@ -241,7 +254,13 @@ object CodeStreamCheckpoint {
     private fun StreamEntry.toStorable(): StorableStreamEntry = when (this) {
         is StreamEntry.UserEntry -> StorableStreamEntry("user", id, text)
         is StreamEntry.AssistantEntry -> StorableStreamEntry("assistant", id, text, isStreaming)
-        is StreamEntry.ThinkingEntry -> StorableStreamEntry("thinking", id, text, isStreaming)
+        is StreamEntry.ThinkingEntry -> StorableStreamEntry(
+            "thinking", id, text, isStreaming,
+            thinkingIteration = iteration,
+            thinkingLevel = level,
+            thinkingStartedAt = startedAt,
+            thinkingDurationMs = durationMs
+        )
         is StreamEntry.ToolCapsuleEntry -> StorableStreamEntry(
             "tool", id, call = StorableToolCall(
                 id = call.id,
