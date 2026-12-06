@@ -448,7 +448,11 @@ class DefaultPrivilegeManager @Inject constructor(
             bounds = boundsRect.toString(),
             clickable = node.isClickable,
             scrollable = node.isScrollable,
-            children = children
+            children = children,
+            editable = node.isEditable,
+            password = node.isPassword,
+            enabled = node.isEnabled,
+            focused = node.isFocused
         )
     }
 

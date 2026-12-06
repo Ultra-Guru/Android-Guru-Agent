@@ -209,4 +209,8 @@
     <string name="part_name_page_glass_lab_sample">Glass Lab sample</string>
     <string name="part_name_page_history_card">History list card</string>
     <string name="part_name_page_long_task_card">Long task card</string>
+    <string name="settings_v3_coding_phone_control">Phone control</string>
+    <string name="settings_v3_coding_phone_control_desc">Let the agent read the screen and operate apps on this phone (open apps, tap, swipe, type, system toggles, batch scripts). Requires the accessibility service. Payments, banking and system settings stay observe-only; passwords are always entered by the user.</string>
+    <string name="settings_v3_coding_phone_control_sensitive">Allow acting inside payment and finance apps</string>
+    <string name="settings_v3_coding_phone_control_sensitive_desc">Off by default: those apps are observe-only. Turn on only if you accept that the agent may operate them without per-step confirmation. System settings, permission screens and installers always stay protected.</string>
 </resources>

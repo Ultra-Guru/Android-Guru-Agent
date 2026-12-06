@@ -95,5 +95,13 @@ data class UiNode(
     val bounds: String,  // "[x1,y1][x2,y2]"
     val clickable: Boolean,
     val scrollable: Boolean,
-    val children: List<UiNode> = emptyList()
+    val children: List<UiNode> = emptyList(),
+    /** 可编辑（输入框）；手机操控的「聚焦输入框」判定依据（缺省 false 兼容旧构造）。 */
+    val editable: Boolean = false,
+    /** 密码框；手机操控一律拒绝向其输入（密码交还用户）。 */
+    val password: Boolean = false,
+    /** 节点是否可用（禁用态按钮不可点）。 */
+    val enabled: Boolean = true,
+    /** 当前持有输入焦点。 */
+    val focused: Boolean = false
 )
