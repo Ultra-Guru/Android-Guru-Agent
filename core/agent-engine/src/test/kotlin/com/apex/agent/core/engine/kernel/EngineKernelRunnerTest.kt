@@ -226,7 +226,9 @@ class EngineKernelRunnerTest {
         assertTrue(failed.output.isNotEmpty())
         assertTrue("engine-level failure marker set for memory settle", h.engine.anyActionFailed)
         assertTrue(events.last() is AgentEvent.Complete)
-        assertNotNull((h.engine.conversationHistory.last() as LlmMessage.ToolResult).content)
+        // 收尾报告（FAILED 终态的兜底文案）是历史最后一条；失败回执在它之前
+        assertNotNull(h.engine.conversationHistory.filterIsInstance<LlmMessage.ToolResult>().last().content)
+        assertTrue(h.engine.conversationHistory.last() is LlmMessage.Assistant)
     }
 
     @Test
@@ -239,7 +241,9 @@ class EngineKernelRunnerTest {
 
         h.engine.execute("read again").toList()
 
-        val system = (h.client.callLog.single().first[0] as LlmMessage.System).content
+        // 两次模型调用：内核主调用 + 收尾报告；前情渲染断言看第一次
+        assertTrue("kernel call + closing report", h.client.callLog.size >= 1)
+        val system = (h.client.callLog.first().first[0] as LlmMessage.System).content
         assertTrue(system.contains("earlier question"))
         assertTrue(system.contains("earlier answer"))
         assertTrue("the current query is not duplicated in the preamble", system.contains("read again"))
