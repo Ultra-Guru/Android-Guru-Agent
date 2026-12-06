@@ -21,6 +21,19 @@
     <string name="drawer_open_nav">Open navigation</string>
     <string name="drawer_tagline">Agent workspace on Android</string>
     <string name="drawer_github_not_connected">GitHub not connected</string>
+    <!-- UI-1 Material 3 drawer: section headers / destination filter / header status chips -->
+    <string name="drawer_section_workbench">Workbench</string>
+    <string name="drawer_section_capabilities">Capabilities</string>
+    <string name="drawer_section_data">Data</string>
+    <string name="drawer_section_system">System</string>
+    <string name="drawer_search_hint">Filter destinations</string>
+    <string name="drawer_search_clear">Clear filter</string>
+    <string name="drawer_search_empty">No matching destinations</string>
+    <string name="drawer_status_online">Online</string>
+    <string name="drawer_status_offline">Offline</string>
+    <string name="drawer_github_connected">GitHub connected</string>
+    <string name="drawer_github_connected_user">GitHub: @%1$s</string>
+    <string name="drawer_badge_update">New version</string>
 
     <!-- ═══ Top context dashboard (ContextMeterBar) ═══ -->
 
