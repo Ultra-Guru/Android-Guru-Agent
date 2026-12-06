@@ -141,6 +141,19 @@ object PermissionDecider {
         ROUTINE_CAPABILITY_PREFIXES.any { toolId.startsWith(it) }
 
     /**
+     * 自带确认流程的工具 id（与 [com.apex.agent.core.tools.ToolPermissionManager.selfGatedToolIds]
+     * 同源）：它们在执行期有自己的细粒度门（ShellExecute → 危险命令门；
+     * DeviceOps → 设备意图分级门 + 不可逆 confirm_token）。模式默认层把它们
+     * 判为 [PermissionDecision.AllowDefault] —— 后续风险门识别到 selfGated
+     * 直通，既不会被通用确认面重复弹窗，也不会绕过各自的专用门。
+     * 用户规则（ALLOW/ASK/DENY）与 PLAN 的只读承诺照常优先。
+     */
+    val SELF_GATED_TOOL_IDS: Set<String> = setOf("ShellExecute", "DeviceOps")
+
+    /** 判断工具 id 是否自带确认流程。 */
+    fun isSelfGated(toolId: String): Boolean = toolId in SELF_GATED_TOOL_IDS
+
+    /**
      * 删除类判定（DEFAULT 模式询问口径的单一事实源）：破坏且非幂等
      * ——delete / uninstall / force-stop / signal 族的一次性不可逆动作。
      * 幂等的覆写写（Write 等破坏但可重放恢复）不算删除类。
@@ -226,6 +239,8 @@ object PermissionDecider {
                 isEditLike(ctx.toolId) -> PermissionDecision.AllowExplicit
                 // 技能/MCP 常规能力（skill_* / mcp_*）：使用即常规动作，不再确认
                 isRoutineCapability(ctx.toolId) -> PermissionDecision.AllowExplicit
+                // 自带确认流程的工具：交给各自的专用门（风险门对 selfGated 直通）
+                isSelfGated(ctx.toolId) -> PermissionDecision.AllowDefault
                 // 其余写操作（shell、网络写…）：仍要问
                 else -> PermissionDecision.Ask
             }
@@ -235,7 +250,12 @@ object PermissionDecider {
             // 信任 Agent 的常规操作，把确认预算留给真正危险的动作
             PermissionMode.DEFAULT -> when {
                 ctx.readOnlyHint -> PermissionDecision.AllowDefault
-                isDeleteLike(ctx) || ctx.sensitiveAction -> PermissionDecision.Ask
+                // 敏感动作（付费 / 逐次明示同意）永远询问——自带门控也不例外
+                ctx.sensitiveAction -> PermissionDecision.Ask
+                // 自带确认流程的工具先于删除类判定（DeviceOps 的 HIGH/mutating
+                // 推断会被判成删除类 → 通用弹窗 + 专用门 = 双重确认）
+                isSelfGated(ctx.toolId) -> PermissionDecision.AllowDefault
+                isDeleteLike(ctx) -> PermissionDecision.Ask
                 else -> PermissionDecision.AllowDefault
             }
 

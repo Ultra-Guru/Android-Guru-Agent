@@ -96,14 +96,27 @@ class RiskAwareToolGatePromptSurfaceTest {
     }
 
     @Test
-    fun `medium side-effect tool prompts before execution`() = runTest {
-        // S-03 DoD：默认档下 CodeWrite 触发确认弹窗
+    fun `medium side-effect tool runs silently`() = runTest {
+        // 2026-12 用户规格「只有危险命令才问」：写文件 / git 提交等可重放的
+        // MEDIUM 副作用不再逐次弹窗（危险命令另有 CommandPermissionGate）
         val gateway = FakeGateway { q -> AgentAnswer(questionId = q.id, selectedOptionId = "allow_once") }
         val gate = RiskAwareToolGate(gateway)
 
         val decision = gate.check(mediumWrite(), "{}")
 
-        assertTrue("MEDIUM 副作用（写文件/git 提交）必须进确认面", gateway.questions.isNotEmpty())
+        assertEquals("MEDIUM 副作用不弹窗（确认预算只留给危险动作）", 0, gateway.questions.size)
+        assertTrue(decision is GateDecision.Allow)
+    }
+
+    @Test
+    fun `self-gated tools skip the generic prompt even when inferred high risk`() = runTest {
+        // DeviceOps 自带 DeviceIntentGate（分级 + confirm_token）：HIGH 推断不进通用确认面
+        val gateway = FakeGateway { q -> AgentAnswer(questionId = q.id, selectedOptionId = "allow_once") }
+        val gate = RiskAwareToolGate(gateway)
+
+        val decision = gate.check(highRisk("DeviceOps"), "{}")
+
+        assertEquals(0, gateway.questions.size)
         assertTrue(decision is GateDecision.Allow)
     }
 

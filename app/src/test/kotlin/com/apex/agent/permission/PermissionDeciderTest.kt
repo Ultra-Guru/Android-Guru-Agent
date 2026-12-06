@@ -151,10 +151,45 @@ class PermissionDeciderTest {
             PermissionMode.ACCEPT_EDITS, emptyList(), readCtx("CodeRead")
         )
         val notEditLike = PermissionDecider.decide(
-            PermissionMode.ACCEPT_EDITS, emptyList(), writeCtx("ShellExecute")
+            PermissionMode.ACCEPT_EDITS, emptyList(), writeCtx("TerminalExec")
         )
         assertTrue(readOnly is PermissionDecision.AllowExplicit)
         assertTrue(notEditLike is PermissionDecision.Ask)
+    }
+
+    @Test
+    fun `自带确认流程的工具在模式默认层默认放行`() {
+        // ShellExecute → 危险命令门；DeviceOps → 设备意图分级门 + confirm_token。
+        // 通用确认面不再叠一层重复弹窗（2026-12：只有危险操作才询问）。
+        for (mode in listOf(PermissionMode.DEFAULT, PermissionMode.ACCEPT_EDITS)) {
+            for (toolId in PermissionDecider.SELF_GATED_TOOL_IDS) {
+                val decision = PermissionDecider.decide(
+                    mode, emptyList(),
+                    // DeviceOps 的推断标注是 HIGH/mutating 形态——曾被判成删除类
+                    PermissionContext(toolId, readOnlyHint = false, destructiveHint = true, sensitiveAction = false)
+                )
+                assertTrue("$mode/$toolId → $decision", decision is PermissionDecision.AllowDefault)
+            }
+        }
+        // 敏感动作永远询问——自带门控也不例外
+        val sensitive = PermissionDecider.decide(
+            PermissionMode.DEFAULT, emptyList(),
+            PermissionContext("DeviceOps", readOnlyHint = false, destructiveHint = true, sensitiveAction = true)
+        )
+        assertTrue(sensitive is PermissionDecision.Ask)
+        // 用户规则照常优先：ASK 规则仍可对自带门控的工具越级收紧
+        val ruled = PermissionDecider.decide(
+            PermissionMode.DEFAULT,
+            listOf(PermissionRule("DeviceOps", PermissionEffect.ASK)),
+            PermissionContext("DeviceOps", readOnlyHint = false, destructiveHint = true, sensitiveAction = false)
+        )
+        assertTrue(ruled is PermissionDecision.Ask)
+        // PLAN 的只读承诺不豁免
+        val plan = PermissionDecider.decide(
+            PermissionMode.PLAN, emptyList(),
+            PermissionContext("DeviceOps", readOnlyHint = false, destructiveHint = true, sensitiveAction = false)
+        )
+        assertTrue(plan is PermissionDecision.Deny)
     }
 
     @Test
@@ -468,13 +503,13 @@ class PermissionDeciderTest {
         val gate = PermissionModeGate(gateway, { PermissionSnapshot(PermissionMode.ACCEPT_EDITS) })
 
         gate.checkDetailed(
-            FakeTool("ShellExecute", ToolAnnotations.mutating()),
+            FakeTool("TerminalExec", ToolAnnotations.mutating()),
             "x".repeat(500)
         )
 
         val question = gateway.questions.single()
         assertTrue(question.title.contains("工具执行授权"))
-        assertTrue(question.title.contains("ShellExecute"))
+        assertTrue(question.title.contains("TerminalExec"))
         // 模式提示 + 参数摘要截 300 字符
         val description = question.description.orEmpty()
         assertTrue(description.contains("ACCEPT_EDITS"))
