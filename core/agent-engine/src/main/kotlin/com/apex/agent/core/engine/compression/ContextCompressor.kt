@@ -33,6 +33,18 @@ interface ContextCompressor {
      * 无窗口状态的实现（纯策略层）无需理会。
      */
     fun updateContextWindow(tokens: Int) {}
+
+    /**
+     * 上下文预算同步（2026-12 上下文管理）：分层收敛的停止阈值必须与引擎
+     * 压缩门同源 —— 门按「窗口 × 阈值 − 输出预留」并以**校准后**的估算判定，
+     * 压缩器内部若仍按未校准 / 不留预留的口径判「已收敛」，会出现门已触发
+     * 而压缩器认为不必再压的错位（每轮空转一次压缩事件）。缺省 no-op ——
+     * 无窗口状态的实现（纯策略层）无需理会。
+     *
+     * @param outputReserveTokens 输出预留（token；0 = 不预留）
+     * @param calibrationScale 估算校准比例（1f = 未校准；非法值忽略）
+     */
+    fun updateBudget(outputReserveTokens: Int, calibrationScale: Float) {}
 }
 
 /**

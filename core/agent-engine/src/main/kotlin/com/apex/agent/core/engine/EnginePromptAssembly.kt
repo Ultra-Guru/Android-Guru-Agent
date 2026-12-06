@@ -3,6 +3,9 @@ package com.apex.agent.core.engine
 import com.apex.agent.core.llm.LlmMessage
 import com.apex.agent.core.logging.AppLogger
 import com.apex.agent.core.logging.LogCategory
+import com.apex.agent.core.engine.compression.TokenEstimator
+import com.apex.agent.core.engine.compression.ToolResultClearer
+import com.apex.agent.core.engine.compression.ToolResultClearingPolicy
 import com.apex.agent.core.engine.task.DanglingToolCallRepair
 
 /**
@@ -12,18 +15,40 @@ import com.apex.agent.core.engine.task.DanglingToolCallRepair
  * P97 接线：[buildSystemPrompt] 组装后经 [ApexAgentEngine.promptPipeline]
  * 派发段级钩子并落 `PromptSnapshot`（无钩子注册时提示词**逐字节一致**）；
  * [buildMessages] 消费钩子的 `DropTurns` 结果（SYSTEM 永不被裁）。
+ *
+ * 2026-12 上下文管理：历史经 [assembledHistoryView] 以**视图**形态进请求
+ * （旧工具结果清理是视图编辑——历史本体与持久化记忆保持原文）。
  */
 internal suspend fun ApexAgentEngine.buildMessages(): List<LlmMessage> {
     repairDanglingToolCalls()
     stripConsumedHistoryImages()
     val messages = mutableListOf<LlmMessage>()
     messages.add(LlmMessage.System(buildSystemPrompt()))
-    val dropped = promptPipeline.lastDroppedTurnIndices
-    messages.addAll(
-        if (dropped.isEmpty()) conversationHistory
-        else conversationHistory.filterIndexed { idx, _ -> idx !in dropped }
-    )
+    messages.addAll(assembledHistoryView())
     return messages
+}
+
+/**
+ * 请求历史视图（`buildMessages` 与压缩门共用——两者对「发了什么」永远是
+ * 同一份答案）：钩子的 `DropTurns` 裁剪 + [ToolResultClearer] 清理。
+ *
+ * 清理触发线 = 窗口 × [ToolResultClearingPolicy.DEFAULT_TRIGGER_RATIO]，并钳
+ * 制在压缩门触发线之下——**清理永远先于破坏性压缩**（Anthropic 语境下
+ * 「最安全、最轻量的压缩形态」先行）。固定开销沿用上一请求组装点的缓存
+ * （首轮为 0：首轮历史本来就小）。
+ */
+internal fun ApexAgentEngine.assembledHistoryView(): List<LlmMessage> {
+    val dropped = promptPipeline.lastDroppedTurnIndices
+    val base = if (dropped.isEmpty()) conversationHistory.toList()
+    else conversationHistory.filterIndexed { idx, _ -> idx !in dropped }
+    val scale = tokenCalibrator.scale
+    val estimated = TokenEstimator.estimateHistory(base, scale) + lastRequestOverheadTokens
+    return ToolResultClearer.clear(
+        history = base,
+        currentTokens = estimated,
+        triggerTokens = toolResultClearTriggerTokens(),
+        scale = scale
+    ).messages
 }
 
 /**
@@ -170,3 +195,18 @@ internal fun ApexAgentEngine.buildActiveExtensions(): List<String> {
 private const val ACTIVE_EXTENSIONS_TOOLS_CAP = 24
 private const val REASON_HEAD_CHARS = 60
 
+/**
+ * 旧工具结果清理的触发线（见 [assembledHistoryView]）：窗口 × 清理比例，且
+ * 恒低于压缩门触发线 1 token 以上。
+ */
+internal fun ApexAgentEngine.toolResultClearTriggerTokens(): Int {
+    val presetMax = contextPolicyPresetProvider()
+        ?.let { com.apex.agent.core.tools.contextpolicy.ContextPreset.from(it)?.maxTokens }
+        ?: config.maxContextTokens
+    val base = presetMax.coerceAtMost(config.maxContextTokens)
+    val gateTrigger = (base * thinkingController.resolveCompressionThreshold(config.compressionThreshold))
+        .toInt() - config.reserveOutputTokens.coerceIn(0, base / 4)
+    return (base * ToolResultClearingPolicy.DEFAULT_TRIGGER_RATIO)
+        .toInt()
+        .coerceAtMost(gateTrigger - 1)
+}

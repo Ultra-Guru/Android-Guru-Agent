@@ -54,23 +54,11 @@ class SlidingWindowCompressor : ContextCompressor {
             )
         }
 
-        // 分割：[system] + [要压缩的] + [保留的]
-        // 找到system prompt的位置（通常是index 0）
-        val systemEnd = if (history.isNotEmpty() && history[0] is LlmMessage.System) 1 else 0
-
-        var preserveStart = maxOf(systemEnd, history.size - preserveRecent)
-
-        // ═══ 混沌工程加固（CR #D2）：保留窗首条不得是孤儿 ToolResult ═══
-        //
-        // ReAct 历史中 Assistant(tool_calls) 与 ToolResult 成对出现；OpenAI 兼容端点
-        // 要求 role:"tool" 消息必须紧跟在携带对应 tool_calls 的 assistant 之后。
-        // 旧实现按条数硬切，preserveStart 恰好落在两者之间时：assistant 被压进摘要、
-        // ToolResult 留在保留窗 → 下次请求 400；且 ApexAgentEngine.compressNow() 会把
-        // 损坏历史经 memory.save() 持久化，之后每轮请求都 400，只能清空对话。
-        // 修复：边界向前回扩，把与保留窗内 ToolResult 配对的 assistant 一并保留。
-        while (preserveStart > systemEnd && history[preserveStart] is LlmMessage.ToolResult) {
-            preserveStart--
-        }
+        // ═══ 切点与头部规则统一在 CompressionBoundary（2026-12 上下文管理）═══
+        // 头部连续 System 块全是压缩产物（真实系统提示词不入历史）；切点经
+        // 孤儿 ToolResult 回扩 + 轮次对齐；旧摘要折进新摘要，不再逐次累积。
+        val systemEnd = CompressionBoundary.leadingSystemEnd(history)
+        val preserveStart = CompressionBoundary.resolvePreserveStart(history, systemEnd, preserveRecent)
 
         if (preserveStart <= systemEnd) {
             return CompressionReport(
@@ -83,20 +71,31 @@ class SlidingWindowCompressor : ContextCompressor {
             )
         }
 
-        // 先把要保留的段落拷贝出来，避免 clear() 之后丢失引用
-        val systemMsgs = history.subList(0, systemEnd).toList()
+        // 先把各段拷贝出来，避免 clear() 之后丢失引用
+        val head = history.subList(0, systemEnd).toList()
         val toCompress = history.subList(systemEnd, preserveStart).toList()
         val preserved = history.subList(preserveStart, history.size).toList()
+        val priorSummary = CompressionBoundary.compressionSummaries(head)
+            .joinToString("\n\n") { it.content }
 
-        // 生成摘要（任务锚点 = 保留窗内最后一条 User 消息，相关性排序选录）
+        // 生成摘要（任务锚点 = 最后一条 User 消息，相关性排序选录；有更早的
+        // 摘要则一并折叠进来）
         val taskAnchor = history.filterIsInstance<LlmMessage.User>().lastOrNull()?.content.orEmpty()
-        val summary = generateSimpleSummary(toCompress, taskAnchor)
+        val summary = generateSimpleSummary(toCompress, taskAnchor, priorSummary)
 
-        // 重建 history
-        history.clear()
-        history.addAll(systemMsgs)
-        history.add(LlmMessage.System("[CONTEXT COMPRESSED]\n$summary\n[END COMPRESSED CONTEXT]"))
-        history.addAll(preserved)
+        // 重建 history（保留窗内没有用户消息时逐字重注入当前任务）
+        val removed = toCompress.size + head.count {
+            CompressionBoundary.isCompressionSummary(it) || CompressionBoundary.isArchiveNote(it)
+        }
+        // 任务原文须在 rebuild 清空历史之前取
+        val latestUserText = CompressionBoundary.latestUserText(history)
+        CompressionBoundary.rebuild(
+            history = history,
+            head = head,
+            preserved = preserved,
+            summary = LlmMessage.System("[CONTEXT COMPRESSED]\n$summary\n[END COMPRESSED CONTEXT]"),
+            latestUserText = latestUserText
+        )
 
         val afterTokens = TokenEstimator.estimateHistory(history)
 
@@ -105,7 +104,7 @@ class SlidingWindowCompressor : ContextCompressor {
             afterTokens = afterTokens,
             strategy = CompressionStrategy.SLIDING_WINDOW,
             summary = summary,
-            messagesRemoved = toCompress.size,
+            messagesRemoved = removed,
             messagesTruncated = 0
         )
     }
@@ -117,8 +116,13 @@ class SlidingWindowCompressor : ContextCompressor {
      * 用户请求与关键结果按 BM25 相关性选录（TextRelevance），最相关的
      * [RECALL_EXCERPTS] 条消息逐字进 `[RELEVANT RECALL]` 块。
      * 锚点为空（如纯工具回放场景）时退回旧时间序选录 —— 行为兼容。
+     * [priorSummary] 非空 = 头部已有的旧摘要，折进新摘要顶部（滚动摘要）。
      */
-    private fun generateSimpleSummary(messages: List<LlmMessage>, taskAnchor: String): String {
+    private fun generateSimpleSummary(
+        messages: List<LlmMessage>,
+        taskAnchor: String,
+        priorSummary: String = ""
+    ): String {
         val userMessages = messages.filterIsInstance<LlmMessage.User>()
         val assistantMessages = messages.filterIsInstance<LlmMessage.Assistant>()
         val toolResults = messages.filterIsInstance<LlmMessage.ToolResult>()
@@ -134,6 +138,12 @@ class SlidingWindowCompressor : ContextCompressor {
         return buildString {
             appendLine("Previous ${messages.size} messages compressed.")
             appendLine()
+            // 更早的摘要一并折叠（滚动摘要：头部永远只有一条摘要，不逐次累积）
+            if (priorSummary.isNotBlank()) {
+                appendLine("Earlier summary (context compacted before this section; still in effect):")
+                appendLine(priorSummary.take(PRIOR_SUMMARY_CHARS))
+                appendLine()
+            }
 
             if (rankedUsers.isNotEmpty()) {
                 appendLine("User requests (relevance-ranked, top of list is most relevant to the current task):")
@@ -212,6 +222,9 @@ class SlidingWindowCompressor : ContextCompressor {
     }
 
     private companion object {
+        /** 折进新摘要的旧摘要最大字符数（启发式摘要的预算档）。 */
+        const val PRIOR_SUMMARY_CHARS = 1_500
+
         /** `[RELEVANT RECALL]` 块内逐字保留的消息条数。 */
         const val RECALL_EXCERPTS = 3
 

@@ -39,9 +39,33 @@ class HybridCompressor(
     @Volatile
     private var contextWindowTokens: Int = maxContextTokens
 
+    /**
+     * 估算校准比例 / 输出预留（引擎压缩门每轮同步，见 ContextCompressor
+     * 的 updateBudget）。内部分层判「是否已收敛」用同一口径 —— 门与压缩器
+     * 对「多大算超」永远给出同一个答案。
+     */
+    @Volatile
+    private var calibrationScale: Float = 1f
+
+    @Volatile
+    private var outputReserveTokens: Int = 0
+
     override fun updateContextWindow(tokens: Int) {
         if (tokens > 0) contextWindowTokens = tokens
     }
+
+    override fun updateBudget(outputReserveTokens: Int, calibrationScale: Float) {
+        if (outputReserveTokens >= 0) this.outputReserveTokens = outputReserveTokens
+        if (calibrationScale > 0f && calibrationScale.isFinite()) this.calibrationScale = calibrationScale
+    }
+
+    /** 分层收敛的停止线：窗口 × 阈值 − 输出预留（下限 = 窗口的 1/8，防预留打穿）。 */
+    private fun stopThresholdTokens(): Int =
+        ((contextWindowTokens * threshold).toInt() - outputReserveTokens)
+            .coerceAtLeast(contextWindowTokens / 8)
+
+    private fun estimate(history: List<LlmMessage>): Int =
+        TokenEstimator.estimateHistory(history, calibrationScale)
 
     override fun needsCompression(
         history: List<LlmMessage>,
@@ -56,15 +80,15 @@ class HybridCompressor(
         history: MutableList<LlmMessage>,
         preserveRecent: Int
     ): CompressionReport {
-        val beforeTokens = TokenEstimator.estimateHistory(history)
-        val thresholdTokens = (contextWindowTokens * threshold).toInt()
+        val beforeTokens = estimate(history)
+        val thresholdTokens = stopThresholdTokens()
         var totalTruncated = 0
         var totalRemoved = 0
 
         // ═══ Layer 1: 截断工具输出 ═══
         totalTruncated = truncateToolOutputs(history)
 
-        var currentTokens = TokenEstimator.estimateHistory(history)
+        var currentTokens = estimate(history)
         if (currentTokens <= thresholdTokens) {
             return CompressionReport(
                 beforeTokens = beforeTokens,
@@ -81,7 +105,7 @@ class HybridCompressor(
             val windowResult = slidingWindow.compress(history, preserveRecent)
             totalRemoved = windowResult.messagesRemoved
 
-            currentTokens = TokenEstimator.estimateHistory(history)
+            currentTokens = estimate(history)
             if (currentTokens <= thresholdTokens) {
                 return CompressionReport(
                     beforeTokens = beforeTokens,
@@ -99,7 +123,7 @@ class HybridCompressor(
 
         return CompressionReport(
             beforeTokens = beforeTokens,
-            afterTokens = TokenEstimator.estimateHistory(history),
+            afterTokens = estimate(history),
             strategy = CompressionStrategy.HYBRID,
             summary = summaryResult.summary,
             messagesRemoved = totalRemoved + summaryResult.messagesRemoved,

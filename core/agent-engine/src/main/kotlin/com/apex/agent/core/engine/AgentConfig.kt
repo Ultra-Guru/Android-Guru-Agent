@@ -121,6 +121,14 @@ data class AgentConfig(
     
     /** 保留最近N轮不压缩 */
     val preserveRecentTurns: Int = 5,
+
+    /**
+     * 输出预留 token（2026-12 上下文管理）：压缩门触发线 = 窗口 × 阈值 − 本值。
+     * 回复同样占窗口——压到刚卡线等于让模型没空间作答。**0 = 不预留**（缺省，
+     * 行为与旧版逐字节一致）；生产装配建议窗口的 8%（钳制 1K..8K，见
+     * CodeModule）。门会把本值同步给压缩器（`ContextCompressor.updateBudget`）。
+     */
+    val reserveOutputTokens: Int = 0,
     
     /** 工具输出最大长度（超出截断）*/
     val maxToolOutputLength: Int = 2000,

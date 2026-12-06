@@ -45,19 +45,12 @@ class LlmSummaryCompressor(
     ): CompressionReport {
         val beforeTokens = TokenEstimator.estimateHistory(history)
 
-        // 分割
-        val systemEnd = if (history.isNotEmpty() && history[0] is LlmMessage.System) 1 else 0
-
-        // P1-2 修复（同步 SlidingWindowCompressor CR #D2 的回扩逻辑）：
-        // 保留窗首条不得是孤儿 ToolResult。ReAct 历史中 Assistant(tool_calls) 与
-        // ToolResult 成对出现，OpenAI 兼容端点要求 role:"tool" 消息必须紧跟携带
-        // 对应 tool_calls 的 assistant。切点落在两者之间时 assistant 被压进摘要、
-        // ToolResult 留在保留窗 → 下次请求 400，且被 memory.save() 持久化后会话报废。
-        // 修复：边界向前回扩，把与保留窗内 ToolResult 配对的 assistant 一并保留。
-        var preserveStart = maxOf(systemEnd, history.size - preserveRecent)
-        while (preserveStart > systemEnd && history[preserveStart] is LlmMessage.ToolResult) {
-            preserveStart--
-        }
+        // ═══ 切点与头部规则统一在 CompressionBoundary（2026-12 上下文管理）═══
+        // 保留窗首条不得是孤儿 ToolResult（P1-2 / CR #D2：配对被切 → 下次请求
+        // 400，且被 memory.save() 持久化后会话报废）+ 轮次对齐；头部连续
+        // System 块是历次压缩产物——旧摘要折进本次摘要，不再逐次累积。
+        val systemEnd = CompressionBoundary.leadingSystemEnd(history)
+        val preserveStart = CompressionBoundary.resolvePreserveStart(history, systemEnd, preserveRecent)
 
         if (preserveStart <= systemEnd) {
             return CompressionReport(
@@ -70,6 +63,9 @@ class LlmSummaryCompressor(
             )
         }
 
+        val head = history.subList(0, systemEnd).toList()
+        val priorSummary = CompressionBoundary.compressionSummaries(head)
+        val priorSummaryText = priorSummary.joinToString("\n\n") { it.content }
         val toCompress = history.subList(systemEnd, preserveStart).toList()
 
         if (toCompress.size < 4) {
@@ -84,8 +80,8 @@ class LlmSummaryCompressor(
             )
         }
 
-        // 将需要压缩的消息转为文本
-        val compressText = formatMessagesForSummary(toCompress)
+        // 将需要压缩的消息转为文本（头部旧摘要一并发给摘要器折叠——滚动摘要）
+        val compressText = formatMessagesForSummary(priorSummary + toCompress)
 
         // 调用LLM生成摘要（T72：通过 SUMMARY 角色路由）
         val summaryPrompt = buildSummaryPrompt(compressText)
@@ -97,25 +93,27 @@ class LlmSummaryCompressor(
                 temperature = 0.2f,  // 低温度，更确定性
                 maxTokens = 800      // 摘要不需要太长
             )
-            summaryResponse.content ?: generateFallbackSummary(toCompress)
+            summaryResponse.content ?: generateFallbackSummary(toCompress, priorSummaryText)
         } catch (e: Exception) {
             // LLM调用失败时降级（含 ModelRuntimeException：SUMMARY 不可用且 PRIMARY 也不可用时
             // 路由器已抛 ModelFallbackExhausted，这里一并降级为启发式摘要，不阻断主流程）
-            generateFallbackSummary(toCompress)
+            generateFallbackSummary(toCompress, priorSummaryText)
         }
 
-        // 先拷贝要保留的段落，再 clear()
-        val systemMsgs = history.subList(0, systemEnd).toList()
+        // 先拷贝要保留的段落，再 clear()（任务原文须在清空历史之前取）
         val preserved = history.subList(preserveStart, history.size).toList()
-
-        history.clear()
-        history.addAll(systemMsgs)
-        history.add(LlmMessage.System(
-            "[COMPRESSED CONTEXT - Summary of previous conversation]\n" +
-            "$summary\n" +
-            "[END COMPRESSED CONTEXT - Recent messages follow]"
-        ))
-        history.addAll(preserved)
+        val latestUserText = CompressionBoundary.latestUserText(history)
+        CompressionBoundary.rebuild(
+            history = history,
+            head = head,
+            preserved = preserved,
+            summary = LlmMessage.System(
+                "[COMPRESSED CONTEXT - Summary of previous conversation]\n" +
+                    "$summary\n" +
+                    "[END COMPRESSED CONTEXT - Recent messages follow]"
+            ),
+            latestUserText = latestUserText
+        )
 
         val afterTokens = TokenEstimator.estimateHistory(history)
 
@@ -124,7 +122,8 @@ class LlmSummaryCompressor(
             afterTokens = afterTokens,
             strategy = CompressionStrategy.LLM_SUMMARY,
             summary = summary.take(200),
-            messagesRemoved = toCompress.size,
+            messagesRemoved = toCompress.size + priorSummary.size +
+                head.count { CompressionBoundary.isArchiveNote(it) },
             messagesTruncated = 0
         )
     }
@@ -134,11 +133,13 @@ class LlmSummaryCompressor(
             You are a conversation summarizer. Compress the following conversation into a concise summary.
 
             PRESERVE:
-            - The user's original goal/task
+            - The user's original goal/task (quote the current request verbatim)
             - Key decisions made
             - Important tool outputs (file contents, command results that matter)
             - Current state (what's been done, what's pending)
             - Any errors encountered and how they were resolved
+            - If the conversation starts with an earlier compressed summary, merge its
+              still-relevant facts into yours — you are replacing it, not appending to it
 
             REMOVE:
             - Redundant reasoning
@@ -173,7 +174,9 @@ class LlmSummaryCompressor(
         // 500 会腰斩；被裁剪原文另有归档可检索，摘要只需保主干语义）。
         return messages.joinToString("\n") { msg ->
             when (msg) {
-                is LlmMessage.System -> "[System]: ${msg.content.take(200)}"
+                // 压缩产物（旧摘要 / 检索单）是长文本：放宽到 2500 字符供摘要器折叠
+                is LlmMessage.System ->
+                    "[System]: ${msg.content.take(if (CompressionBoundary.isCompressionSummary(msg)) 2_500 else 200)}"
                 is LlmMessage.User -> "[User]: ${msg.content.take(1000)}"
                 is LlmMessage.Assistant -> {
                     val toolInfo = if (msg.toolCalls.isNotEmpty()) {
@@ -186,8 +189,8 @@ class LlmSummaryCompressor(
         }
     }
 
-    private fun generateFallbackSummary(messages: List<LlmMessage>): String {
-        // LLM调用失败时的降级方案
+    private fun generateFallbackSummary(messages: List<LlmMessage>, priorSummary: String = ""): String {
+        // LLM调用失败时的降级方案（旧摘要原样带走——降级不等于丢掉更早的上下文）
         val userMsgs = messages.filterIsInstance<LlmMessage.User>()
         val toolCalls = messages.filterIsInstance<LlmMessage.Assistant>()
             .flatMap { it.toolCalls }
@@ -196,6 +199,14 @@ class LlmSummaryCompressor(
             appendLine("Task: ${userMsgs.firstOrNull()?.content?.take(200) ?: "Unknown"}")
             appendLine("Tools used: ${toolCalls.map { it.name }.distinct().joinToString(", ")}")
             appendLine("Messages compressed: ${messages.size}")
+            if (priorSummary.isNotBlank()) {
+                appendLine()
+                appendLine("Earlier summary (context compacted before this section; still in effect):")
+                appendLine(priorSummary.take(FALLBACK_PRIOR_SUMMARY_CHARS))
+            }
         }
     }
 }
+
+/** 降级摘要里旧摘要的最大字符数。 */
+private const val FALLBACK_PRIOR_SUMMARY_CHARS = 2_500

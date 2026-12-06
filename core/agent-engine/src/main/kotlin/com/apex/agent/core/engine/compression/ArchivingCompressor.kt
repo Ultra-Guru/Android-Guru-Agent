@@ -50,6 +50,10 @@ class ArchivingCompressor(
         delegate.updateContextWindow(tokens)
     }
 
+    override fun updateBudget(outputReserveTokens: Int, calibrationScale: Float) {
+        delegate.updateBudget(outputReserveTokens, calibrationScale)
+    }
+
     override suspend fun compress(
         history: MutableList<LlmMessage>,
         preserveRecent: Int
