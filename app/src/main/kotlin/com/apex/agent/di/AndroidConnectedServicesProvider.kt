@@ -34,7 +34,9 @@ class AndroidConnectedServicesProvider @Inject constructor(
     private val githubTokenManager: GithubTokenManager,
     private val connectorRegistry: ConnectorRegistry,
     // P0 修复（连接即可见）：MCP 一等工具注册表快照源
-    private val mcpToolRegistrar: McpToolRegistrar
+    private val mcpToolRegistrar: McpToolRegistrar,
+    // 手机操控总开关（实时读设置）：开启时 Phone* 工具并入请求 + 注入操作指南
+    private val settingsRepository: com.apex.agent.ui.screen.settings.SettingsRepository? = null
 ) : ConnectedServicesProvider {
 
     override fun connectedServicesSummary(): String? {
@@ -83,9 +85,17 @@ class AndroidConnectedServicesProvider @Inject constructor(
             }
         }
 
+        // ═══ 手机操控（Phone* 工具族）：开关开启才注入操作指南 ═══
+        if (phoneControlEnabled()) {
+            sections.add(com.apex.agent.core.tools.builtin.phone.PhoneToolIds.OPERATING_GUIDE)
+        }
+
         if (sections.isEmpty()) return null
         return sections.joinToString("\n\n")
     }
+
+    private fun phoneControlEnabled(): Boolean =
+        settingsRepository?.agentSettings?.value?.phoneControlEnabled == true
 
     override fun connectedToolIds(): Set<String> {
         val ids = mutableSetOf<String>()
@@ -106,6 +116,10 @@ class AndroidConnectedServicesProvider @Inject constructor(
         for (toolId in mcpToolRegistrar.prioritizedToolIds()) {
             if (mcpBudget <= 0) break
             if (ids.add(toolId)) mcpBudget--
+        }
+        // ═══ 手机操控：总开关开启 → 11 个 Phone 工具全部进请求 ═══
+        if (phoneControlEnabled()) {
+            ids += com.apex.agent.core.tools.builtin.phone.PhoneToolIds.ALL
         }
         return ids
     }

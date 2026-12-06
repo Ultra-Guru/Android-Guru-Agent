@@ -44,6 +44,15 @@
          监控级敏感权限「声而不用」是侧载扫描红旗 + Play 政策硬伤；
          未来做「已装应用控制/用量统计」类工具时按需加回，并用
          <queries> 精确声明目标包名/Intent。 -->
+    <!-- 手机操控（PhoneOpen / PhoneScreen）：按 MAIN/LAUNCHER 意图声明可见性，
+         PackageManager 即可解析全部可启动应用的显示名与入口（不申请
+         QUERY_ALL_PACKAGES——包可见性只对启动器意图放行）。 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <!-- ═══ v5 增强工具集：agent 自主能力扩展 ═══ -->
     <!-- ContactSearch：读取通讯录（dangerous 权限，运行时弹窗授权） -->

@@ -390,6 +390,7 @@ object ToolModule {
         toolAuditLogger: ToolAuditLogger,
         privilegeManager: PrivilegeManager,
         privilegeUiProvider: PrivilegeUiProvider,
+        phonePort: com.apex.agent.phone.AndroidPhonePort, // 手机操控端口（无障碍 + Root / Shizuku shell）
         // Issue #165：钩子注册表（主执行器插槽 + SubagentStop 派发）
         hookRegistry: HookRegistry,
         // P97：Prompt 快照源挂载点（PromptDump / PromptSectionList 数据源）
@@ -790,6 +791,8 @@ object ToolModule {
                 settingsRepository.agentSettings.value.clipboardBridgeEnabled
             }
         )
+        // ═══ 5a. 手机操控工具族（Phone* 11 个）：注册体见 ToolModulePhoneRegistration.kt，总开关默认关 ═══
+        registerPhoneControlTools(registry, phonePort, settingsRepository)
 
         // ═══ 5b. DCP 设备控制面（3：DeviceOps / DeviceCapability / DeviceAuditQuery）═══
         // 注册体拆至 [ToolModuleDeviceControlRegistration.kt]（SRP 预算：同
