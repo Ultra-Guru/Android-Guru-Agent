@@ -4,6 +4,7 @@ import com.apex.agent.core.engine.compression.EmergencyContextTrimmer
 import com.apex.agent.core.engine.compression.TokenEstimator
 import com.apex.agent.core.logging.AppLogger
 import com.apex.agent.core.logging.LogCategory
+import kotlinx.coroutines.CancellationException
 
 /** 每任务至多多少次「超窗 → 恢复 → 原地重试」（防恢复无效时空转）。 */
 internal const val MAX_OVERFLOW_RECOVERIES = 2
@@ -47,15 +48,18 @@ internal suspend fun ApexAgentEngine.recoverFromContextOverflow(
     // 1) 强制压缩（更紧的保留窗；失败不阻断——还有紧急裁剪兜底）
     val compressor = contextCompressor
     if (compressor != null) {
-        val report = runCatching {
+        val report = try {
             sessionHooks?.onPreCompact()
             compressor.compress(conversationHistory, preserveRecent = emergencyPreserveRecent())
-        }.onFailure { e ->
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             AppLogger.instance.warn(
                 LogCategory.ENGINE, "ApexAgentEngine",
                 "溢出恢复的强制压缩失败（转紧急裁剪）: ${e.message}"
             )
-        }.getOrNull()
+            null
+        }
         removed = report?.messagesRemoved ?: 0
         truncated = report?.messagesTruncated ?: 0
         // 压缩事实置位 / 持久化 / 陈旧 usage 失效（与 maybeCompressContext 同款收尾）

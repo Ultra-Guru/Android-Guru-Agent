@@ -103,9 +103,11 @@ class EngineContextOverflowRecoveryTest {
         val compressed = events.filterIsInstance<AgentEvent.ContextCompressed>()
         assertEquals(1, compressed.size)
         assertEquals("overflow_recovery", compressed.single().strategy)
+        // 历史从 ≈12K token 压到 ≈1.5K（before/after 都含 system + tools 固定开销，
+        // 故比较绝对收敛量而不是倍数）
         assertTrue(
             "恢复必须真正收敛上下文：${compressed.single()}",
-            compressed.single().beforeTokens > compressed.single().afterTokens * 2
+            compressed.single().beforeTokens - compressed.single().afterTokens > 6_000
         )
         assertEquals("恢复后原地重发本轮", 2, client.callLog.size)
         assertEquals(
