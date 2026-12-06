@@ -800,6 +800,21 @@ internal fun CodingSettingsSection(agent: AgentSettings, onUpdate: (AgentSetting
             agent.reasoningKernel.ifBlank { "classic" },
             description = stringResource(R.string.settings_v3_coding_reasoning_kernel_desc)
         ) { kernel -> onUpdate { copy(reasoningKernel = kernel) } }
+        // ═══ 手机操控（Phone* 工具族，2026-12）：总开关默认关 —— 开启后
+        // PhoneOpen / PhoneScreen / PhoneTap 等 11 个工具并入请求，Agent 可读屏、
+        // 点击、输入、切换系统开关；需在系统里开启本应用的无障碍服务。═══
+        SwitchRow(
+            stringResource(R.string.settings_v3_coding_phone_control),
+            agent.phoneControlEnabled,
+            description = stringResource(R.string.settings_v3_coding_phone_control_desc)
+        ) { on -> onUpdate { copy(phoneControlEnabled = on) } }
+        if (agent.phoneControlEnabled) {
+            SwitchRow(
+                stringResource(R.string.settings_v3_coding_phone_control_sensitive),
+                agent.phoneControlAllowSensitiveApps,
+                description = stringResource(R.string.settings_v3_coding_phone_control_sensitive_desc)
+            ) { on -> onUpdate { copy(phoneControlAllowSensitiveApps = on) } }
+        }
         // ═══ 工具循环 v2（引擎真接线，自原 Agent 执行分区迁入）：单轮并行执行上限 ═══
         HorizontalDivider()
         Text(stringResource(R.string.settings_tool_loop_section), style = MaterialTheme.typography.labelMedium)

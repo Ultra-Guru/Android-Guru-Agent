@@ -125,7 +125,7 @@
 | `ui/glass/GlassSurface.kt` | 渲染核心：材质层 + 激活度 + 叠加层绘制 |
 | `ui/glass/GlassComponents.kt` | 业务层组件 API 全集 |
 | `ui/screen/glass/GlassLabScreen.kt` | 验证屏 |
-| `ui/ApexDrawerContent.kt` | 抽屉迁移：氛围背景源 + GlassNavigationItem |
+| `ui/drawer/ApexDrawerContent.kt` | 抽屉（UI-1 起改走纯 Material 3，不再使用氛围背景源与 GlassNavigationItem；见 [m3-navigation-drawer.md](m3-navigation-drawer.md)） |
 | `ui/screen/agent/AgentChatScreen.kt` | 聊天迁移：haze 源 + 悬浮玻璃输入栏 + FAB |
 | `ui/screen/agent/AgentChatMessages.kt` | v5 流式玻璃气泡（Agent/Streaming/Thinking 三气泡）；v7 三气泡换 AgentBubbleGlass 真模糊材质 |
 | `ui/screen/code/CodeScreen.kt` | v5 Coding 玻璃悬浮层：时间轴 haze 源 + 悬浮栈 + Floating 输入栏；v6 错误条/提问卡接线 |
