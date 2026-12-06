@@ -101,7 +101,7 @@ private fun ApexAgentEngine.emergencyPreserveRecent(): Int =
  */
 private fun ApexAgentEngine.overflowTargetTokens(): Int {
     val base = contextPolicyPresetProvider()
-        ?.let { com.apex.agent.core.tools.contextpolicy.ContextPreset.from(it).maxTokens }
+        ?.let { com.apex.agent.core.tools.contextpolicy.ContextPreset.from(it)?.maxTokens }
         ?: config.maxContextTokens
     val gate = (base.coerceAtMost(config.maxContextTokens) *
         thinkingController.resolveCompressionThreshold(config.compressionThreshold)).toInt() -

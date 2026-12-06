@@ -75,8 +75,7 @@ class SlidingWindowCompressor : ContextCompressor {
         val head = history.subList(0, systemEnd).toList()
         val toCompress = history.subList(systemEnd, preserveStart).toList()
         val preserved = history.subList(preserveStart, history.size).toList()
-        val priorSummary = head
-            .filter { CompressionBoundary.isCompressionSummary(it) }
+        val priorSummary = CompressionBoundary.compressionSummaries(head)
             .joinToString("\n\n") { it.content }
 
         // 生成摘要（任务锚点 = 最后一条 User 消息，相关性排序选录；有更早的

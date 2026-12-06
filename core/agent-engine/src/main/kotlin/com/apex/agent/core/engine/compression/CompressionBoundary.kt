@@ -70,6 +70,10 @@ internal object CompressionBoundary {
             (message.content.startsWith("[CONTEXT COMPRESSED]") ||
                 message.content.startsWith("[COMPRESSED CONTEXT"))
 
+    /** 头部里的旧摘要（类型化视图——调用方免做不安全的类型收窄）。 */
+    fun compressionSummaries(head: List<LlmMessage>): List<LlmMessage.System> =
+        head.filterIsInstance<LlmMessage.System>().filter { isCompressionSummary(it) }
+
     /** 是否为归档检索单（ArchivingCompressor 压缩后按最新计数重新 upsert）。 */
     fun isArchiveNote(message: LlmMessage): Boolean =
         message is LlmMessage.System && message.content.startsWith("[CONTEXT ARCHIVE] ")

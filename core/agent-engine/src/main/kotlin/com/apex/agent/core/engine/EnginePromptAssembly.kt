@@ -201,7 +201,7 @@ private const val REASON_HEAD_CHARS = 60
  */
 internal fun ApexAgentEngine.toolResultClearTriggerTokens(): Int {
     val presetMax = contextPolicyPresetProvider()
-        ?.let { com.apex.agent.core.tools.contextpolicy.ContextPreset.from(it).maxTokens }
+        ?.let { com.apex.agent.core.tools.contextpolicy.ContextPreset.from(it)?.maxTokens }
         ?: config.maxContextTokens
     val base = presetMax.coerceAtMost(config.maxContextTokens)
     val gateTrigger = (base * thinkingController.resolveCompressionThreshold(config.compressionThreshold))

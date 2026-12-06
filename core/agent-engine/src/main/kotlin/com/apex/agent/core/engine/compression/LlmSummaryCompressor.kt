@@ -64,7 +64,7 @@ class LlmSummaryCompressor(
         }
 
         val head = history.subList(0, systemEnd).toList()
-        val priorSummary = head.filter { CompressionBoundary.isCompressionSummary(it) }
+        val priorSummary = CompressionBoundary.compressionSummaries(head)
         val priorSummaryText = priorSummary.joinToString("\n\n") { it.content }
         val toCompress = history.subList(systemEnd, preserveStart).toList()
 
