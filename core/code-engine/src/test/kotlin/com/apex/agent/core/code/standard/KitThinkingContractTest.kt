@@ -28,7 +28,7 @@ class KitThinkingContractTest {
                 AgentEvent.IterationStart(1),
                 AgentEvent.ThinkingChunk("想一"),
                 AgentEvent.ThinkingChunk("想二"),
-                AgentEvent.ThinkingComplete("想一想想二"),
+                AgentEvent.ThinkingComplete("想一" + "想二"),
                 AgentEvent.ResponseChunk("答"),
                 AgentEvent.ResponseComplete("答")
             ),
