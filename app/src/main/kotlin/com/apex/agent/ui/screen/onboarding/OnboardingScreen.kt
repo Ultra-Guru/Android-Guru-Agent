@@ -299,7 +299,7 @@ private fun OnboardingPageIndicator(
                 label = "onboarding_dot_width"
             )
             val dotColor by animateColorAsState(
-                targetColor = if (isSelected) MaterialTheme.colorScheme.primary
+                targetValue = if (isSelected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant,
                 label = "onboarding_dot_color"
             )

@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -184,6 +186,27 @@ internal fun OnboardingIconContainer(
         }
     }
 }
+
+/**
+ * [ImageVector] 重载：图标族（能力 / 权限步骤 / 工作区选项）统一传矢量图标，
+ * 圆形容器内经 [rememberVectorPainter] 渲染。
+ */
+@Composable
+internal fun OnboardingIconContainer(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    iconSize: Dp = 24.dp
+) = OnboardingIconContainer(
+    icon = rememberVectorPainter(icon),
+    modifier = modifier,
+    contentDescription = contentDescription,
+    containerColor = containerColor,
+    contentColor = contentColor,
+    iconSize = iconSize
+)
 
 /** 引导序号 / 「进阶」标签小徽章：labelSmall + accent 12% 底（沿 StatusPill 形态）。 */
 @Composable
