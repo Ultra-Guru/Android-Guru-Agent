@@ -727,6 +727,10 @@
     <string name="onboarding_quickstart_title">Quick start</string>
     <string name="onboarding_quickstart_steps">1 · Open \"Settings\" from the drawer and configure a model\n2 · Back on the Agent chat page, send your first message\n3 · Try offline-unpacking the built-in Ubuntu on the \"Terminal\" page\n4 · Let the Agent install packages, run scripts and edit files for you</string>
 
+    <!-- Onboarding v3：M3 过渡页面 —— 顶部页码（内容页 x / y）与分页指示器的点击无障碍标签 -->
+    <string name="onboarding_page_counter">%1$d / %2$d</string>
+    <string name="onboarding_page_jump">Go to this page</string>
+
     <!-- ═══ Foreground service notification (ApexCoreService) ═══ -->
     <string name="core_notif_channel_name">Apex Agent service</string>
     <string name="core_notif_channel_desc">Agent background runtime notification</string>
@@ -875,6 +879,10 @@
     <string name="about_feedback_network_error">Network error — please check your connection and retry</string>
     <string name="about_feedback_cancel">Cancel</string>
     <string name="about_feedback_done">Done</string>
+    <!-- 关于页：重新查看新手引导（Onboarding v3） -->
+    <string name="about_replay_onboarding_title">Replay onboarding</string>
+    <string name="about_replay_onboarding_desc">Brand transition, capability tour, permissions and workspace setup — every page can be skipped</string>
+    <string name="about_replay_onboarding_action">Replay</string>
     <string name="about_footer">Apex Agent · open source</string>
     <!-- ═══ v1.4.4: usage dashboard / diagnostics center (drawer destinations) ═══ -->
     <string name="drawer_usage">Usage</string>

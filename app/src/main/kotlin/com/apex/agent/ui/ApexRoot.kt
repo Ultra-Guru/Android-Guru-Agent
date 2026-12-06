@@ -462,7 +462,11 @@ fun ApexRoot() {
                                     )
                                     DrawerDestination.Playground -> PlaygroundScreen()
                                     DrawerDestination.GlassLab -> GlassLabScreen()
-                                    DrawerDestination.About -> AboutScreen()
+                                    DrawerDestination.About -> AboutScreen(
+                                        // Onboarding v3：关于页「重新查看新手引导」—— 回滚完成
+                                        // 标记后 MainActivity 门控监听同一 StateFlow，随即切回引导页
+                                        onReplayOnboarding = appVm::replayOnboarding
+                                    )
                                 }
                             }
                         }
