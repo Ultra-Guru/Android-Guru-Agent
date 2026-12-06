@@ -216,10 +216,11 @@ class MainActivity : ComponentActivity() {
                             color = Color.Transparent
                         ) {
                             // 新手引导：首次启动（或升级到新引导版本后的首启）先走
-                            // 五页 Onboarding；完成标记持久化在 AgentSettings
+                            // 六页（含品牌过渡页）Material 3 Onboarding；完成标记持久化在 AgentSettings
                             // （onboardingCompleted + onboardingVersion 双字段 ——
                             // 版本低于当前引导版的老用户重看一次，新权限步骤与
-                            // 工作区选择借引导页布道，与 v1 重看语义一致）。
+                            // 工作区选择借引导页布道，与 v1 重看语义一致；「关于」页
+                            // 的「重新查看新手引导」也经回滚这两个字段回到这里）。
                             if (settings.onboardingCompleted &&
                                 settings.onboardingVersion >= OnboardingFlow.CURRENT_VERSION
                             ) {

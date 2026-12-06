@@ -839,7 +839,8 @@ data class AgentSettings(
     // 已完成的引导版本；低于引导页 OnboardingFlow.CURRENT_VERSION 时首启
     // 重新展示（v2 语义：老用户升级后重看一次，获知新权限步骤与工作区
     // 选择 —— onboardingCompleted 重看语义的版本化延续，字段缺省 0 对
-    // 存量 JSON 向后兼容）。
+    // 存量 JSON 向后兼容）。v3（Material 3 重做，版本 3）同理升级一次；
+    // 「关于」页「重新查看新手引导」入口经回滚这两个字段（false / 0）生效。
     val onboardingVersion: Int = 0,
     // 工作区范围（引导第 4 页选择）："all" = 操控所有公共存储（默认）；
     // "folder" = 指定 SAF 文件夹。folderUri 是 takePersistableUriPermission

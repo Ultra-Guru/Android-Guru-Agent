@@ -714,6 +714,10 @@
     <string name="onboarding_quickstart_title">上手路线</string>
     <string name="onboarding_quickstart_steps">1 · 抽屉菜单打开「设置」配置模型\n2 · 回到 Agent 对话页发第一条消息\n3 · 试试「终端」页离线解包内置 Ubuntu\n4 · 让 Agent 帮你装包、跑脚本、改文件</string>
 
+    <!-- Onboarding v3：M3 过渡页面 —— 顶部页码（内容页 x / y）与分页指示器的点击无障碍标签 -->
+    <string name="onboarding_page_counter">%1$d / %2$d</string>
+    <string name="onboarding_page_jump">跳到此页</string>
+
     <!-- ═══ Foreground service notification (ApexCoreService) ═══ -->
     <string name="core_notif_channel_name">Apex Agent 服务</string>
     <string name="core_notif_channel_desc">Agent 后台运行通知</string>
@@ -862,6 +866,10 @@
     <string name="about_feedback_network_error">网络异常，请检查连接后重试</string>
     <string name="about_feedback_cancel">取消</string>
     <string name="about_feedback_done">完成</string>
+    <!-- 关于页：重新查看新手引导（Onboarding v3） -->
+    <string name="about_replay_onboarding_title">重新查看新手引导</string>
+    <string name="about_replay_onboarding_desc">品牌过渡页、能力一览、权限与工作区设置 —— 每页都可跳过</string>
+    <string name="about_replay_onboarding_action">重新查看</string>
     <string name="about_footer">Apex Agent · 开源共建</string>
     <!-- ═══ v1.4.4：用量仪表盘 / 诊断中心（抽屉目的地）═══ -->
     <string name="drawer_usage">用量</string>

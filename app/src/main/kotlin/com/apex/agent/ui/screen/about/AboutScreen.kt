@@ -119,7 +119,8 @@ import kotlin.math.sin
  *  5. 技术栈（真实运行时依赖清单 → FlowRow 等宽徽章墙）；
  *  6. 相关链接（官网 / 源码 / 发布通道 / GitHub Issues）；
  *  7. 问题反馈（Guru API 邮件直达通道，见 [AboutFeedbackDialog]）；
- *  8. Star 引导（渐变 CTA + 星标脉冲）+ 致谢页脚。
+ *  8. Star 引导（渐变 CTA + 星标脉冲）+ 致谢页脚；
+ *  9. 新手引导重看（Onboarding v3，[ReplayOnboardingCard]，排在问题反馈之后）。
  *
  * 各区块入场为一次性交错动画（[AboutSectionContainer]）；Hero 的常驻
  * 动画全部走「State 在 draw 作用域读取」模式 —— 零重组，仅重绘对应图层。
@@ -143,8 +144,14 @@ private const val WEBSITE_URL = GURU_API_BASE_URL
 /** Star 引导行图标色：琥珀色，与 M3 主色拉开距离，白/深底上都醒目。 */
 private val StarAmber = Color(0xFFF59E0B)
 
+/**
+ * 关于页入口。
+ *
+ * @param onReplayOnboarding 「重新查看新手引导」回调（ApexRoot 注入：回滚
+ *   onboardingCompleted / onboardingVersion，MainActivity 门控随即切回引导页）。
+ */
 @Composable
-fun AboutScreen() {
+fun AboutScreen(onReplayOnboarding: () -> Unit) {
     val context = LocalContext.current
     // #780：反馈收敛 —— 彩蛋/无浏览器提示走统一 Snackbar 通道
     val feedback = LocalFeedbackController.current
@@ -368,6 +375,11 @@ fun AboutScreen() {
         }
         if (showFeedback) {
             AboutFeedbackDialog(onDismiss = { showFeedback = false })
+        }
+
+        // ── 新手引导重看（Onboarding v3：M3 引导可随时回看）──
+        AboutSectionContainer(index = 8) {
+            ReplayOnboardingCard(onReplay = onReplayOnboarding)
         }
 
         // ── Star 引导 ──
@@ -817,24 +829,6 @@ private fun HeroChip(text: String, emphasized: Boolean) {
             color = if (emphasized) MaterialTheme.colorScheme.onPrimary
             else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
-    }
-}
-
-/** 版本/构建信息行：左标签右值（等宽字体），行间发丝分隔。 */
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.outline
         )
     }
 }
