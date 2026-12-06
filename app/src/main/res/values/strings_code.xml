@@ -479,4 +479,26 @@
     <string name="code_fleet_duration_ms_fmt">%1$d ms</string>
     <string name="code_fleet_stats_fmt">%1$d turns · %2$d tools · %3$ds</string>
     <string name="code_fleet_owner_main">Main agent</string>
+
+    <!-- ═══ Minimal text-style stream output (CodeOutputStyle.MINIMAL, 2026-12) ═══ -->
+    <string name="minimal_thinking_running">Thinking</string>
+    <string name="minimal_thinking_running_fmt">Thinking · %1$s</string>
+    <string name="minimal_thinking_done_fmt">Thought for %1$s</string>
+    <string name="minimal_thinking_round_fmt">Round %1$d</string>
+    <string name="minimal_tool_call">Calling tool</string>
+    <string name="minimal_tool_bash_running">Running command</string>
+    <string name="minimal_tool_bash_done">Ran command</string>
+    <string name="minimal_tool_read_running">Reading</string>
+    <string name="minimal_tool_write_running">Writing</string>
+    <string name="minimal_tool_edit_running">Editing</string>
+    <string name="minimal_tool_grep_running">Searching</string>
+    <string name="minimal_tool_web_running">Searching the web</string>
+    <string name="minimal_tool_git_running">Running git</string>
+    <string name="minimal_tool_lint_running">Linting</string>
+    <string name="minimal_tool_test_running">Running tests</string>
+    <string name="minimal_tool_plan_running">Updating plan</string>
+    <string name="minimal_state_expanded">Expanded</string>
+    <string name="minimal_state_collapsed">Collapsed</string>
+    <string name="minimal_git_fmt">Git · %1$s</string>
+    <string name="minimal_done_fmt">Done · %1$s</string>
 </resources>

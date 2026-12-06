@@ -279,11 +279,30 @@ sealed interface StreamEntry {
         val isStreaming: Boolean
     ) : StreamEntry
 
-    /** 思考链（独立展示，流式追加；complete 后保留可折叠全文）。 */
+    /**
+     * 思考链（独立展示，流式追加；complete 后保留可折叠全文）。
+     *
+     * 态势元数据（思考链路完善 2026-12）：此前条目只有正文与流式标志，
+     * 计时/轮次/档位全部缺席 —— Rikka 秒表只能在组合期自行起表（滚动
+     * 重建即重置），极简文字式的「思考了 N 秒 / 第 N 轮」无数据可依。
+     * 现由会话在事件归约时落位（[ThinkingMetaTracker]），检查点同步持久化。
+     *
+     * @param text 累积思考文本。
+     * @param isStreaming 流式中。
+     * @param iteration 所属 ReAct 轮次（1-based；0 = 未知——旧档 / 无轮次事件）。
+     * @param level 生效思考档位名（ThinkingLevel.name；null = 未知）。
+     * @param startedAt 起表时刻（epoch ms；0 = 未起表）。流式期间 UI 以
+     *   `now - startedAt` 现算秒表，不再自行起表。
+     * @param durationMs 收束时长（终态定格；流式中恒 0）。
+     */
     data class ThinkingEntry(
         override val id: String,
         val text: String,
-        val isStreaming: Boolean
+        val isStreaming: Boolean,
+        val iteration: Int = 0,
+        val level: String? = null,
+        val startedAt: Long = 0,
+        val durationMs: Long = 0
     ) : StreamEntry
 
     /** 工具胶囊（时间轴主角）。 */

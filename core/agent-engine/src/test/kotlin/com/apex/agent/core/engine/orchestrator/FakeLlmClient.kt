@@ -47,6 +47,15 @@ class FakeLlmClient(
 
         /** Throw on chatStream (simulates LLM outage). */
         data class Throw(val error: Throwable) : ScriptedResponse()
+
+        /**
+         * 先流出若干分片、再抛异常（模拟流中途断线 / 网关中途报错）——
+         * 「已输出半截」是引擎重试判定与思考链收口的关键输入。
+         */
+        data class StreamThenThrow(
+            val chunks: List<LlmStreamChunk>,
+            val error: Throwable
+        ) : ScriptedResponse()
     }
 
     private val _callLog = mutableListOf<Pair<List<LlmMessage>, List<ToolDefinition>>>()
@@ -75,6 +84,7 @@ class FakeLlmClient(
                 LlmResponse(content = content, toolCalls = toolCalls, usage = null)
             }
             is ScriptedResponse.Throw -> throw scripted.error
+            is ScriptedResponse.StreamThenThrow -> throw scripted.error
             null -> LlmResponse(content = "", toolCalls = emptyList(), usage = null)
         }
     }
@@ -102,6 +112,10 @@ class FakeLlmClient(
                 scripted.chunks.forEach { emit(it) }
             }
             is ScriptedResponse.Throw -> throw scripted.error
+            is ScriptedResponse.StreamThenThrow -> {
+                scripted.chunks.forEach { emit(it) }
+                throw scripted.error
+            }
             null -> {
                 // Empty response — orchestrator treats this as recoverable error.
                 emit(LlmStreamChunk(content = "", toolCalls = emptyList(), isFinish = true))

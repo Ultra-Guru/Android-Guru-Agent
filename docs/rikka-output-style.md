@@ -20,7 +20,7 @@
 
 | 维度 | 枚举 | 语义 | 持久化字段 |
 | --- | --- | --- | --- |
-| 输出风格（本篇） | `CodeOutputStyle.TIMELINE / RIKKA` | 视觉形态（皮肤 + 分段） | `codeOutputStyle` |
+| 输出风格（本篇） | `CodeOutputStyle.TIMELINE / RIKKA / MINIMAL` | 视觉形态（皮肤 + 分段）；极简文字式见《minimal-output-style.md》 | `codeOutputStyle` |
 | 输出方式 | `CodeOutputMode.STREAMING / COMPLETE` | 揭示时机（实时 vs 收束后一次性） | `codeOutputMode` |
 
 四个组合全部有效：Rikka + 整段 = 生成中加载进度卡 + 收束后聊天式

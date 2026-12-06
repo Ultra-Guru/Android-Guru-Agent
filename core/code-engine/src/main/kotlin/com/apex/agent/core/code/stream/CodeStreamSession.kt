@@ -37,8 +37,9 @@ import kotlinx.serialization.json.jsonPrimitive
  * 从时间轴折叠进卡片，展开态由 UI 自持）——闭环自延长时时间轴不刷屏。
  *
  * 线程模型：与 VM collect 协程同线程串行调用；快照只读共享。
+ * @param clock 思考态势计时源（epoch ms；缺省系统时钟，测试注入确定性时钟）
  */
-class CodeStreamSession {
+class CodeStreamSession(clock: () -> Long = System::currentTimeMillis) {
 
     // ═══ 内部状态（全部只在 onEvent/inject 变更）═══
 
@@ -62,6 +63,9 @@ class CodeStreamSession {
 
     /** 当前流式思考条目（ThinkingStart..ThinkingComplete 窗口内非空）。 */
     private var streamingThinking: StreamEntry.ThinkingEntry? = null
+
+    /** 思考态势归约：轮次 / 档位 / 起表 / 时长（见 [ThinkingMetaTracker]）。 */
+    private val thinkingMeta = ThinkingMetaTracker(clock)
 
     /** 当前流式助手条目。 */
     private var streamingAssistant: StreamEntry.AssistantEntry? = null
@@ -181,9 +185,9 @@ class CodeStreamSession {
             // 没有意义」）——「第 N 轮迭代」状态行对流程理解零增益，工具胶囊
             // / 思考 / 输出本身已经构成完整时序；轮次统计仍由 Complete 收尾行
             // 汇总展示。
-            is AgentEvent.IterationStart -> Unit
+            is AgentEvent.IterationStart -> thinkingMeta.onIterationStart(event.iteration)
 
-            is AgentEvent.ThinkingStart -> Unit // 思考条目由首个 Chunk 创建
+            is AgentEvent.ThinkingStart -> thinkingMeta.onThinkingStart(event.iteration, event.thinkingLevel.name)
 
             is AgentEvent.ThinkingChunk -> {
                 // 空思考分片不建卡（2026-10 用户反馈）：部分网关对不思考的
@@ -197,7 +201,7 @@ class CodeStreamSession {
                 val cur = streamingThinking
                 if (cur == null) {
                     if (event.text.isBlank()) return
-                    streamingThinking = StreamEntry.ThinkingEntry(nextId(), event.text, true)
+                    streamingThinking = thinkingMeta.newEntry(nextId(), event.text)
                     append(streamingThinking!!)
                     // 空助手位只负责等待正文；思考开始后让思考卡先于它，
                     // 使首个回答仍能在同一稳定 id 的尾部接续。
@@ -219,7 +223,7 @@ class CodeStreamSession {
                 if (cur == null) {
                     // 无先导 Chunk 的完整思考（非流式/降级 provider）不得静默丢弃
                     if (event.fullThought.isNotBlank()) {
-                        append(StreamEntry.ThinkingEntry(nextId(), event.fullThought, false))
+                        append(thinkingMeta.finalize(thinkingMeta.newEntry(nextId(), event.fullThought).copy(isStreaming = false)))
                     }
                 } else if (event.fullThought.isBlank() && cur.text.isBlank()) {
                     // 全程空白思考（模型未思考/网关空串）：移除占位卡而非留白
@@ -228,7 +232,8 @@ class CodeStreamSession {
                     // 引用同步回写后 cur.text 即全量累积；ThinkingComplete
                     // 的 fullThought 与本轮窗口同源（引擎 reasoningBuilder
                     // 每轮局部重建、UI 引用同轮首块起累积），保持 ifBlank 兑底。
-                    replaceEntry(cur.id, cur.copy(text = event.fullThought.ifBlank { cur.text }, isStreaming = false))
+                    val closed = cur.copy(text = event.fullThought.ifBlank { cur.text }, isStreaming = false)
+                    replaceEntry(cur.id, thinkingMeta.finalize(closed))
                 }
                 streamingThinking = null
             }
@@ -551,7 +556,7 @@ class CodeStreamSession {
         // 参数流式期建立的 WAITING 胶囊走下方升级路径（全量参数补全字段）。
         if (existing != null && existing.status != ToolCallStatus.WAITING) return
         // 工具开跑 = 思考阶段已过：收口可能仍挂着「思考中…」的流式卡
-        //（引擎 notice 类思考分片没有 Complete 事件，见 closeStreamingThinking）
+        //（防御性收口，语义见 closeStreamingThinking）
         closeStreamingThinking()
         // 工具开跑 = 本段正文已收束：收口流式气泡 —— 工具后的新正文（下一轮
         // 迭代引导语 / 最终回答）另起新条目落位时间轴末尾（工具之后），
@@ -901,15 +906,12 @@ class CodeStreamSession {
         dirty = true
     }
 
-    /**
-     * 收口流式条目（beginRun/Aborted 路径）：全程空白（模型未思考/
-     * 网关空串帧）直接移除占位卡，非空白才定格为终态。
-     */
+    /** 收口流式条目（beginRun/Aborted 路径）：全程空白直接移除占位卡，非空白才定格为终态。 */
     private fun closeStreamingEntry(entry: StreamEntry) {
         when (entry) {
             is StreamEntry.ThinkingEntry ->
                 if (entry.text.isBlank()) removeEntry(entry.id)
-                else replaceEntry(entry.id, entry.copy(isStreaming = false))
+                else replaceEntry(entry.id, thinkingMeta.finalize(entry.copy(isStreaming = false)))
             is StreamEntry.AssistantEntry ->
                 if (entry.text.isBlank()) removeEntry(entry.id)
                 else replaceEntry(entry.id, entry.copy(isStreaming = false))
@@ -920,12 +922,12 @@ class CodeStreamSession {
     /**
      * 防御性收口流式思考条目（2026-10 用户反馈：思考完成后仍显示「思考中」）。
      *
-     * 引擎多处路径只发 ThinkingChunk 不发 ThinkingComplete（工具降级/重试
-     * 提示等 notice 分片；标准线库事件集干脆没有思考完成事件）——旧实现
-     * 思考卡一旦建立就永远挂着「思考中…」，直到下一轮 beginRun。凡收到
-     * 「思考阶段显然已过」的信号（工具开跑 / 正文流出 / 回复收尾 /
-     * 运行收束 / 出错）就地把条目定格为终态（已累积文本保留）；之后再来的
-     * ThinkingChunk 会另起新卡（思考→工具→再思考的合法多段时序）。
+     * 引擎主循环的 notice 分片与异常带出路径已补发 ThinkingComplete
+     * （2026-12 思考链路完善），但事件源不止一处：kit 适配器的事件集没有
+     * 思考完成事件、收集协程被取消时收尾事件到不了本会话。故保留这道
+     * 防线：凡收到「思考阶段显然已过」的信号（工具开跑 / 正文流出 / 回复
+     * 收尾 / 运行收束 / 出错）就地把条目定格为终态（文本保留、时长定格）；
+     * 之后再来的 ThinkingChunk 会另起新卡（思考→工具→再思考的多段时序）。
      */
     private fun closeStreamingThinking() {
         streamingThinking?.let { closeStreamingEntry(it) }

@@ -1,7 +1,7 @@
 package com.apex.agent.ui.screen.code
 
 /**
- * # CodeOutputStyle — Coding 工位输出风格（双风格，设置项「流水式输出UI」）
+ * # CodeOutputStyle — Coding 工位输出风格（三风格，设置项「流水式输出UI」）
  *
  * ## 设计立场（用户需求：「模仿 Rikka Hub 的输出方式，再做一种，与我原来的可以切换」）
  *
@@ -50,7 +50,20 @@ enum class CodeOutputStyle(val persistenceName: String) {
     TIMELINE("timeline"),
 
     /** Rikka 风格聊天式输出（气泡 + 工具调用聚合块）。 */
-    RIKKA("rikka");
+    RIKKA("rikka"),
+
+    /**
+     * 极简文字式（2026-12 用户需求：「流水式输出完全重构，改成极简文字式」）。
+     *
+     * 一步一行文字：工具调用 =「调用命令中 · ./gradlew test」「调用工具 ·
+     * web_search」「读取 · LoginViewModel.kt」，思考 =「思考中 · 4.2s」，
+     * 结论 = 直铺 Markdown——没有卡片 / 胶囊 / 气泡容器。任何一行都可
+     * **点击行内展开**（弹簧高度 + 淡入 + 行尾箭头旋转 + 下方条目顺滑让位）：
+     * 详情就地长出，不弹层。命令执行期的实时日志、写入期的实时代码窗
+     * 自动展开跟随、完成自动折叠；思考行默认收起、点开即见实时推理。
+     * 渲染体见 `stream/minimal/`（MinimalStreamTimeline 及其行组件）。
+     */
+    MINIMAL("minimal");
 
     companion object {
         /** 持久化字符串 → 风格（空/未知值回退 TIMELINE）。 */
