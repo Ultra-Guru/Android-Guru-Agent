@@ -25,6 +25,14 @@ class CompressionBoundaryTest {
 
     private fun summaryCount(history: List<LlmMessage>) = history.count { CompressionBoundary.isCompressionSummary(it) }
 
+    /** 任意消息的文本（LlmMessage 是 sealed 接口，content 不是公共属性）。 */
+    private fun textOf(message: LlmMessage): String = when (message) {
+        is LlmMessage.System -> message.content
+        is LlmMessage.User -> message.content
+        is LlmMessage.Assistant -> message.content
+        is LlmMessage.ToolResult -> message.content
+    }
+
     @Test
     fun `preserve start aligns to a nearby user turn and never splits a tool pair`() {
         // 下标：0 System；1 用户一；2..9 四个工具对；10 用户二；11..20 五个工具对；21 结论
@@ -86,7 +94,7 @@ class CompressionBoundaryTest {
         assertEquals("头部永远只有一条摘要", 1, summaryCount(history))
         assertEquals("旧摘要与归档检索单计入移除数（9 条被压 + 2 条头部产物）", 11, second.messagesRemoved)
         assertFalse("归档检索单交由装饰器重新 upsert，压缩器不保留旧的", history.any { CompressionBoundary.isArchiveNote(it) })
-        val summary = history.first().content
+        val summary = textOf(history.first())
         assertTrue("旧摘要折进新摘要", summary.contains("Earlier summary"))
         assertTrue(summary.contains("task one"))
         // 新推进的轮次进入摘要，保留段从「task three」开始
@@ -133,9 +141,9 @@ class CompressionBoundaryTest {
         val prompt = client.callLog.single().first.filterIsInstance<LlmMessage.User>().single().content
         assertTrue("旧摘要文本进入摘要提示词", prompt.contains("OLD-SUMMARY-FACT"))
         assertEquals("旧摘要被新摘要取代（不累积）", 1, summaryCount(history))
-        assertTrue(history.first().content.contains("merged summary"))
-        assertFalse(history.any { it.content.contains("OLD-SUMMARY-FACT") })
-        assertEquals("保留窗内无用户消息 → 任务原文逐字重注入", "[CURRENT TASK]\ncontinue the migration\n[END CURRENT TASK]", history[1].content)
+        assertTrue(textOf(history.first()).contains("merged summary"))
+        assertFalse(history.any { textOf(it).contains("OLD-SUMMARY-FACT") })
+        assertEquals("保留窗内无用户消息 → 任务原文逐字重注入", "[CURRENT TASK]\ncontinue the migration\n[END CURRENT TASK]", textOf(history[1]))
         assertFalse(history[2] is LlmMessage.ToolResult)
     }
 
