@@ -150,12 +150,19 @@ class DrawerSectionsTest {
     @Test
     fun `过滤后空分区隐藏且保持分区与项内顺序`() {
         val result = filterDrawerSections("s", en)
+        // Browser 含 s：能力分区保留（只留命中项）；分区顺序与分组表一致
         assertEquals(
-            listOf(DrawerSection.WORKBENCH, DrawerSection.DATA, DrawerSection.SYSTEM),
+            listOf(
+                DrawerSection.WORKBENCH,
+                DrawerSection.CAPABILITIES,
+                DrawerSection.DATA,
+                DrawerSection.SYSTEM
+            ),
             result.map { it.section }
         )
         assertEquals(listOf(DrawerDestination.Templates, DrawerDestination.GlassLab), result[0].items)
-        assertEquals(listOf(DrawerDestination.Usage, DrawerDestination.Storage), result[1].items)
+        assertEquals(listOf(DrawerDestination.Browser), result[1].items)
+        assertEquals(listOf(DrawerDestination.Usage, DrawerDestination.Storage), result[2].items)
         assertEquals(
             listOf(
                 DrawerDestination.Permissions,
@@ -163,8 +170,11 @@ class DrawerSectionsTest {
                 DrawerDestination.Diagnostics,
                 DrawerDestination.Settings
             ),
-            result[2].items
+            result[3].items
         )
+        // 只命中数据分区的关键字：其余分区整段隐藏
+        val onlyData = filterDrawerSections("usage", en)
+        assertEquals(listOf(DrawerSection.DATA), onlyData.map { it.section })
     }
 
     @Test
