@@ -321,7 +321,7 @@ class AndroidPhonePort @Inject constructor(
         }.getOrDefault("")
     }
 
-    private fun currentState(toggle: PhoneToggle): String {
+    private suspend fun currentState(toggle: PhoneToggle): String {
         val query = when (toggle) {
             PhoneToggle.WIFI -> "settings get global wifi_on"
             PhoneToggle.BLUETOOTH -> "settings get global bluetooth_on"

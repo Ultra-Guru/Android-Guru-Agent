@@ -41,7 +41,13 @@ class PhoneController(
     val session: PhoneSession,
     private val safetyConfig: () -> PhoneSafetyConfig = { PhoneSafetyConfig.DEFAULT },
     /** 动作后的界面稳定等待（ms）：动画 / 页面切换落定后再观察。 */
-    private val settleMs: Long = DEFAULT_SETTLE_MS
+    private val settleMs: Long = DEFAULT_SETTLE_MS,
+    /**
+     * 观察时效的时钟源——**以控制器时钟为准**给观察盖时间戳：宿主端口各有时钟
+     * （Android 用 elapsedRealtime、测试用假钟），直接比较端口时间戳会让每次
+     * 观察都被判过期（编号永远不可用）。测试注入确定性时钟。
+     */
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     /** 总开关门：返回 null = 放行，否则为关闭态指引。 */
     fun gateEnabled(): String? = if (session.isEnabled()) null else session.disabledMessage()
@@ -75,7 +81,7 @@ class PhoneController(
     /** 观察 + 挑选 + 脱敏 + 记住。 */
     suspend fun observe(maxElements: Int = DEFAULT_MAX_ELEMENTS): PhoneObservation {
         val raw = port.observe(maxElements.coerceIn(1, PhoneObservationCodec.MAX_ELEMENTS_CAP))
-        val selected = PhoneObservationCodec.select(raw, maxElements)
+        val selected = PhoneObservationCodec.select(raw.copy(capturedAt = clock()), maxElements)
         session.remember(selected)
         return selected
     }
