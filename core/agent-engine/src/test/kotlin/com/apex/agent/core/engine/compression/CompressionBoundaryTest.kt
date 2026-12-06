@@ -112,7 +112,7 @@ class CompressionBoundaryTest {
         assertEquals(1, summaryCount(history))
         assertEquals(
             "[CURRENT TASK]\ndo the long task with many steps\n[END CURRENT TASK]",
-            history[1].content
+            textOf(history[1])
         )
         assertFalse("保留段首条不是孤儿 ToolResult", history[2] is LlmMessage.ToolResult)
     }
