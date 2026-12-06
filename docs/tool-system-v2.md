@@ -22,7 +22,7 @@ v1 工具系统有五个结构性缺口，每个都在真实使用中反复出�
 ### 2.1 核心基建（core:tool-registry，9 个文件）
 
 ```
-com.apex.agent.core.tools/
+com.arox.agent.core.tools/
 ├── ToolMetadata.kt       类别(16)/风险(3)/标签 —— id 推断，v1 工具零迁移
 ├── ToolResult.kt         ToolErrorCode(9) + 结构化结果 + StructuredAgentTool 契约
 ├── ToolSchema.kt         schema DSL：声明即校验（单一真源）+ v1 JSON 宽松导入

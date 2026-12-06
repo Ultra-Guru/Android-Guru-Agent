@@ -30,7 +30,7 @@ val releaseSigningReady: Boolean =
         !releaseKeyPassword.isNullOrBlank()
 
 android {
-    namespace = "com.apex.agent"
+    namespace = "com.arox.agent"
     compileSdk = 36
 
     // ═══ 发布签名（S-01：凭据 fail-closed，keystore 不入库）══════════════════
@@ -69,7 +69,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.apex.agent"
+        applicationId = "com.arox.agent"
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // ── 真机红线修复：targetSdk 必须 ≤ 28 ─────────────────────────────

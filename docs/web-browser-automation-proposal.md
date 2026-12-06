@@ -95,10 +95,10 @@ ui/common/browser/BrowserCallbackDialog.kt  # JS alert/confirm/prompt 回调弹�
 ### 4.1 core（纯 Kotlin/JVM，无 Android 依赖，可单测）
 | 文件 | 内容 |
 | --- | --- |
-| `core/tool-registry/src/main/kotlin/com/apex/agent/core/tools/builtin/browser/DomElement.kt` | `DomElement`/`Rect`/`PageSnapshot`/`RawDomElement` 数据模型 |
-| `core/tool-registry/src/main/kotlin/com/apex/agent/core/tools/builtin/browser/DomParser.kt` | `DomParser.parse()`：DOM→快照 + token 预算摘要压缩（**稳定 ref 而非每帧重排 bid**，对齐 Operit 的 aria-ref 思路） |
-| `core/tool-registry/src/main/kotlin/com/apex/agent/core/tools/builtin/browser/BrowserScript.kt` | `SNAPSHOT_JS`（注入抓取 + 给元素打 `data-apex-ref` 稳定引用）、`highlightJs()` |
-| `core/tool-registry/src/test/kotlin/com/apex/agent/core/tools/builtin/browser/DomParserTest.kt` | JVM 单测：ref 稳定性 / 交互过滤 / 摘要压缩意图 |
+| `core/tool-registry/src/main/kotlin/com/arox/agent/core/tools/builtin/browser/DomElement.kt` | `DomElement`/`Rect`/`PageSnapshot`/`RawDomElement` 数据模型 |
+| `core/tool-registry/src/main/kotlin/com/arox/agent/core/tools/builtin/browser/DomParser.kt` | `DomParser.parse()`：DOM→快照 + token 预算摘要压缩（**稳定 ref 而非每帧重排 bid**，对齐 Operit 的 aria-ref 思路） |
+| `core/tool-registry/src/main/kotlin/com/arox/agent/core/tools/builtin/browser/BrowserScript.kt` | `SNAPSHOT_JS`（注入抓取 + 给元素打 `data-apex-ref` 稳定引用）、`highlightJs()` |
+| `core/tool-registry/src/test/kotlin/com/arox/agent/core/tools/builtin/browser/DomParserTest.kt` | JVM 单测：ref 稳定性 / 交互过滤 / 摘要压缩意图 |
 
 ### 4.2 app（Android）
 | 文件 | 内容 |

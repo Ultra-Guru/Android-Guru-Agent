@@ -2,7 +2,7 @@
 
 > 状态：已落地（本 PR）
 > 前置：原 agent-life-skills-and-memory.md §4（v1 设计动机；文档已随 Agent 模式移除）
-> 代码索引：`app/src/main/kotlin/com/apex/agent/mcp/builtin/memory/`
+> 代码索引：`app/src/main/kotlin/com/arox/agent/mcp/builtin/memory/`
 
 ---
 

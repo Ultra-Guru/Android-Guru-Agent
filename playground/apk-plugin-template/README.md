@@ -31,7 +31,7 @@ apk-plugin-template/
 ├── src/main/
 │   ├── AndroidManifest.xml        ← service 声明 ACTION_PLUGIN + 元数据
 │   ├── assets/game.html           ← 你的游戏（自包含单文件 HTML）
-│   └── kotlin/com/apex/agent/plugin/game/
+│   └── kotlin/com/arox/agent/plugin/game/
 │       ├── GamePluginService.kt   ← AIDL 实现（元数据 + play_game 工具）
 │       └── GameActivity.kt        ← WebView 壳（全屏运行 assets/game.html）
 ```
@@ -48,13 +48,13 @@ apk-plugin-template/
    `scripts/generate_release_keystore.sh`。）
 
 宿主侧重装后经 `PluginManager`（queryIntentServices 发现 +
-`com.apex.agent.plugin.PLUGIN` action + 版本门 + 签名门）自动绑定；
+`com.arox.agent.plugin.PLUGIN` action + 版本门 + 签名门）自动绑定；
 斜杠菜单出现该插件贡献的 `play_game` 工具（启动 GameActivity）。
 
 ## 契约锚点（改前必读）
 
 - `PluginContract.HOST_API_VERSION = 2`：模板声明 `minHostVersion = 2`；
-- action 常量：`com.apex.agent.plugin.PLUGIN`（与宿主双侧约定）；
+- action 常量：`com.arox.agent.plugin.PLUGIN`（与宿主双侧约定）；
 - 工具 id 冲突策略：APK 插件 REPLACE（同签名前提）；本模板工具 id
   `game_play_<id>` 天然带命名空间，不与内置撞车；
 - 游戏本体仍是无网络请求的自包含 HTML —— WebView 壳只做宿主，不注入

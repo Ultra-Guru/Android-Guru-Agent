@@ -9,7 +9,7 @@ on:
     paths:
       - '.github/workflows/media-results.yml'
       - 'app/src/androidTest/**'
-      - 'core/tool-registry/src/main/kotlin/com/apex/agent/core/tools/builtin/MoreCapabilitiesTools.kt'
+      - 'core/tool-registry/src/main/kotlin/com/arox/agent/core/tools/builtin/MoreCapabilitiesTools.kt'
       - 'gradle/*-kit.lock'
   workflow_dispatch: {}
 permissions:
@@ -237,7 +237,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest -PapexAbi=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.apex.agent.tools.MediaResultIntegrationTest --no-daemon --stacktrace
+          script: ./gradlew :app:connectedDebugAndroidTest -PapexAbi=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.arox.agent.tools.MediaResultIntegrationTest --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -10,7 +10,7 @@
 
 | 风险等级 | 文件:行号 | 问题代码片段 | 触发条件 | 修改建议（附代码） |
 | :--- | :--- | :--- | :--- | :--- |
-| P0-Crash | app/src/main/AndroidManifest.xml:5-22（权限区） + app/src/main/kotlin/com/apex/agent/browser/CyberNeonBallManager.kt:210-218 | `<application>` 未声明 `VIBRATE`；`triggerVibration()` 直接调用 `vibrator.vibrate(VibrationEffect.createOneShot(150, DEFAULT_AMPLITUDE))`，位于 `mainHandler.post` 内且无 try/catch | 任意 Android 8~15 设备 + 已授予悬浮窗权限 + 浏览器自动化进入 NEED_HUMAN（showPulse=true）→ `SecurityException: Requires VIBRATE permission` 未捕获 → 进程崩溃（必现） | ① Manifest 增加 `<uses-permission android:name="android.permission.VIBRATE" />`；② `triggerVibration()` 全体包裹 `runCatching { ... }.onFailure { Log.w(...) }` 防御 ODM ROM 二次限制 |
+| P0-Crash | app/src/main/AndroidManifest.xml:5-22（权限区） + app/src/main/kotlin/com/arox/agent/browser/CyberNeonBallManager.kt:210-218 | `<application>` 未声明 `VIBRATE`；`triggerVibration()` 直接调用 `vibrator.vibrate(VibrationEffect.createOneShot(150, DEFAULT_AMPLITUDE))`，位于 `mainHandler.post` 内且无 try/catch | 任意 Android 8~15 设备 + 已授予悬浮窗权限 + 浏览器自动化进入 NEED_HUMAN（showPulse=true）→ `SecurityException: Requires VIBRATE permission` 未捕获 → 进程崩溃（必现） | ① Manifest 增加 `<uses-permission android:name="android.permission.VIBRATE" />`；② `triggerVibration()` 全体包裹 `runCatching { ... }.onFailure { Log.w(...) }` 防御 ODM ROM 二次限制 |
 | P0-Crash | platform/terminal/.../runtime/TerminalRuntimeImpl.kt:297 | `cursor = sessionManager.assembly(sessionId)!!.ringBuffer.totalCursor`（:285 已判空，:297 二次取值用 `!!`） | `write()` 内部 `inputManager.sendLine/sendRaw` 是挂起点；期间用户并发 `close()` → `assemblies.remove(id)` → 第二次 `assembly()` 返回 null → `KotlinNullPointerException` | `cursor = sessionManager.assembly(sessionId)?.ringBuffer?.totalCursor ?: wr.bytesWritten.toLong()` |
 | P0-Crash | app/.../browser/BrowserEngine.kt:634-639（修改前） | `fun respondFileChooser(uri): Boolean { val cb = pendingFileChooser ?: return false; cb.onReceiveValue(arrayOf(uri)) }` —— 工具执行线程为 `Dispatchers.IO`（ToolRegistry `flowOn(Dispatchers.IO)`），而 `onShowFileChooser` 在主线程写入 `pendingFileChooser` | Agent 调用 `BrowserFileUpload` 工具时：IO 线程读-置空-回调 WebView `ValueCallback`，违反 Chromium 主线程契约 → 线程断言 native crash 或回调丢失死锁；且与主线程写入构成数据竞争 | 改为 `suspend fun respondFileChooser(uri) = withContext(Dispatchers.Main) { ... }`，与 `onShowFileChooser` 同线程串行化 |
 | P1-内存泄漏 | terminal-emulator/.../TerminalCore.kt:46 | `private val mutations = mutableListOf<ScreenMutation>()`，每个可打印字符追加一条（:80/:93/:120/:160...）；生产路径 `drainMutations()` 全仓库无消费者 | `cat` 一个 50MB 文件 ≈ 5000 万个 ScreenMutation 对象常驻 → `OutOfMemoryError`（长会话必现） | 有界累加器 `BoundedMutationList(capacity=4096)`：超限折叠为单条 `ScreenMutation.FULL`（保守全屏重绘），内存恒定 |
@@ -87,30 +87,30 @@
 
 ```bash
 # 1. 确认崩溃前 Manifest 中无 VIBRATE 权限（修复前构建）
-adb shell dumpsys package com.apex.agent | grep -E "android.permission.VIBRATE" || echo "VIBRATE 未声明（漏洞在位）"
+adb shell dumpsys package com.arox.agent | grep -E "android.permission.VIBRATE" || echo "VIBRATE 未声明（漏洞在位）"
 
 # 2. 启动崩溃监控
 adb logcat -c
 adb logcat -e "FATAL EXCEPTION|SecurityException.*VIBRATE" -v time &
 
 # 3. 触发浏览器自动化进入人工接管（NEED_HUMAN 状态 → showPulse=true → triggerVibration）
-adb shell am start -n com.apex.agent/.MainActivity
+adb shell am start -n com.arox.agent/.MainActivity
 # 在 UI 中：浏览器 → 输入一个会弹出 <input type="file"> 的上传页（如 https://ps.uci.edu/~franklin/doc/file_upload.html）
 # 让 Agent 执行 BrowserNavigate 到该页面 → 引擎进入 WAITING_HUMAN → 浮球切 NEED_HUMAN
 
 # 4. 观察进程死亡
-adb shell ps -A | grep com.apex.agent   # 崩溃后进程消失
+adb shell ps -A | grep com.arox.agent   # 崩溃后进程消失
 ```
 
 **预期结果（修复前）**：
 ```
 FATAL EXCEPTION: main
-Process: com.apex.agent, PID: <pid>
+Process: com.arox.agent, PID: <pid>
 java.lang.SecurityException: Requires VIBRATE permission
     at android.os.Parcel.createExceptionOrNull(Parcel.java:...)
     at android.os.Vibrator.vibrate(Vibrator.java: ...)
-    at com.apex.agent.browser.CyberNeonBallManager.triggerVibration(CyberNeonBallManager.kt:213)
-    at com.apex.agent.browser.CyberNeonBallManager.applyState(CyberNeonBallManager.kt:154)
+    at com.arox.agent.browser.CyberNeonBallManager.triggerVibration(CyberNeonBallManager.kt:213)
+    at com.arox.agent.browser.CyberNeonBallManager.applyState(CyberNeonBallManager.kt:154)
 ```
 100% 必现：`onStateChanged` → `mainHandler.post { applyState(NEED_HUMAN) }` → `triggerVibration()` 在主线程抛出未捕获 SecurityException。
 

@@ -84,7 +84,7 @@ WebView 壳 APK 插件：
    顶部三处身份常量（GAME_ID / GAME_NAME / GAME_DESC）；
 3. settings.gradle.kts 加 `include(":plugins:game-<你的id>")`；
 4. **与宿主同 keystore 签名**构建 —— 宿主 PluginManager 经
-   `com.apex.agent.plugin.PLUGIN` action 发现、签名门校验后绑定，
+   `com.arox.agent.plugin.PLUGIN` action 发现、签名门校验后绑定，
    斜杠菜单出现 `game_play_<id>` 工具（启动全屏 WebView 壳）。
 
 信任边界对齐 docs/plugin-system-v2.md：HTML 插件是**数据**（REJECT /

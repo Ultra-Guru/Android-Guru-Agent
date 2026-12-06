@@ -11,12 +11,12 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.plugin.game"
+    namespace = "com.arox.agent.plugin.game"
     compileSdk = 36
 
     defaultConfig {
-        // 拷贝后改包名（如 com.apex.agent.plugin.game.mygame）—— 插件身份的一部分
-        applicationId = "com.apex.agent.plugin.game"
+        // 拷贝后改包名（如 com.arox.agent.plugin.game.mygame）—— 插件身份的一部分
+        applicationId = "com.arox.agent.plugin.game"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

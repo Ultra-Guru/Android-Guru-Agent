@@ -17,7 +17,7 @@ static std::string jniGetString(JNIEnv* env, jstring str) {
 extern "C" {
 
 // ═══════════════════════════════════════════════════════════════════════════
-// P70 读取状态数值约定 —— 与 Kotlin 侧 com.apex.agent.platform.terminal.pty.PtyJniReadStatus
+// P70 读取状态数值约定 —— 与 Kotlin 侧 com.arox.agent.platform.terminal.pty.PtyJniReadStatus
 // 一一对应，勿改数值。单一事实来源是 pty_engine.h 的 apex::PtyReadStatus 枚举
 // （nativeReadBytes 直接透传 PtyEngine::readEx 的 status 字段，此处仅用
 // apex::PTY_READ_SESSION_NOT_FOUND 作初始值，不再定义本地同名常量——
@@ -28,7 +28,7 @@ extern "C" {
 // ═══════════════════════════════════════════════════════════════════════════
 
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeCreateSession(
+Java_com_arox_agent_platform_terminal_NativePty_nativeCreateSession(
     JNIEnv* env, jobject,
     jstring shell, jstring workDir,
     jobjectArray envKeys, jobjectArray envVals,
@@ -60,7 +60,7 @@ Java_com_apex_agent_platform_terminal_NativePty_nativeCreateSession(
 // env 语义与 legacy 入口一致：C++ 侧安全默认值 + envKeys/envVals 覆盖。
 // ─────────────────────────────────────────────────────────────────────────
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeCreateSessionArgv(
+Java_com_arox_agent_platform_terminal_NativePty_nativeCreateSessionArgv(
     JNIEnv* env, jobject,
     jobjectArray argv, jstring workDir,
     jobjectArray envKeys, jobjectArray envVals,
@@ -106,7 +106,7 @@ Java_com_apex_agent_platform_terminal_NativePty_nativeCreateSessionArgv(
 // 生产路径一律走本方法：字节直传、零追加、零转换。
 // ─────────────────────────────────────────────────────────────────────────
 JNIEXPORT jboolean JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeWriteBytes(
+Java_com_arox_agent_platform_terminal_NativePty_nativeWriteBytes(
     JNIEnv* env, jobject, jint sessionId, jbyteArray data, jint offset, jint len) {
 
     if (len < 0 || offset < 0) return JNI_FALSE;
@@ -145,7 +145,7 @@ Java_com_apex_agent_platform_terminal_NativePty_nativeWriteBytes(
 //   statusOut[2] = 本次返回的字节数
 // ─────────────────────────────────────────────────────────────────────────
 JNIEXPORT jbyteArray JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeReadBytes(
+Java_com_arox_agent_platform_terminal_NativePty_nativeReadBytes(
     JNIEnv* env, jobject, jint sessionId, jint maxBytes, jintArray statusOut) {
 
     jint status[3] = {apex::PTY_READ_SESSION_NOT_FOUND, 0, 0};
@@ -173,19 +173,19 @@ Java_com_apex_agent_platform_terminal_NativePty_nativeReadBytes(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeHasData(
+Java_com_arox_agent_platform_terminal_NativePty_nativeHasData(
     JNIEnv*, jobject, jint sessionId) {
     return PtyEngine::instance().hasData(sessionId);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeWaitForData(
+Java_com_arox_agent_platform_terminal_NativePty_nativeWaitForData(
     JNIEnv*, jobject, jint sessionId, jint timeoutMs) {
     return PtyEngine::instance().waitForData(sessionId, timeoutMs);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeSendSignal(
+Java_com_arox_agent_platform_terminal_NativePty_nativeSendSignal(
     JNIEnv*, jobject, jint sessionId, jint signal) {
     return PtyEngine::instance().sendSignal(sessionId, signal);
 }
@@ -193,31 +193,31 @@ Java_com_apex_agent_platform_terminal_NativePty_nativeSendSignal(
 // T82：只向控制终端前台进程组（tcgetpgrp）发信号 —— shell 自身组不受影响。
 // 无前台作业（fg == shell pid）/ 会话不存在 → false（调用方退化到 session 级信号）。
 JNIEXPORT jboolean JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeSignalForegroundGroup(
+Java_com_arox_agent_platform_terminal_NativePty_nativeSignalForegroundGroup(
     JNIEnv*, jobject, jint sessionId, jint signal) {
     return PtyEngine::instance().signalForeground(sessionId, signal);
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeResize(
+Java_com_arox_agent_platform_terminal_NativePty_nativeResize(
     JNIEnv*, jobject, jint sessionId, jint rows, jint cols) {
     PtyEngine::instance().resize(sessionId, rows, cols);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeIsAlive(
+Java_com_arox_agent_platform_terminal_NativePty_nativeIsAlive(
     JNIEnv*, jobject, jint sessionId) {
     return PtyEngine::instance().isAlive(sessionId);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeGetPid(
+Java_com_arox_agent_platform_terminal_NativePty_nativeGetPid(
     JNIEnv*, jobject, jint sessionId) {
     return PtyEngine::instance().getPid(sessionId);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeGetExitCode(
+Java_com_arox_agent_platform_terminal_NativePty_nativeGetExitCode(
     JNIEnv*, jobject, jint sessionId) {
     return PtyEngine::instance().getExitCode(sessionId);
 }
@@ -228,32 +228,32 @@ Java_com_apex_agent_platform_terminal_NativePty_nativeGetExitCode(
 // 不再让用户对着后续每次写入的「输入失败」猜谜。
 // ─────────────────────────────────────────────────────────────────────────
 JNIEXPORT jstring JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeGetSpawnError(
+Java_com_arox_agent_platform_terminal_NativePty_nativeGetSpawnError(
     JNIEnv* env, jobject, jint sessionId) {
     std::string err = PtyEngine::instance().spawnError(sessionId);
     return env->NewStringUTF(err.c_str());
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeCloseSession(
+Java_com_arox_agent_platform_terminal_NativePty_nativeCloseSession(
     JNIEnv*, jobject, jint sessionId) {
     PtyEngine::instance().closeSession(sessionId);
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeCloseAll(
+Java_com_arox_agent_platform_terminal_NativePty_nativeCloseAll(
     JNIEnv*, jobject) {
     PtyEngine::instance().closeAll();
 }
 
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeActiveCount(
+Java_com_arox_agent_platform_terminal_NativePty_nativeActiveCount(
     JNIEnv*, jobject) {
     return PtyEngine::instance().activeCount();
 }
 
 JNIEXPORT jintArray JNICALL
-Java_com_apex_agent_platform_terminal_NativePty_nativeListSessionIds(
+Java_com_arox_agent_platform_terminal_NativePty_nativeListSessionIds(
     JNIEnv* env, jobject) {
     auto ids = PtyEngine::instance().listSessionIds();
     jintArray result = env->NewIntArray(static_cast<int>(ids.size()));

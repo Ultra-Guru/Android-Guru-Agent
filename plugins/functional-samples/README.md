@@ -20,7 +20,7 @@ plugin.json 文本**——本目录提供两个可直接导入的参考样本（
 [docs/plugin-system-v2.md](../../docs/plugin-system-v2.md)。速查：
 
 - `id`：小写点分形式（如 `functional.your-name`），不得使用
-  `com.apex.agent.` 前缀（宿主命名空间保留）；
+  `com.arox.agent.` 前缀（宿主命名空间保留）；
 - `minHostVersion`：对照宿主 `PluginContract.HOST_API_VERSION`（当前 2）；
 - 工具宏：最多 16 步，每步 `tool` 引用**宿主已注册的工具 id**，`args`
   字符串值支持 `{{input}}` / `{{input.field}}` / `{{步骤输出变量}}` 插值；

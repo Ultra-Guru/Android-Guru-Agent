@@ -47,7 +47,7 @@ Agent Core（ToolRegistry / SkillRegistry / FusionBundle / McpManager）
 
 ## 3. 核心模型（Phase 1 已落地）
 
-`core/tool-registry/src/main/kotlin/com/apex/agent/core/tools/pluginhost/`：
+`core/tool-registry/src/main/kotlin/com/arox/agent/core/tools/pluginhost/`：
 
 | 类型 | 职责 |
 |------|------|

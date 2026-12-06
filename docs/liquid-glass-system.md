@@ -54,7 +54,7 @@
 
 ## 3. 组件清单
 
-全部位于 `com.apex.agent.ui.glass`：
+全部位于 `com.arox.agent.ui.glass`：
 
 - `GlassSurface` —— 渲染核心：材质层 + 激活度动画 + 边缘光 + 高光 + 深度
 - `GlassCard` / `GlassToolCard`（状态着色）/ `GlassBadge`

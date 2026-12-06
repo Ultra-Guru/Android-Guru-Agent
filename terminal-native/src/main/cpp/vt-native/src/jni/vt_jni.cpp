@@ -1,6 +1,6 @@
 // apex-vt-jni — Android JNI bridge for the VT engine (libvt_native.so).
 //
-// Kotlin side: com.apex.agent.vtnative.NativeVtCore (terminal-native module
+// Kotlin side: com.arox.agent.vtnative.NativeVtCore (terminal-native module
 // of Android-Guru-Agent). Method names are static-bound — keep in sync.
 //
 // Design notes:
@@ -180,7 +180,7 @@ jbyteArray toJByteArray(JNIEnv* env, const std::vector<uint8_t>& v) {
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeCreate(JNIEnv* env, jclass, jint rows, jint cols,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeCreate(JNIEnv* env, jclass, jint rows, jint cols,
                                                         jint maxScrollback) {
   if (rows < 1 || cols < 1 || maxScrollback < 0) {
     env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"),
@@ -191,12 +191,12 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeCreate(JNIEnv* env, jclass, jint
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeDestroy(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeDestroy(JNIEnv*, jclass, jlong handle) {
   delete asEngine(handle);
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeFeed(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeFeed(JNIEnv* env, jclass, jlong handle,
                                                       jbyteArray bytes, jint off, jint len) {
   Engine* e = asEngine(handle);
   if (!e || !bytes || len <= 0) return;
@@ -220,18 +220,18 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeFeed(JNIEnv* env, jclass, jlong 
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeFlush(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeFlush(JNIEnv*, jclass, jlong handle) {
   if (Engine* e = asEngine(handle)) e->flush();
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeResize(JNIEnv*, jclass, jlong handle, jint rows,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeResize(JNIEnv*, jclass, jlong handle, jint rows,
                                                         jint cols) {
   if (Engine* e = asEngine(handle)) e->resize(int(rows), int(cols));
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeReset(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeReset(JNIEnv*, jclass, jlong handle) {
   if (Engine* e = asEngine(handle)) e->reset();
 }
 
@@ -239,7 +239,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeReset(JNIEnv*, jclass, jlong han
 //  applicationCursor, bracketedPaste, reverseVideo, scrollbackTotal,
 //  scrollbackBase, bellSeq(2 slots — hi/lo as longs)] → use jlongArray.
 JNIEXPORT jlongArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeHeader(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeHeader(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   const jlong v[] = {
@@ -262,7 +262,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeHeader(JNIEnv* env, jclass, jlon
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeTitle(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeTitle(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   const char* t = e->title();
@@ -270,14 +270,14 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeTitle(JNIEnv* env, jclass, jlong
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeRenderedText(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeRenderedText(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   return newStringUtf8(env, e->renderedText());
 }
 
 JNIEXPORT jobjectArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeScrollbackText(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeScrollbackText(JNIEnv* env, jclass, jlong handle,
                                                                 jint maxLines) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
@@ -285,7 +285,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeScrollbackText(JNIEnv* env, jcla
 }
 
 JNIEXPORT jintArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeVisibleCells(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeVisibleCells(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   apex::vt::FlatSnapshot snap = e->renderSnapshot(0);
@@ -308,7 +308,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeVisibleCells(JNIEnv* env, jclass
 //   [28] appKeypad      [29] modifyLevel    [30] activeLinks   [31] reserved
 // The Kotlin wrapper decodes; renderSnapshot drains the bell (Kotlin parity).
 JNIEXPORT jintArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeSnapshotCells(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeSnapshotCells(JNIEnv* env, jclass, jlong handle,
                                                                jint maxScrollbackLines) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
@@ -358,7 +358,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeSnapshotCells(JNIEnv* env, jclas
 }
 
 JNIEXPORT jintArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeDrainMutations(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeDrainMutations(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   std::vector<apex::vt::Mutation> muts = e->drainMutations();
@@ -373,13 +373,13 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeDrainMutations(JNIEnv* env, jcla
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeDrainBell(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeDrainBell(JNIEnv*, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   return e ? jlong(e->drainBell()) : 0;
 }
 
 JNIEXPORT jobjectArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeDrainClipboardRequests(JNIEnv* env, jclass,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeDrainClipboardRequests(JNIEnv* env, jclass,
                                                                         jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
@@ -387,7 +387,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeDrainClipboardRequests(JNIEnv* e
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativePollResponses(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativePollResponses(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   return toJByteArray(env, e->pollResponses());
@@ -397,14 +397,14 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativePollResponses(JNIEnv* env, jclas
 
 // Hyperlink URI table (index i ↔ FlatCell.link == i + 1).
 JNIEXPORT jobjectArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeLinks(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeLinks(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   return toStringArray(env, e->renderSnapshot(0).links);
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeLinkAt(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeLinkAt(JNIEnv* env, jclass, jlong handle,
                                                        jint screenRow, jint col) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
@@ -414,7 +414,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeLinkAt(JNIEnv* env, jclass, jlon
 
 // Search — returns the hit count; hits follow via nativeSearchHits.
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeSearch(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeSearch(JNIEnv* env, jclass, jlong handle,
                                                         jstring pattern, jboolean caseInsensitive,
                                                         jboolean wholeWord) {
   Engine* e = asEngine(handle);
@@ -427,13 +427,13 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeSearch(JNIEnv* env, jclass, jlon
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeClearSearch(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeClearSearch(JNIEnv*, jclass, jlong handle) {
   if (Engine* e = asEngine(handle)) e->clearSearch();
 }
 
 // Flat longs: per hit [startRow, startCol, endRow, endCol] (global rows).
 JNIEXPORT jlongArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeSearchHits(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeSearchHits(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   int n = e->searchHitCount();
@@ -452,77 +452,77 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeSearchHits(JNIEnv* env, jclass, 
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeSetActiveSearchHit(JNIEnv*, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeSetActiveSearchHit(JNIEnv*, jclass, jlong handle,
                                                                     jint index) {
   if (Engine* e = asEngine(handle)) e->setActiveSearchHit(int(index));
 }
 
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeActiveSearchHit(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeActiveSearchHit(JNIEnv*, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   return e ? jint(e->activeSearchHit()) : jint(-1);
 }
 
 // Theme colors (OSC 4/10/11/12 "?" responses) — host-applied palette head.
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeSetThemeColors(JNIEnv*, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeSetThemeColors(JNIEnv*, jclass, jlong handle,
                                                                jint fg, jint bg, jint cursor) {
   if (Engine* e = asEngine(handle)) e->setThemeColors(uint32_t(fg), uint32_t(bg), uint32_t(cursor));
 }
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeThemeFg(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeThemeFg(JNIEnv*, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   return e ? jint(e->themeFg()) : jint(0xFFFFFF);
 }
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeThemeBg(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeThemeBg(JNIEnv*, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   return e ? jint(e->themeBg()) : jint(0);
 }
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeThemeCursor(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeThemeCursor(JNIEnv*, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   return e ? jint(e->themeCursor()) : jint(0);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeSearchHitCount(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeSearchHitCount(JNIEnv*, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   return e ? jint(e->searchHitCount()) : jint(0);
 }
 
 // Selection (global rows — same numbering as search hits).
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeBeginSelection(JNIEnv*, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeBeginSelection(JNIEnv*, jclass, jlong handle,
                                                                jlong globalRow, jint col) {
   if (Engine* e = asEngine(handle)) e->beginSelection(globalRow, int(col));
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeExtendSelection(JNIEnv*, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeExtendSelection(JNIEnv*, jclass, jlong handle,
                                                                  jlong globalRow, jint col) {
   if (Engine* e = asEngine(handle)) e->extendSelection(globalRow, int(col));
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeClearSelection(JNIEnv*, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeClearSelection(JNIEnv*, jclass, jlong handle) {
   if (Engine* e = asEngine(handle)) e->clearSelection();
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeExpandSelectionWord(JNIEnv*, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeExpandSelectionWord(JNIEnv*, jclass, jlong handle,
                                                                      jlong globalRow, jint col) {
   if (Engine* e = asEngine(handle)) e->expandSelectionWord(globalRow, int(col));
 }
 
 JNIEXPORT void JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeExpandSelectionLine(JNIEnv*, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeExpandSelectionLine(JNIEnv*, jclass, jlong handle,
                                                                      jlong globalRow, jint col) {
   if (Engine* e = asEngine(handle)) e->expandSelectionLine(globalRow, int(col));
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeSelectionText(JNIEnv* env, jclass, jlong handle) {
+Java_com_arox_agent_vtnative_NativeVtCore_nativeSelectionText(JNIEnv* env, jclass, jlong handle) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
   return newStringUtf8(env, e->selectionText());
@@ -530,7 +530,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeSelectionText(JNIEnv* env, jclas
 
 // Session persistence.
 JNIEXPORT jbyteArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeSaveSession(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeSaveSession(JNIEnv* env, jclass, jlong handle,
                                                             jint maxScrollbackRows) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
@@ -539,7 +539,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeSaveSession(JNIEnv* env, jclass,
 
 // Returns a NEW engine handle, or 0 when the blob fails validation.
 JNIEXPORT jlong JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeRestoreSession(JNIEnv* env, jclass, jbyteArray data,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeRestoreSession(JNIEnv* env, jclass, jbyteArray data,
                                                                jint off, jint len,
                                                                jint maxScrollback) {
   if (!data || len <= 0 || maxScrollback < 0) return 0;
@@ -556,7 +556,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeRestoreSession(JNIEnv* env, jcla
 
 // Input encoding — mode-aware (DECCKM / DECKPAM / modifyOtherKeys / Kitty).
 JNIEXPORT jbyteArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodeKey(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeEncodeKey(JNIEnv* env, jclass, jlong handle,
                                                           jint key, jint mods) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
@@ -564,7 +564,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodeKey(JNIEnv* env, jclass, j
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodePaste(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeEncodePaste(JNIEnv* env, jclass, jlong handle,
                                                             jstring text) {
   Engine* e = asEngine(handle);
   if (!e || !text) return nullptr;
@@ -573,7 +573,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodePaste(JNIEnv* env, jclass,
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodeMouseEvent(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeEncodeMouseEvent(JNIEnv* env, jclass, jlong handle,
                                                                  jint type, jint button, jint mods,
                                                                  jint col, jint row) {
   Engine* e = asEngine(handle);
@@ -582,7 +582,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodeMouseEvent(JNIEnv* env, jc
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodeFocus(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeEncodeFocus(JNIEnv* env, jclass, jlong handle,
                                                             jboolean focused) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;
@@ -590,7 +590,7 @@ Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodeFocus(JNIEnv* env, jclass,
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeEncodeWheel(JNIEnv* env, jclass, jlong handle,
+Java_com_arox_agent_vtnative_NativeVtCore_nativeEncodeWheel(JNIEnv* env, jclass, jlong handle,
                                                             jint dir) {
   Engine* e = asEngine(handle);
   if (!e) return nullptr;

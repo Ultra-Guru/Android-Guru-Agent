@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.platform.privilege"
+    namespace = "com.arox.agent.platform.privilege"
     compileSdk = 36
 
     defaultConfig {

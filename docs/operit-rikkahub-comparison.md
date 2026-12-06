@@ -19,7 +19,7 @@ apex-agent 站在两者中间——**自主智能体**的执行内核已经领�
   例如 `operit: api/chat/llmprovider/ApiKeyProvider.kt` 指 `/home/z/operit/app/src/main/java/com/ai/assistance/operit/` 下的该文件。
 - operit 源码根 = `app/src/main/java/com/ai/assistance/operit/`；
   rikkahub 源码根按模块划分（`ai/src/main/java/me/rerere/ai/` 等）；
-  apex 源码根按模块划分（`core/agent-engine/src/main/kotlin/com/apex/agent/core/engine/` 等）。
+  apex 源码根按模块划分（`core/agent-engine/src/main/kotlin/com/arox/agent/core/engine/` 等）。
 - 表格中的行数均为 `wc -l` 实测值（2026-02 快照）。
 
 ---
@@ -509,7 +509,7 @@ interface KeyRoulette { fun next(keys: String, providerId: String = ""): String 
 ### apex：SharedPreferences JSON + cs-mem Room
 
 - 聊天存储全在 SharedPreferences：① 活跃会话 `SharedPrefsConversationMemory`
-  （`apex: app/src/main/kotlin/com/apex/agent/di/SharedPrefsConversationMemory.kt`，197 行，
+  （`apex: app/src/main/kotlin/com/arox/agent/di/SharedPrefsConversationMemory.kt`，197 行，
   "apex_memory" → conversation_history，后台合并写）；② 历史会话 `ChatHistoryManager`
   （"apex_chat_history" → index + msg_{id}，上限 100 会话，工具输出截 400 字，thinking 不入库，
   恢复仅取 user/agent 文本对——**工具调用配对在恢复时丢失**）。

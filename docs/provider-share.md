@@ -20,7 +20,7 @@ apex 侧四点适配（learn from 但不照抄）：
 4. **解码全程防御式**：任何形状的坏输入折叠为分型错误值，绝不向上抛
    （RikkaHub 是 require 抛异常——扫错码即 crash）。
 
-落地于纯 JVM 模块 `core/llm-adapter` 新包 `com.apex.agent.core.llm.share`
+落地于纯 JVM 模块 `core/llm-adapter` 新包 `com.arox.agent.core.llm.share`
 （2 个 main 文件 455 行 + 1 个测试文件 392 行）。**codec 不依赖 QR 库**——
 zxing 是 app 层后续接线（见 §八），本包只产出/消费单行 URI 文本。
 

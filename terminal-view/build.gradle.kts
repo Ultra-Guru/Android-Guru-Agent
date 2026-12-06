@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.terminalview"
+    namespace = "com.arox.agent.terminalview"
     compileSdk = 36
 
     defaultConfig {

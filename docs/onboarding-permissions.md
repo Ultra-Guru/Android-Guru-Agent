@@ -106,7 +106,7 @@ all 模式维持现状），并把选择注入 Agent 系统提示词的 Live Env
 ## 5. 代码结构
 
 ```
-app/src/main/kotlin/com/apex/agent/ui/screen/onboarding/
+app/src/main/kotlin/com/arox/agent/ui/screen/onboarding/
 ├── OnboardingScreen.kt            五页 Pager 编排 + OnboardingFlow.CURRENT_VERSION（520→365 行，拆分后更小）
 ├── OnboardingPermissionSteps.kt   [新] 八步模型 + 判态 + 设置页 Intent 构建（纯 Kotlin，零 Compose）
 ├── OnboardingPermissionsPage.kt   [新] 授权步骤列表页（卡片 + 进度徽标 + ON_RESUME 回填）
@@ -190,7 +190,7 @@ app/src/main/kotlin/com/apex/agent/ui/screen/onboarding/
 ### 7.4 代码结构（v3）
 
 ```
-app/src/main/kotlin/com/apex/agent/ui/screen/onboarding/
+app/src/main/kotlin/com/arox/agent/ui/screen/onboarding/
 ├── OnboardingPages.kt            [新] 页序常量 + 进度换算（纯 Kotlin，有单测）
 ├── OnboardingComponents.kt       [新] 入场动效 / 居中骨架 / 页头 / 图标容器 / 徽章
 ├── OnboardingSplashPage.kt       [新] 品牌过渡页

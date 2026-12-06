@@ -1,0 +1,1188 @@
+package com.arox.agent.core.engine
+
+import com.arox.agent.core.tools.contextpolicy.ContextPreset
+import com.arox.agent.core.tools.contextpolicy.ContextPolicyState
+import com.arox.agent.core.engine.compression.ContextCompressor
+import com.arox.agent.core.engine.kernel.executeKernelLoop
+import com.arox.agent.core.mcode.loop.KernelControl
+import com.arox.agent.core.engine.compression.CompressionReport
+import com.arox.agent.core.engine.compression.ContextOverflowDetector
+import com.arox.agent.core.engine.compression.TokenEstimator
+import com.arox.agent.core.engine.compression.TokenCalibrator
+import com.arox.agent.core.engine.compression.ToolOutputTruncator
+import com.arox.agent.core.engine.goal.GoalDecision
+import com.arox.agent.core.engine.goal.GoalModeCoordinator
+import com.arox.agent.core.engine.orchestrator.LoopDetector
+import com.arox.agent.core.engine.orchestrator.RecoveryPlanner
+import com.arox.agent.core.engine.task.DanglingToolCallRepair
+import com.arox.agent.core.engine.plan.PLAN_CONFIRMATION_TIMEOUT_MS
+import com.arox.agent.core.engine.plan.PlanDecision
+import com.arox.agent.core.engine.terminal.TerminalProactivityAdvisor
+import com.arox.agent.core.engine.thinking.ThinkingModeController
+import com.arox.agent.core.llm.*
+import com.arox.agent.core.llm.runtime.LlmRequestContext
+import com.arox.agent.core.llm.runtime.ModelRuntime
+import com.arox.agent.core.llm.runtime.ModelRuntimeException
+import com.arox.agent.core.llm.runtime.SingleClientModelRuntime
+import com.arox.agent.core.logging.AppLogger
+import com.arox.agent.core.logging.LogCategory
+import com.arox.agent.core.logging.LogLevel
+import com.arox.agent.core.tools.ToolExecutor
+import com.arox.agent.core.tools.ToolRegistry
+import com.arox.agent.core.tools.ToolStreamEvent
+import com.arox.agent.core.tools.builtin.context.SessionContextArchive
+import com.arox.agent.core.tools.catalog.ToolActivationStore
+import com.arox.agent.core.tools.catalog.ToolRequestBudget
+import com.arox.agent.core.tools.skill.SkillActivationStore
+import com.arox.agent.core.tools.skill.SkillRegistry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * Apex Agent Engine — production implementation.
+ *
+ * Execution modes (Agent 模式移除 PR 3/6 后仅剩编码工位三档):
+ * - [AgentMode.BUILD]: streaming ReAct loop (Think → Act → Observe → repeat → Done).
+ * - [AgentMode.PLAN]: Think → Plan → stream plan to UI → await user confirmation
+ *   → execute each [PlanStep] in sequence → emit a final reflection.
+ * - [AgentMode.GOAL]: BUILD loop + per-turn goal verification hook
+ *   ([GoalModeCoordinator] decides continue/stop between natural endings).
+ *
+ * All modes:
+ * - Stream every LLM response token-by-token via [AgentEvent.ResponseChunk] / [AgentEvent.ThinkingChunk].
+ * - Honor [AgentConfig.thinkingLevel] (#168 six levels incl. AUTO) via [ThinkingModeController] profiles.
+ * - Accumulate streamed tool-call argument fragments via [StreamingToolCallAccumulator].
+ */
+class ApexAgentEngine(
+    private val llmClient: LlmClient,
+    // internal —— 同包扩展（EngineToolExecution / EngineSkillPromptResolver 等）需要工具清单桥接。（EnginePromptDelegates.kt 已随 SPEC/Reflection 模式删除。）
+    internal val toolRegistry: ToolRegistry,
+    // internal —— EngineToolExecution.kt 同包扩展直调（工具执行流）。
+    internal val toolExecutor: ToolExecutor,
+    // internal —— EngineCompressionGate.kt 读取 maxContextTokens/preserveRecentTurns。
+    // @Volatile：updateConfig/patchConfig 由 UI 线程调用，引擎循环在 IO 协程读—— 引用替换的可见性与 isRunning 同一顾虑（P2-7）。AgentConfig 本身是
+    // 不可变 data class，@Volatile 保证的是「换成哪份快照」跨线程一致可见。
+    @Volatile
+    internal var config: AgentConfig = AgentConfig.STANDARD,
+    // internal —— EngineCompressionGate.kt 同包扩展直调（历史压缩触发）。
+    internal val memory: ConversationMemory? = null,
+    internal val contextCompressor: ContextCompressor? = null,
+    // #396 上下文归档：会话边界（新会话/恢复）清空；写入方为压缩装饰器。
+    internal val contextArchive: SessionContextArchive? = null,
+    internal val skillRegistry: SkillRegistry? = null,
+
+    internal val privilegeInfoProvider: PrivilegeInfoProvider? = null,
+    internal val environmentInfoProvider: EnvironmentInfoProvider? = null,
+    // internal —— EngineToolExecution.kt 同包扩展直调（隐式记忆采集）。
+    internal val memoryObserver: ExecutionMemoryObserver? = null,
+    /**
+     * 已连接服务提供者（GitHub/连接器等）：非空时系统提示词注入
+     * "## Connected Services" 段，让模型知道这些服务的工具已就绪。
+     *
+     * 根因修复：旧版模型不知道 GitHub 已连接，106 个工具里 7 个
+     * github_* 从不被选中；连接器同理。为空则省略该段（测试兼容）。
+     */
+    internal val connectedServicesProvider: ConnectedServicesProvider? = null,
+    /**
+     * T72 — 多模型运行时。非空时所有 LLM 调用按 [LlmRequestContext.role] 路由到
+     * 对应 Profile / Client，并做能力校验、降级、诊断。
+     *
+     * 为空则回退到 [SingleClientModelRuntime]（行为与 T72 之前完全等价：单一
+     * [llmClient] 处理所有请求）。这样：
+     *  1. 现有基于 [FakeLlmClient] 的单元测试无需改动即可继续通过；
+     *  2. 生产环境由 DI 注入 [com.arox.agent.core.llm.runtime.DefaultModelRuntime]，
+     *     获得完整多模型能力。
+     */
+    modelRuntime: ModelRuntime? = null,
+    /**
+     * Tool System v4 — 会话工具激活存储（ToolOpen 激活的工具进入下一轮请求）。
+     *
+     * 为空时引擎自建实例（单引擎场景等价）；DI 注入与 McpToolRegistrar /
+     * 编排器共享同一实例。任务开始时 [execute] 会 reset（激活不跨会话泄漏）。
+     */
+    internal val toolActivation: ToolActivationStore = ToolActivationStore(),
+    /**
+     * Issue #165 — 生命周期钩子派发口（SessionStart/UserPromptSubmit/Stop/
+     * PreCompact/SessionEnd）。装配层传 [HookRegistryHookRunner]；本类内部
+     * 经 [SessionHookCoordinator] 携带状态与派发（文件预算红线，插桩逻辑
+     * 内聚抽出）。null 时所有插桩点零开销，事件流语义与接入前完全一致。
+     */
+    private val hookRunner: HookRunner? = null,
+    /** #168 六档思考：AUTO 选档/迭代倍率/工具自检/自评清单全在此，引擎仅三个钩子。 */
+    // internal —— EngineCompressionGate.kt 压缩阈值解析直调。
+    internal val thinkingController: ThinkingModeController = ThinkingModeController(), // 默认值兼容旧测试
+    /**
+     * 技能会话激活存储（技能渐进披露）。非空时：系统提示词携带
+     * 「Skill Catalog」目录段，且 skillPrompts 只注入已激活技能的方法论
+     * 全文（SkillRegistry.getActivePromptInjections）；模型经 SkillActivate
+     * 工具装载。为空时回退 legacy 行为（全部启用技能全量注入），
+     * 既有单测与子代理零改动兼容。
+     */
+    internal val skillActivation: SkillActivationStore? = null,
+    /**
+     * P99：上下文治理档位读取（SettingsRepository.contextPolicyPreset 的
+     * 引擎侧通道；null/0 = 宿主默认——压缩门用 config 原值，既有行为零变化）。
+     * 每轮压缩判定前实时读取（Set 下轮生效语义）。var：CodeModule 构造后
+     * 接线赋值（val + 命名构造会挡住既有调用方）。
+     */
+    @Volatile
+    var contextPolicyPresetProvider: () -> Int? = { null },
+    /**
+     * 长任务韧性守卫：LLM 瞬时错误退避重试 / 空响应重试 / 工具瞬时重试 /
+     * 连续失败换路提示。默认启用（长任务需求）；测试可注入
+     * EngineResilienceGuard(EngineResiliencePolicy.DISABLED) 回退旧「遇错即停」行为。
+     */
+    internal val resilience: EngineResilienceGuard = EngineResilienceGuard(),
+    /**
+     * v3 GOAL 模式协调器：每轮纯文本收尾前调 [GoalModeCoordinator.onAgentTurn]
+     * 快速验收——未达标注入差距续跑，达标/轮次耗尽照常收尾。null = 无目标。
+     */
+    // internal —— EngineKernelRunner 复用其验收器（goalCoordinator.verifier → EngineGoalVerifierPort）。
+    internal val goalCoordinator: GoalModeCoordinator? = null,
+    // #395 abort 语义收口：桥接层挂起提问的收口口（AskUserChoice/权限门 gateway.ask；abort 路径
+    // 经 abortConfirmationChannels 统一收口 —— 弹窗取消卡死根因）；internal 供同包扩展直调；null 兼容旧测试。
+    internal val userQuestionGateway: UserQuestionGateway? = null
+) : AgentEngine, ConfirmationSink {
+
+    /** #165 插桩句柄（null 安全派生；开号时快照当前模式名）。 */
+    // internal —— EngineCompressionGate.kt PreCompact 插桩直调。
+    internal val sessionHooks: SessionHookCoordinator? =
+        hookRunner?.let { SessionHookCoordinator(it) { config.mode.name } }
+
+    /**
+     * 实际执行 LLM 调用的运行时。null [modelRuntime] 时回退到单 client，
+     * 保留旧行为；非空时使用多模型路由。
+     */
+    internal val runtime: ModelRuntime = modelRuntime ?: SingleClientModelRuntime(llmClient)
+
+    /**
+     * T76 — 当前执行的诊断标签（taskId/stepId → LlmRequestContext 四元 ID）。
+     *
+     * 由 TaskRuntime 在执行边界设置（N-12：观测性贯通——字段在 T72 已预留，
+     * 此前恒传 null）。引擎内部所有 LlmRequestContext 构造点经 [tagged]
+     * 包裹后携带任务/步骤关联，诊断日志可按任务聚合。
+     */
+    @Volatile
+    internal var executionTags: Pair<String?, String?>? = null
+
+    /**
+     * 本轮召回的聊天长期记忆（已格式化文本；null = 无可召回内容）。
+     * execute() 入口经 memoryObserver.recallChatMemory 填充，finally 复位；
+     * 系统提示词据此注入 "## Remembered About You" 段。
+     */
+    @Volatile
+    internal var chatMemoryNote: String? = null
+
+    /** T76 — 压缩后重注入的任务状态 system 消息（N-9，TaskRuntime 调用）。 */
+    fun injectSystemContext(content: String) {
+        conversationHistory.add(LlmMessage.System(content))
+    }
+
+    /**
+     * diag-20261011：工具执行期 System 提示的延迟队列（[deferSystemNote] /
+     * [flushPendingSystemNotes]，见 EngineToolExecution.kt 文件头）——
+     * 保证任何 System 提示永远落在完整 tool 块之后，不破坏配对。
+     */
+    internal val pendingSystemNotes: ArrayDeque<String> = ArrayDeque()
+
+    /** diag-20261011：配对类 400 自愈重试已用次数（每任务至多 1 次）。 */
+    private var pairingRepairAttempts = 0
+
+    /** 上下文溢出恢复已用次数（每任务至多 [MAX_OVERFLOW_RECOVERIES] 次；2026-12 上下文管理）。 */
+    internal var overflowRecoverAttempts = 0
+        private set
+
+    /**
+     * 估算校准器（引擎实例级，2026-12 上下文管理）：流尾真实 `prompt_tokens`
+     * 反馈启发式估算器的比例——CJK / JSON 密集会话此前被系统性低估，压缩门
+     * 「合格」而服务端 400 超窗。样本纪律与会话边界复位见 [TokenCalibrator]。
+     */
+    internal val tokenCalibrator = TokenCalibrator()
+
+    /** 上一请求的估算 prompt 规模（校准样本的分母；0 = 无可用样本）。 */
+    @Volatile
+    internal var lastPromptEstimateTokens = 0
+        private set
+
+    /** 上一请求是否可作校准样本（含图片的请求不采样——固定成本与真实计费口径差异大）。 */
+    @Volatile
+    internal var lastPromptEstimateCalibratable = false
+        private set
+
+    /**
+     * #826 — 上一轮请求固定开销（system prompt + tools 数组载荷）的 token
+     * 估算，组装点缓存（见 executeBuildLoop）；压缩门按组装态口径消费
+     *（estimateHistory + 本值）。首轮组装前为 0（首轮历史本来就小）。
+     */
+    @Volatile
+    internal var lastRequestOverheadTokens = 0
+        private set
+
+    /** T76 — TaskRuntime 设置当前任务/步骤诊断标签（null = 清理）。 */
+    fun setLlmExecutionTags(taskId: String?, stepId: String?) {
+        executionTags = taskId?.let { it to stepId }
+    }
+
+    /** 工具输出截断器（始终生效，不依赖 contextCompressor 是否注入） */
+    // internal —— EngineToolExecution.kt 同包扩展直调（输出截断）。
+    // #825：var + @Volatile —— 预算热更新（updateConfig / patchConfig 的syncTruncatorBudget）会整体换实例；旧实现冻结于构造期的
+    // maxToolOutputLength，设置页 patchConfig 热更新后截断阈值静默失效。换实例而非改字段：ToolOutputTruncator 的 head/tail 收敛（CR #D1）
+    // 全在构造期完成，中途改 maxChars 会破坏预算一致性。
+    @Volatile
+    internal var toolTruncator = ToolOutputTruncator(
+        maxChars = config.maxToolOutputLength
+    )
+        private set
+
+    /** #170 终端主动性顾问：一次性 shell 连击 / 工具链任务 / 失败连击 → 轮次级 System 建议（纯状态机，引擎仅两钩子）。 */
+    // internal —— EngineToolExecution.kt 同包扩展直调（终端主动性滑窗）。
+    internal val terminalAdvisor = TerminalProactivityAdvisor()
+
+    /**
+     * 循环检测（编排器路径同款下沉，3-C/C8）：引擎路径此前只有失败连击
+     * 统计（[resilience].onToolCallOutcome），模型反复调用同一「成功」工具
+     * 的空转检测不到。每次逻辑工具调用（内部重试收敛后）record 一次，
+     * 检出重复/振荡即注入换路提示 —— 两个类都是纯内存状态机，零外部依赖。
+     */
+    // internal —— EngineToolExecution.kt 同包扩展直调（循环检测/恢复提示）。
+    internal val loopDetector = LoopDetector()
+    internal val loopRecovery = RecoveryPlanner()
+
+    // ═══ Tool System v4 — 请求工具计划 / 名称映射 / 降级状态 ═══
+
+    /**
+     * 当前迭代的请求工具计划（provider 安全名 + 回映射）。
+     * 每轮迭代 chatStream 前重建；[executeToolCallStreaming] 用它的
+     * providerNameToId 把模型回显的工具名映射回注册表 id。
+     */
+    @Volatile
+    // internal —— EngineToolExecution.kt / EngineToolPlanner 同包扩展直调。
+    internal var currentToolPlan: ToolRequestBudget.RequestToolPlan? = null
+
+    /**
+     * P97：Prompt 段级观测管道（快照环形存储 + 可选钩子派发）——
+     * `PromptDump` / `PromptSectionList` 工具的数据源（app 层 DI 挂载，
+     * public 可见性）；无钩子注册时提示词逐字节不变。组装接线见
+     * EnginePromptAssembly.kt。
+     */
+    val promptPipeline = PromptStageRunner()
+
+    /**
+     * P99：本轮会话是否已发生压缩（ContextPolicyGet 口径；压缩门置位，
+     * 新 execute 复位——「会话内至少压过一次」语义）。
+     */
+    @Volatile
+    internal var lastContextCompressed = false
+
+    /**
+     * P99：上下文策略状态快照（ContextPolicyGet 工具数据源；引擎侧组装
+     * ——档位/窗口/估算/压缩事实全部同源，不另起计数）。
+     */
+    fun currentContextPolicyState(): ContextPolicyState {
+        val preset = contextPolicyPresetProvider()?.let { ContextPreset.from(it) }
+        return ContextPolicyState(
+            preset = preset,
+            keepLastN = preset?.keepLastN ?: config.preserveRecentTurns,
+            maxTokens = (preset?.maxTokens ?: config.maxContextTokens)
+                .coerceAtMost(config.maxContextTokens),
+            compressed = lastContextCompressed,
+            tokenEstimate = com.arox.agent.core.engine.compression.TokenEstimator
+                .estimateHistory(conversationHistory),
+            line = "deep_dive"
+        )
+    }
+
+    /**
+     * 工具请求降级等级（0=正常 / 1=纯 CORE 无强制 / 2=无工具）。
+     * Provider 以 4xx 拒绝带 tools 的请求时逐级降级重试同一轮，
+     * 保证“直接发送对话”永远有响应而非直接报错。
+     */
+    internal var toolDegradationLevel = 0
+
+    /**
+     * LLM 重试阶梯耗尽标记（本任务内）：主循环 Stop 分支置位，外层 catch
+     * 据此把最终失败折叠为极简文案（网络失败/模型调用失败）；任务开始复位。
+     */
+    @Volatile
+    private var llmRetryExhausted = false
+
+    /**
+     * 重试状态行的一短原因（与 [LlmErrorText.briefMessage] 同量级，只两个词）：
+     * 限流/超时/服务不可用/无效响应/网络错误；未知异常取类名。
+     */
+    private fun briefRetryReason(e: Throwable): String = when (e) {
+        is ModelRuntimeException.ModelRateLimited -> "限流"
+        is ModelRuntimeException.ModelTimeout -> "超时"
+        is ModelRuntimeException.ModelUnavailable -> "服务不可用"
+        is ModelRuntimeException.ModelResponseInvalid -> "无效响应"
+        is java.io.IOException -> "网络错误"
+        else -> e::class.simpleName ?: "错误"
+    }
+
+    // internal —— EngineCompressionGate.kt 传入压缩器/持久化。
+    // #809：本列表跨协程并发读写（引擎循环 append/压缩/修复 vs UI 线程clearHistory/restoreHistory、TaskRuntime 重注入）—— 改用
+    // CopyOnWriteArrayList：单操作原子 + 迭代永远基于内部快照，消除并发迭代时的 ConcurrentModificationException 与「清了一半」
+    // 的撕裂读（memory.save 持久化到的必是某一致快照）。写频远低于读（每轮工具调用数次 append），COW 写放大可忽略。复合替换
+    // （restoreHistory / repairDanglingToolCalls 的 clear+addAll）另经
+    // [historyLock] 串行化，对读者呈现为单次原子替换。
+    internal val conversationHistory: MutableList<LlmMessage> =
+        CopyOnWriteArrayList<LlmMessage>().apply {
+            memory?.load()?.let { addAll(it) }
+        }
+    internal val historyLock = Any()
+    // P2-10：isRunning 跨线程读写需 volatile（abort 在引擎循环外调用）。TODO(结构化改造): conversationHistory 的跨协程写入（contextInjector）应
+    // 收敛为显式队列（diag-20261011 已消主要并发源：compressNow 运行期拒绝）。
+    @Volatile
+    internal var isRunning = false
+
+    /**
+     * Mcode 内核运行时的控制面（§6.3）：开关开启的 run 在此登记；[abort] 经
+     * [KernelControl.cancel] 触发 N-09（至多再跑 1 个原子动作），澄清等待由
+     * 内核自行超时收场。run 结束由运行器清空。@Volatile：UI 线程 abort vs
+     * IO 协程登记的跨线程可见性（与 isRunning 同一顾虑）。
+     */
+    @Volatile
+    internal var activeKernelControl: KernelControl? = null
+
+    /**
+     * 任务内是否有任何工具动作失败（跨 [executeToolCallStreaming] 调用累计；
+     * execute 入口重置）。@Volatile：跨挂起点与诊断线程读写可见性。
+     */
+    @Volatile
+    internal var anyActionFailed = false
+
+    /**
+     * Channel for the UI to deliver plan-confirmation decisions back to the engine
+     * while [executePlanMode] is suspended on `awaitPlanConfirmationDecision`.
+     *
+     * #169：Boolean → [PlanDecision]（可携带步骤勾选/重排）。internal 供
+     * plan/PlanExecutionSupport.kt 扩展注册与清理（同模块拆分模式）。
+     * Reset to a fresh [CompletableDeferred] every time a new plan is awaiting confirmation.
+     * @Volatile（#214 同型）：引擎协程写、UI/测试线程读，跨挂起点可见性依赖此标记。
+     */
+    @Volatile
+    internal var planConfirmationDeferred: CompletableDeferred<PlanDecision>? = null
+
+    /**
+     * Channel for the UI to deliver user-input answers back to the engine
+     * while [executeBuildLoop] is suspended on awaitUserInput
+     * （ConfirmationChannels.kt 扩展）。
+     *
+     * #214：@Volatile —— [submitUserInputIfAwaiting] 在 VM 主线程读、
+     * 引擎协程写，投递回执（超时后迟到提交必须拿到 false）依赖可见性。
+     * #340：internal——同包 ConfirmationChannels.kt 扩展的注册/清理同锁。
+     */
+    @Volatile
+    internal var userInputDeferred: CompletableDeferred<String>? = null
+
+    /**
+     * #340：确认通道两件套（userInput/plan）的注册/中止互斥锁。
+     *
+     * 旧 abort() 的“complete-then-null”两步与注册方（await* 的 deferred 赋值）
+     * 之间无 happens-before——abort 恰在两步之间执行时，引擎新注册的
+     * deferred 会被 null 覆盖，UI 后续提交全部落空，引擎挂满 5 分钟超时
+     * （用户看到的就是「chat 卡死」）。注册与 abort 全部收进同一把锁，
+     * 窗口结构性消除；锁内无挂起点（complete/赋值均同步），不阻塞调度。
+     * internal：plan 扩展的注册/清理与 abort 同锁。
+     */
+    internal val confirmationLock = Any()
+
+    fun updateConfig(newConfig: AgentConfig) {
+        val old = config
+        config = newConfig
+        syncCompressorWindow(old, newConfig)
+        syncTruncatorBudget(old, newConfig)
+    }
+
+    /**
+     * Issue #164 —— 全局规则（设置页编辑；经 EnginePrompts 的
+     * "## Global Rules" 段直注。coding 实例不设值——它走 RulesProvider 通道，
+     * 两通道互斥防双注）。
+     */
+    @Volatile
+    internal var globalRulesText: String = ""
+
+    /** 更新全局规则（VM 监听设置流调用；下轮 buildSystemPrompt 生效）。 */
+    fun updateGlobalRules(rules: String) { globalRulesText = rules }
+
+    /** 当前生效的 [AgentConfig]（供 UI 层做 read-modify-write）。 */
+    fun currentConfig(): AgentConfig = config
+
+    /** #168 — 最近一次 AUTO 档选档决策（"LEVEL: 理由"；VM 于 IterationStart 后拉取展示）。 */
+    fun currentThinkingDecision(): String? = thinkingController.lastDecision?.let { "${it.level.name}: ${it.reason}" }
+
+    /**
+     * 读-改-写式更新配置：保留未触及字段，避免 [updateConfig] 全量替换时
+     * 把 maxIterations / maxContextTokens / temperature 等字段重置回默认值。
+     */
+    // perf P0-2:发送路径 prepareForTask 已迁 IO 调度器(线程归属由调用方决定),与主线程设置变更路径的 patchConfig 可能跨线程并发 —— 读-改-写
+    // 统一互斥(丢更新防线),单写者调用点零竞争代价。
+    @Synchronized
+    fun patchConfig(transform: (AgentConfig) -> AgentConfig) {
+        val old = config
+        config = transform(config)
+        syncCompressorWindow(old, config)
+        syncTruncatorBudget(old, config)
+    }
+
+    /**
+     * Issue #222 — 上下文窗口变更同步到压缩器：HybridCompressor 分层收敛的
+     * 停止阈值必须与引擎压缩门（EngineCompressionGate 读 config.maxContextTokens）
+     * 同源，否则模型切换后小窗口压缩不到底、大窗口过早丢上下文。
+     */
+    private fun syncCompressorWindow(old: AgentConfig, new: AgentConfig) {
+        if (old.maxContextTokens != new.maxContextTokens) {
+            contextCompressor?.updateContextWindow(new.maxContextTokens)
+        }
+    }
+
+    /**
+     * #825 — 工具输出截断预算热更新：maxToolOutputLength 变更时整体换
+     * [toolTruncator] 实例（head/tail 收敛在构造期完成，不可中途改字段）。
+     * 旧实现冻结于构造期配置 —— 设置页 patchConfig 热更新后截断阈值静默
+     * 失效，深潜任务回灌的输出预算与设置页显示值脱节。
+     */
+    private fun syncTruncatorBudget(old: AgentConfig, new: AgentConfig) {
+        if (old.maxToolOutputLength != new.maxToolOutputLength) {
+            toolTruncator = ToolOutputTruncator(maxChars = new.maxToolOutputLength)
+        }
+    }
+
+    /** 清空历史与持久化记忆（开新会话）。#165：SessionEnd 经派发；归档一并清空。 */
+    fun clearHistory() {
+        sessionHooks?.onSessionEnd()
+        conversationHistory.clear()
+        memory?.clear()
+        contextArchive?.clear()
+        // 圆环口径修复（2026-11）：旧会话的 lastRealUsage 会泄漏到新会话 ——清史后圆环仍显上一会话的 token 占用（首个 usage 帧到达前全部失真）。
+        usageTracker.reset()
+        // 估算校准随会话边界复位（新会话可能换了模型，旧比例不作数）
+        tokenCalibrator.reset()
+    }
+
+    /** 恢复会话：内存历史与持久化记忆同步替换；归档随会话边界重置。 */
+    fun restoreHistory(messages: List<LlmMessage>) {
+        // #809：clear+addAll 复合替换经 historyLock 串行化（历史本体为 COW
+        // 列表，单操作已原子；此处保证并发的引擎 append 与本替换不交错，读者看到的要么是完整旧史、要么是完整新史）。
+        synchronized(historyLock) {
+            conversationHistory.clear()
+            conversationHistory.addAll(messages)
+        }
+        memory?.save(messages)
+        contextArchive?.clear()
+        // 同 clearHistory：陈旧 usage 必须随会话边界失效（回退估算器口径）。
+        usageTracker.reset()
+        tokenCalibrator.reset()
+    }
+
+    /** 当前持久化的消息条数（UI 显示历史深度）。 */
+    fun historyCount(): Int = memory?.count() ?: conversationHistory.size
+
+    // ═══ 真实用量统计（用户反馈「已用 token 像假的、用完还是 0」）═══
+    //
+    // 根因修复的完整背景与状态逻辑内聚于 [EngineUsageTracker]
+    // （EngineUsageTracking.kt，God-file 预算拆分）：请求体带
+    // stream_options.include_usage（客户端层），流尾统计帧解析进
+    // LlmStreamChunk.usage，每轮结束发射 [AgentEvent.UsageUpdated]，
+    // 仪表盘显示服务端返回的真实 token 数。
+    // internal —— EngineCompressionGate.kt 压缩后失效陈旧真实值（圆环口径）。
+    internal val usageTracker = EngineUsageTracker { conversationHistory }
+
+    /** 当前上下文 token 数（UI 仪表盘）：优先真实 usage，回退启发式估算。 */
+    fun currentTokenCount(): Int = usageTracker.currentContextTokens()
+
+    /** 会话累计消耗的真实 token（多轮累加；0 = 尚无统计）。 */
+    fun sessionTotalTokens(): Long = usageTracker.sessionTotalTokens()
+
+    /** 上下文 token 上限（占用百分比的分母）。 */
+    fun maxContextTokens(): Int = config.maxContextTokens
+
+    /** 累加一轮真实 usage 并发射仪表盘事件（无统计时零开销；主循环用）。 */
+    internal suspend fun recordAndEmitUsage(u: Usage?, emit: suspend (AgentEvent) -> Unit) {
+        calibrateEstimatorFromUsage(u)
+        usageTracker.accumulate(u)?.let { emit(it) }
+    }
+
+    /**
+     * 2026-12 上下文管理：流尾真实 prompt_tokens 反馈估算器（样本纪律见
+     * [TokenCalibrator]——小请求 / 口径异常的样本自行拒收）。估算值取本请求
+     * 组装点的 [lastPromptEstimateTokens]（历史视图 + system + tools 载荷）。
+     */
+    private fun calibrateEstimatorFromUsage(u: Usage?) {
+        val estimated = lastPromptEstimateTokens
+        if (u == null || estimated <= 0 || !lastPromptEstimateCalibratable || u.promptTokens <= 0) return
+        tokenCalibrator.calibrate(estimated, u.promptTokens)?.let { scale ->
+            AppLogger.instance.debug(
+                LogCategory.ENGINE, "ApexAgentEngine",
+                "token estimator calibrated: scale=" + "%.2f".format(scale) +
+                    " (estimated=$estimated, actual=${u.promptTokens}, samples=${tokenCalibrator.samples})"
+            )
+        }
+    }
+
+    /**
+     * 只记账不发射：规划/反思等**非会话上下文**请求（prompt 是计划提示词而
+     * 非对话历史）的 usage 只进会话累计，不发射 [AgentEvent.UsageUpdated] ——
+     * 否则上下文圆环分子被计划请求的 totalTokens 污染（纯 PLAN 轮结束后
+     * 圆环骤降，与真实上下文无关）。
+     */
+    internal fun trackUsageSilently(u: Usage?) {
+        usageTracker.accumulate(u)
+    }
+
+    /**
+     * 主动压缩上下文（UI 仪表盘按钮触发）：与自动压缩共用 [ContextCompressor]，
+     * 不依赖 execute 流的 emit，直接返回 [CompressionReport] 供 ViewModel 呈现。
+     * 手动压缩不受 [AgentConfig.compressionThreshold] 限制。compressor 未注入 → null。
+     */
+    suspend fun compressNow(): CompressionReport? {
+        val compressor = contextCompressor ?: return null
+        // diag-20261011：任务运行中禁止手动压缩 —— 压缩器原地改写共享conversationHistory，与引擎循环的 append 并发交错会撕裂
+        // tool_calls 配对（同样的 400 根因，chaos-audit D-05）。改为拒绝。
+        if (isRunning) {
+            AppLogger.instance.warn(
+                LogCategory.ENGINE, "ApexAgentEngine",
+                "compressNow skipped: task running (concurrent history rewrite breaks tool pairing)"
+            )
+            return null
+        }
+        // 2026-12：预算口径同步（校准比例 / 输出预留）——手动压缩与自动门同源。
+        compressor.updateBudget(config.reserveOutputTokens.coerceAtLeast(0), tokenCalibrator.scale)
+        // #165：PreCompact——手动压缩（压缩器动历史前）。
+        sessionHooks?.onPreCompact()
+        val report = runCatching {
+            compressor.compress(
+                history = conversationHistory,
+                preserveRecent = config.preserveRecentTurns
+            )
+        }.getOrNull() ?: return null
+
+        // 同步到持久化记忆（如果存在）
+        memory?.save(conversationHistory)
+        return report
+    }
+
+    /** 把消息加入内存历史，同时持久化到记忆（如果存在）。 */
+    internal fun addMessage(message: LlmMessage) {
+        conversationHistory.add(message)
+        memory?.append(message)
+    }
+
+    /**
+     * Called from the UI (e.g. `ChatViewModel.confirmPlan`) to resume the suspended
+     * plan-mode execution. No-op if no plan is currently awaiting confirmation.
+     * Exposed to the orchestrator via the [ConfirmationSink] interface.
+     *
+     * #340：Boolean 回执 —— true = 已送达挂起等待；false = 无挂起等待或已被
+     * abort/超时收场，调用方（VM）据此给出「未送达」提示（#214 同型）。
+     * complete 与读取同收 [confirmationLock]，与注册/abort 互斥（窗口②同源）。
+     */
+    override fun submitPlanConfirmation(confirmed: Boolean): Boolean =
+        synchronized(confirmationLock) {
+            planConfirmationDeferred?.complete(PlanDecision.legacy(confirmed)) ?: false
+        }
+
+    /** #169：带步骤勾选/重排的确认重载（UI 人控透传，语义见 [PlanDecision]）。 */
+    fun submitPlanConfirmation(confirmed: Boolean, enabledSteps: List<Int>?, order: List<Int>?): Boolean =
+        synchronized(confirmationLock) {
+            planConfirmationDeferred?.complete(PlanDecision(confirmed, enabledSteps, order)) ?: false
+        }
+
+    /**
+     * 兼容旧接口：纯文本输入委托给多模态入口。
+     */
+    override fun execute(input: String): Flow<AgentEvent> = execute(UserInput.text(input))
+
+    /** 多模态入口：images 注入 User 消息（Vision 真看图）；内存历史保留
+     * base64、持久化只存文本副本；files 拼路径上下文（工具可读取）。 */
+    override fun execute(input: UserInput): Flow<AgentEvent> = flow {
+        isRunning = true
+        anyActionFailed = false
+        // P99：新会话压缩事实复位（ContextPolicyGet 的「会话内已压缩」口径）。
+        lastContextCompressed = false
+        // v4：新任务开始 —— 会话激活的工具不跨任务泄漏；降级状态复位。
+        toolActivation.reset()
+        toolDegradationLevel = 0
+        pairingRepairAttempts = 0
+        overflowRecoverAttempts = 0
+        // 校准样本分子复位：内核路径 / 上一请求的估算不得冒充本任务的样本
+        lastPromptEstimateTokens = 0
+        lastPromptEstimateCalibratable = false
+        pendingSystemNotes.clear()
+        // 长任务韧性：新任务重置重试/换路/熔断预算（冷却期不跨任务）。
+        resilience.resetForTask()
+        // 重试耗尽标记同步复位（上一任务的极简文案口径不泄漏到本任务）。
+        llmRetryExhausted = false
+        runCatching { toolExecutor.resetBreakers() }
+        // 循环检测：新任务清空检测窗口与恢复预算。
+        loopDetector.reset()
+        loopRecovery.reset()
+        // #165：SessionStart 开号 + UserPromptSubmit。
+        sessionHooks?.onSessionBeginIfNeeded()
+        sessionHooks?.onUserPrompt(input.text)
+        val startTime = System.currentTimeMillis()
+        var totalToolCalls = 0
+        var totalIterations = 0
+        var taskHadFailure = false
+        // 本轮历史起点（记忆沉淀用）：finally 里从该下标之后找最终助手回复；异常路径下未进入 try 体则为 -1（跳过沉淀）。
+        var turnHistoryStart = -1
+
+        try {
+            // 隐式记忆采集：观察者异常包防线，防 isRunning 卡死。
+            try {
+                memoryObserver?.onTaskStart(input.text, null)
+            } catch (e: Throwable) {
+                AppLogger.instance.warn(
+                    LogCategory.ENGINE, "ApexAgentEngine",
+                    "memoryObserver.onTaskStart threw: ${e.message}"
+                )
+            }
+
+            // ═══ 日志会话分段（日志增强接线）═══打通 AppLogger.beginSession/endSession 的「死代码」：每个 Agent
+            // 回合 = 一个会话段（label 带用户任务摘要），日志查看器的「会话段」
+            // 下拉从此有内容，支持按单次任务浏览/导出全过程。begin 放在回合尽头（finally 尾 endSession），覆盖思考/规划/工具调用/压缩/错误
+            // 全部事件流；endSession 若无活跃会话则安全 no-op。
+            runCatching {
+                AppLogger.instance.beginSession("任务: ${input.text.trim().take(48)}")
+            }
+
+            // ═══ 聊天记忆召回（发送前、历史追加前）═══
+            // 聊天长期记忆召回：失败折叠为 null（记忆子系统异常绝不阻断主对话）。
+            chatMemoryNote = try {
+                memoryObserver?.recallChatMemory(input.text)?.takeIf { it.isNotBlank() }
+            } catch (e: Throwable) {
+                AppLogger.instance.warn(
+                    LogCategory.ENGINE, "ApexAgentEngine",
+                    "recallChatMemory threw (ignored): ${e.message}"
+                )
+                null
+            }
+            // 本轮起点（记忆沉淀用）：finally 里从该下标之后找最终助手回复。
+            turnHistoryStart = conversationHistory.size
+
+            val userText = buildUserText(input)
+            val userMessage = LlmMessage.User(content = userText, images = input.images)
+
+            // 内存历史保留完整图片；持久化只存文本副本（防存储爆炸）。
+            conversationHistory.add(userMessage)
+            memory?.append(
+                userMessage.copy(
+                    images = emptyList(),
+                    content = if (input.images.isEmpty()) userMessage.content
+                    else userMessage.content + "\n[图片已附加，持久化记忆中不保存 base64]"
+                )
+            )
+
+            when {
+                // ═══ Mcode 内核循环（Spec 2.2 修订 §6.3；K8 迁移开关）═══
+                // kernelLoopEnabled=true：分流到 SgcKernel（端口由 EngineKernelHost 装配，
+                // 事件经 KernelEventMapper 回到本流）；false = 下方既有路径字节不变。
+                config.kernelLoopEnabled -> {
+                    val kernelSteps = executeKernelLoop(input) { event ->
+                        if (event is AgentEvent.ToolCallComplete) totalToolCalls++
+                        AppLogger.instance.logEvent(event)
+                        emit(event)
+                    }
+                    totalIterations = maxOf(totalIterations, kernelSteps)
+                }
+
+                else -> when (config.mode) {
+                // Agent 模式移除（PR 3/6）：档位收敛为编码工位三档
+                // BUILD / GOAL —— ReAct 主循环；PLAN —— 规划确认后逐步骤执行。
+                AgentMode.BUILD, AgentMode.GOAL -> {
+                    // v4 Goal 阶段状态机：GOAL run 启动 → 协调器置 EXECUTING
+                    //（迟到调用零行为，终态不回退；见 GoalModeCoordinator.markExecuting）。
+                    if (config.mode == AgentMode.GOAL) goalCoordinator?.markExecuting()
+                    val iter = executeBuildLoop { event ->
+                        if (event is AgentEvent.ToolCallComplete) totalToolCalls++
+                        if (event is AgentEvent.IterationStart) totalIterations =
+                            maxOf(totalIterations, event.iteration)
+                        AppLogger.instance.logEvent(event)
+                        emit(event)
+                    }
+                    totalIterations = maxOf(totalIterations, iter)
+                }
+                AgentMode.PLAN -> {
+                    val planIterations = executePlanMode(userText) { event ->
+                        if (event is AgentEvent.ToolCallComplete) totalToolCalls++
+                        if (event is AgentEvent.IterationStart) totalIterations =
+                            maxOf(totalIterations, event.iteration)
+                        AppLogger.instance.logEvent(event)
+                        emit(event)
+                    }
+                    totalIterations = maxOf(totalIterations, planIterations)
+                }
+                }
+            }
+
+            // #165：Stop——本回合正常完成（错误/中止不触发）。
+            sessionHooks?.onTurnCompleted()
+        } catch (e: TimeoutCancellationException) {
+            // P2-4/A-3：TCE 先于父类 catch；协程不活跃（外层超时穿透）必须重抛，
+            // 仅自身活跃才折叠为 Error（避免吞外层取消）。
+            if (!currentCoroutineContext().isActive) {
+                AppLogger.instance.warn(LogCategory.ENGINE, "ApexAgentEngine", "外层超时取消穿透引擎，重抛 TCE")
+                throw e
+            }
+            AppLogger.instance.error(LogCategory.ENGINE, "ApexAgentEngine", "计划确认超时: ${PLAN_CONFIRMATION_TIMEOUT_MS / 1000}s")
+            // #216：引擎自身产生的用户可见错误文案统一中文（技术细节留在 AppLogger）。
+            emit(AgentEvent.Error("计划确认超时（${PLAN_CONFIRMATION_TIMEOUT_MS / 1000}s 无响应），任务已中止", recoverable = false))
+        } catch (e: CancellationException) {
+            AppLogger.instance.warn(LogCategory.ENGINE, "ApexAgentEngine", "任务被中止 (CancellationException)")
+            emit(AgentEvent.Aborted)
+        } catch (e: ModelRuntimeException) {
+            // T72 §十四：可降级类（限流/超时/不可用/鉴权）标记 recoverable，
+            // 配置/能力类不可恢复；#213 细节只进日志，用户文案中文映射。
+            val fatal = !e.isFallbackEligible && e !is ModelRuntimeException.ModelFallbackExhausted
+            AppLogger.instance.error(
+                LogCategory.LLM, "ApexAgentEngine",
+                "模型运行时错误 [${e::class.simpleName}]: ${e.message}"
+            )
+            taskHadFailure = true
+            // 重试阶梯耗尽（用户规格 2026-11）：最终失败不抛原始错误 ——
+            // 极简文案（网络失败/模型调用失败）收口，细节留日志。
+            emit(
+                AgentEvent.Error(
+                    if (llmRetryExhausted) LlmErrorText.briefMessage(e)
+                    else LlmErrorText.userMessage(e),
+                    recoverable = !fatal
+                )
+            )
+        } catch (e: Exception) {
+            // #213：原始 message 落日志，用户气泡中文指引；recoverable=true
+            //（未识别异常往往是一次性抖动，可手动重试；自动重试交给韧性守卫）。
+            AppLogger.instance.error(LogCategory.ENGINE, "ApexAgentEngine", "运行异常: ${e.message}", e)
+            taskHadFailure = true
+            emit(
+                AgentEvent.Error(
+                    if (llmRetryExhausted) LlmErrorText.briefMessage(e)
+                    else LlmErrorText.userMessage(e),
+                    recoverable = true
+                )
+            )
+        } finally {
+            isRunning = false
+            // 隐式记忆采集：finally 保证无论成败都关闭会话；观察者异常兜底不阻断 Complete。
+            try {
+                memoryObserver?.onTaskFinish(success = !taskHadFailure && !anyActionFailed)
+            } catch (e: Throwable) {
+                AppLogger.instance.warn(
+                    LogCategory.ENGINE, "ApexAgentEngine",
+                    "memoryObserver.onTaskFinish threw: ${e.message}"
+                )
+            }
+            // 聊天记忆自动沉淀：取本轮起点后最后一条有正文的 Assistant（异常兜底）。
+            try {
+                val finalAssistantText = if (turnHistoryStart >= 0) {
+                    conversationHistory.drop(turnHistoryStart)
+                        .filterIsInstance<LlmMessage.Assistant>()
+                        .lastOrNull { it.content.isNotBlank() }?.content
+                } else null
+                if (finalAssistantText != null) {
+                    memoryObserver?.onConversationTurn(input.text, finalAssistantText)
+                }
+            } catch (e: Throwable) {
+                AppLogger.instance.warn(
+                    LogCategory.ENGINE, "ApexAgentEngine",
+                    "memoryObserver.onConversationTurn threw: ${e.message}"
+                )
+            }
+            // 复位轮次级注入态（防止下一轮携带上一轮的记忆快照）。
+            chatMemoryNote = null
+            // Cancel any dangling plan-confirmation deferred so it doesn't leak.
+            planConfirmationDeferred?.complete(PlanDecision.legacy(false))
+            planConfirmationDeferred = null
+            emit(
+                AgentEvent.Complete(
+                    summary = "",
+                    totalIterations = totalIterations,
+                    totalToolCalls = totalToolCalls,
+                    totalDurationMs = System.currentTimeMillis() - startTime
+                )
+            )
+            // 会话段收口（与回合开头的 beginSession 成对；含 finally 补发的
+            // Complete 留痕，但收口本身在最后 —— 收口后不再有本回合日志）。
+            runCatching { AppLogger.instance.endSession() }
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════PLAN mode —— executePlanMode 已迁
+    // EnginePlanFlow.kt（God-file 预算拆分，同包扩展直调 —— 与 EngineAskUserFlow / EngineToolExecution 同一模式）。
+    // ═════════════════════════════════════════════════════════
+
+    // awaitPlanConfirmation 已迁至 plan/PlanExecutionSupport.kt（#169：Boolean → PlanDecision）。
+    // （Agent 模式移除 PR 3/6：SPEC 模式整域（executeSpecMode / awaitSpecConfirmation /
+    // EngineSpecFlow.kt）已删。）
+
+    // ═══════════════════════════════════════════════════════
+    // BUILD mode (ReAct loop)
+    // ═══════════════════════════════════════════════════════
+
+    internal suspend fun executeBuildLoop(emit: suspend (AgentEvent) -> Unit): Int {
+        var iteration = 0
+        // P0 修复（承诺未执行催促）：每任务至多催促一次（防无限循环）
+        var promiseNudged = false
+
+        while (isRunning && iteration < thinkingController.effectiveMaxIterations(config.maxIterations)) {
+            iteration++
+            // #168：解析本轮生效思考档位（AUTO → 复杂度选档；工具计数由控制器自持）。
+            thinkingController.onIterationStart(config, iteration, userText = lastUserPromptText(conversationHistory))
+            // diag-20261011：冲刷上一批延迟 System 提示（位置安全点：完整 tool 块之后）。
+            flushPendingSystemNotes()
+            // #170：终端主动性 —— 轮次级建议注入（会话流切换/Ubuntu 预备/失败恢复）。
+            terminalAdvisor.onIterationStart(lastUserPromptText(conversationHistory) ?: "")
+                ?.let { addMessage(LlmMessage.System(it.systemNote)) }
+            // 每轮迭代重新触发 ThinkingStart（第 2..N 轮 UI 指示器刷新）。
+            var thinkingEmittedForIteration = false
+            emit(AgentEvent.IterationStart(iteration))
+
+            // P7: 每轮迭代前检查是否需要压缩
+            maybeCompressContext(emit)
+
+            if (thinkingController.effectiveLevel(config) != ThinkingLevel.NONE && !thinkingEmittedForIteration) {
+                emit(AgentEvent.ThinkingStart(iteration, thinkingController.effectiveLevel(config)))
+                thinkingEmittedForIteration = true
+            }
+
+            // 隐式记忆旁路：LLM 推理前尝试"肌肉记忆"FSM 宏执行，命中则跳过
+            // 本轮 LLM；不匹配/失败照常走 LLM。
+            when (val bypass = memoryObserver?.tryBypass()) {
+                is BypassOutcome.Executed -> {
+                    val bypassNote =
+                        "⚡ 肌肉记忆旁路执行完成（${bypass.actionCount} 步，已跳过 LLM 推理）。"
+                    emit(AgentEvent.ResponseChunk(bypassNote))
+                    // #820：chunk 流必有 Complete —— 否则 UI 气泡永久流式，
+                    // 下一轮首个 ResponseChunk 会把两轮文本粘连成一条消息。
+                    emit(AgentEvent.ResponseComplete(bypassNote))
+                    continue
+                }
+                is BypassOutcome.Failed -> {
+                    // 旁路执行偏离/异常，回退到 LLM 接管（日志已由 BypassEngine 记录）。
+                    AppLogger.instance.warn(
+                        LogCategory.ENGINE, "ApexAgentEngine",
+                        "Bypass failed, falling back to LLM: ${bypass.reason}"
+                    )
+                }
+                else -> { /* NotAttempted / NotMatched → 照常走 LLM */ }
+            }
+
+            // ═══ Tool System v4：先建工具计划，再建消息 ═══
+            // 计划决定请求 tools 数组与 system prompt 工具清单（同一份plan.visibleRegistryIds）——两侧永远一致；已连接服务的工具 id
+            // 并入计划（P0：否则宣称可用而 tools 数组里没有，provider 拒绝）。
+            val plan = EngineToolPlanner.buildToolPlan(
+                config, toolRegistry, toolActivation, toolDegradationLevel,
+                serviceToolIds = connectedServicesProvider?.connectedToolIds() ?: emptySet()
+            )
+            currentToolPlan = plan
+            EnginePlanDiagnostics.reportDropped(plan)
+
+            val messages = buildMessages()
+            // #826：组装态计量 —— 本轮请求固定开销（system prompt + tools数组）缓存给压缩门（下一轮判定用），避免门内重复整段估算。
+            lastRequestOverheadTokens =
+                estimateRequestOverhead(messages, plan.tools, tokenCalibrator.scale)
+            // 2026-12 上下文管理：本请求的估算 prompt 规模 = 校准样本的分母
+            lastPromptEstimateTokens = estimatePromptTokens(messages, plan.tools, tokenCalibrator.scale)
+            lastPromptEstimateCalibratable = !messagesContainImages(messages)
+            // P97：AFTER_SEND fire-and-forget（无钩子零开销，不阻塞回包）
+            promptPipeline.dispatchAfterSend()
+
+            val contentBuilder = StringBuilder()
+            val reasoningBuilder = StringBuilder()
+            // 累加器键策略：并行工具调用首片段携带 id+index，后续只带 index ——
+            // 以 index 优先的复合键防同调用撕裂（详见循环内注释）。
+            val toolCallsAccumulator = mutableMapOf<String, StreamingToolCallAccumulator>()
+
+            // T72：含图片时路由到 VISION 角色（不满足降级 PRIMARY；全链无视觉
+            // 抛 ModelCapabilityMismatch 而非静默丢图）。
+            val reactContext = if (messagesContainImages(messages)) {
+                tagged(LlmRequestContext.vision("react_loop"))
+            } else {
+                tagged(LlmRequestContext.primary("react_loop"))
+            }
+
+            // v4：强制函数调用 → tool_choice=required / 具体函数；降级后不再强制。
+            val forcedChoice = EngineToolPlanner.forcedToolChoiceSpec(
+                config.forcedToolIds, plan, toolDegradationLevel
+            )
+
+            try {
+                runtime.chatStream(
+                    context = reactContext,
+                    messages = messages,
+                    tools = plan.tools,
+                    temperature = -1f,
+                    maxTokens = -1,
+                    toolChoice = forcedChoice
+                ).collect { chunk ->
+                chunk.content?.let {
+                    contentBuilder.append(it)
+                    emit(AgentEvent.ResponseChunk(it))
+                }
+                // 真实用量统计帧（流尾帧）：记录 + 发射 UsageUpdated。
+                recordAndEmitUsage(chunk.usage, emit)
+                // SPE-08 P1-1：流式回合诊断快照（流尾一帧）→ 诊断页消费。
+                chunk.diagnostics?.let { emit(AgentEvent.StreamTurnStats(it)) }
+                // 多模态输出：模型生成的图片/视频转 markdown 注入回复流
+                //（复用 ResponseChunk 管线直达 UI）。
+                MediaMarkdown.from(chunk.images, chunk.videos)?.let { mediaMd ->
+                    contentBuilder.append(mediaMd)
+                    emit(AgentEvent.ResponseChunk(mediaMd))
+                }
+                // 原生思考内容（DeepSeek-R1 / Qwen3-thinking / OpenAI o-series 等）：透传为 ThinkingChunk，让 UI 显示思维链。
+                // 空串帧过滤（2026-10 用户反馈）：网关对不思考模型也发 reasoning_content:""，
+                // 空串进管道会建出永不收尾的空思考卡 —— 不进。
+                chunk.reasoningContent?.takeIf { it.isNotEmpty() }?.let {
+                    reasoningBuilder.append(it)
+                    emit(AgentEvent.ThinkingChunk(it))
+                }
+                for (tc in chunk.toolCalls) {
+                    // 并行工具调用分片键：index 优先（全分片稳定；id 只在首片），
+                    // 防同调用撕裂；index<0 回退 id。
+                    val key = if (tc.index >= 0) "_idx_${tc.index}" else tc.id
+                    if (key.isBlank()) continue  // 既无 id 又无 index 的畸形片段，跳过
+                    val acc = toolCallsAccumulator.getOrPut(key) {
+                        StreamingToolCallAccumulator(tc.id.ifBlank { key }, tc.name)
+                    }
+                    appendFragmentAndEmitDelta(acc, tc, emit)
+                }
+            }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // ═══ 上下文溢出恢复（2026-12）═══服务端报「超窗」（OpenAI 兼容端点上是普通 400）
+                // 不再直接报废任务：压缩 + 紧急裁剪后原地重试本轮（每任务至多 MAX_OVERFLOW_RECOVERIES
+                // 次）。必须先于配对自愈 / 工具降级判定——超窗报错体常含「tokens in the tools /
+                // functions」字样，降级重发只是把同一个超窗请求体再发一遍。
+                if (overflowRecoverAttempts < MAX_OVERFLOW_RECOVERIES && ContextOverflowDetector.isOverflow(e)) {
+                    overflowRecoverAttempts++
+                    if (recoverFromContextOverflow(emit)) {
+                        iteration--
+                        continue
+                    }
+                }
+                // ═══ diag-20261011：配对类 400 自愈（每任务至多一次）═══历史里存在修复器来不及归位的配对破坏（遗留会话/极端 provider
+                // 分片）时，就地归一化后重试本轮，而不是直接报废任务。
+                if (pairingRepairAttempts < 1 && EngineToolPlanner.isDanglingPairRejection(e)) {
+                    pairingRepairAttempts++
+                    if (repairDanglingToolCalls()) {
+                        AppLogger.instance.warn(
+                            LogCategory.ENGINE, "ApexAgentEngine",
+                            "pairing-400 self-healed by history normalization; retrying iteration $iteration"
+                        )
+                        iteration--
+                        continue
+                    }
+                }
+                // ═══ Tool System v4：工具请求降级重试 ═══Provider 拒带 tools 请求时逐级降级（1=纯 CORE；2=无工具）重试
+                // 同一轮（仅本轮零输出时防重复拼接）；#242 同时发可见提示。
+                if (contentBuilder.isEmpty() && reasoningBuilder.isEmpty() &&
+                    toolCallsAccumulator.isEmpty() && toolDegradationLevel < 2 &&
+                    plan.tools.isNotEmpty() && EngineToolPlanner.isToolsRelatedRejection(e)
+                ) {
+                    toolDegradationLevel++
+                    AppLogger.instance.warn(
+                        LogCategory.ENGINE, "ApexAgentEngine",
+                        "Tools rejected by provider (level ${toolDegradationLevel}): " +
+                            "${e.message ?: e::class.simpleName} — degrading tool payload and retrying"
+                    )
+                    // #242 降级可见提示；notice 分片同样以 ThinkingComplete 收口（思考链路契约）
+                    EngineDegradationNotice.noticeFor(toolDegradationLevel)?.let {
+                        emit(AgentEvent.ThinkingChunk(it))
+                        emit(AgentEvent.ThinkingComplete(it))
+                    }
+                    continue
+                }
+                // ═══ 长任务韧性：LLM 瞬时错误退避重试（不消耗迭代配额；P2 前置
+                // 「本轮零输出」防重放拼接半截回答）。═══
+                // 思考链路契约（2026-12）：异常带出前把本轮已流出的推理片段定格 ——
+                // ThinkingStart / ThinkingChunk 之后必须有 ThinkingComplete，UI 与
+                // 其它事件消费者不必再靠「思考阶段显然已过」做防御性收口。
+                if (reasoningBuilder.isNotEmpty()) {
+                    emit(AgentEvent.ThinkingComplete(reasoningBuilder.toString()))
+                }
+                val hasPartialOutput = contentBuilder.isNotEmpty() ||
+                    reasoningBuilder.isNotEmpty() || toolCallsAccumulator.isNotEmpty()
+                when (val retryDecision = resilience.onLlmFailure(e)) {
+                    is EngineResilienceGuard.LlmRetryDecision.Retry -> {
+                        if (hasPartialOutput) throw e
+                        AppLogger.instance.warn(
+                            LogCategory.LLM, "ApexAgentEngine",
+                            "LLM 瞬时失败（${e::class.simpleName}），退避 ${retryDecision.delayMs}ms " +
+                                "后自动重试（${retryDecision.attempt}/${resilience.policy.maxLlmRetries}）: ${e.message}"
+                        )
+                        // 结构化重试事件（2026-11）：思考卡标题「思考中/正在工作」
+                        // 切换为「重试中」由 UI 消费本事件驱动；状态行留痕同步。
+                        emit(
+                            AgentEvent.LlmRetryScheduled(
+                                attempt = retryDecision.attempt,
+                                delayMs = retryDecision.delayMs,
+                                reason = briefRetryReason(e)
+                            )
+                        )
+                        delay(retryDecision.delayMs)
+                        iteration--
+                        continue
+                    }
+                    is EngineResilienceGuard.LlmRetryDecision.Stop -> {
+                        // 预算耗尽（vs 非瞬时）：标记供外层 catch 折叠极简文案。
+                        if (resilience.llmRetriesExhausted) llmRetryExhausted = true
+                        throw e
+                    }
+                }
+            }
+
+            // ═══ P1 修复（降级自动恢复）：本轮成功 → 降级等级归零（孤立失败
+            // 无跨轮记忆，旧状态机一次误判就永久降级）。═══
+            if (toolDegradationLevel > 0) {
+                AppLogger.instance.debug(
+                    LogCategory.ENGINE, "ApexAgentEngine",
+                    "Iteration succeeded — resetting tool degradation level to 0"
+                )
+                toolDegradationLevel = 0
+            }
+
+            // 若本轮收到了原生思考内容，发射 ThinkingComplete 让 UI 收尾。
+            if (reasoningBuilder.isNotEmpty()) {
+                emit(AgentEvent.ThinkingComplete(reasoningBuilder.toString()))
+            }
+
+            val toolCalls = toolCallsAccumulator.values.map { it.build() }
+
+            when {
+                toolCalls.isNotEmpty() ->
+                    // 工具循环 v2：单轮调度核心（AskUser 保序 / 并行批 / 单轮上限）
+                    // 迁至 EngineToolExecution.kt（God-file 预算拆分同款模式）。
+                    executeToolCallTurn(contentBuilder.toString(), toolCalls, emit)
+
+                contentBuilder.isNotEmpty() -> {
+                    // （Agent 模式移除 PR 3/6：HUMAN_ASSIST 决策点后置检测与
+                    // Reflection「生成 → 评审 → 修正」流已随档位删除 —— 决策点
+                    // 交互统一收敛到 AskUser/AskUserChoice 工具通道。）
+
+                    // ═══ P0 修复（承诺未执行催促，BUILD 模式）═══纯文本轮是 BUILD 循环的终止条件 —— 弱模型常只叙述计划不调
+                    // tool_calls。后置检测（assist/PromiseDetector，保守）：检出强承诺且未催促过 → System 催促并 continue（每任务至多一次，
+                    // 催促后仍不行动 = 合法收尾）；否则照常 ResponseComplete。
+                    if (config.mode == AgentMode.BUILD && !promiseNudged &&
+                        iteration < thinkingController.effectiveMaxIterations(config.maxIterations) - 1 &&
+                        com.arox.agent.core.engine.assist.PromiseDetector
+                            .isPromiseWithoutAction(contentBuilder.toString())
+                    ) {
+                        promiseNudged = true
+                        addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                        // #820：本轮已发 ResponseChunk，continue 前必须 Complete收口（否则催促后的修正输出拼进旧气泡尾部）。
+                        emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
+                        addMessage(
+                            LlmMessage.System(com.arox.agent.core.engine.assist.PromiseDetector.NUDGE_MESSAGE)
+                        )
+                        continue
+                    }
+
+                    // ═══ v3 GOAL 模式：每轮自然收尾 → 快速模型验收；未达标注入差距
+                    // 说明继续跑，达标/轮次耗尽/无目标 → 照常收尾。═══
+                    if (config.mode == AgentMode.GOAL && goalCoordinator != null) {
+                        val decision = goalCoordinator.onAgentTurn(contentBuilder.toString())
+                        when (decision) {
+                            is GoalDecision.Continue -> {
+                                addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                                // #820：同型 —— 本轮 chunk 流在 continue 前收口。
+                                emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
+                                addMessage(LlmMessage.System(decision.continuationNote))
+                                emit(AgentEvent.ThinkingChunk(decision.userNotice))
+                                emit(AgentEvent.ThinkingComplete(decision.userNotice))
+                                continue
+                            }
+                            is GoalDecision.Stop -> {
+                                emit(AgentEvent.ThinkingChunk(decision.userNotice))
+                                emit(AgentEvent.ThinkingComplete(decision.userNotice))
+                            }
+                            null -> { /* 无活动目标：照常收尾 */ }
+                        }
+                    }
+
+                    addMessage(LlmMessage.Assistant(contentBuilder.toString()))
+                    emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
+                    return iteration
+                }
+
+                else -> {
+                    // ═══ P0 修复（reasoning-only 兜底）+ 空响应退避重试 ═══正文恒空但思考通道有完整回答（弱蒸馏 R1 / 网关把正文挂
+                    // 末帧 message）→ 以 reasoning 兜底为回答收尾，不再盲目重试。逻辑迁至 EngineReasoningFallback（God-file 预算
+                    // 拆分，同包扩展直调 —— 与 EngineAskUserFlow 同一模式）。
+                    when (finishEmptyTurn(reasoningBuilder.toString(), emit)) {
+                        EmptyTurnOutcome.FINISHED -> return iteration
+                        EmptyTurnOutcome.RETRY -> { iteration--; continue }
+                        EmptyTurnOutcome.FAILED ->
+                            // #213：空响应用户文案统一中文映射。
+                            emit(AgentEvent.Error(LlmErrorText.RESPONSE_INVALID))
+                    }
+                    return iteration
+                }
+            }
+        }
+
+        // #216：最大迭代超限不是死局 —— 上下文仍在，可点击重试继续推进
+        //（recoverable=true 让 UI 渲染重试入口）。
+        if (iteration >= thinkingController.effectiveMaxIterations(config.maxIterations)) {
+            val maxIterations = thinkingController.effectiveMaxIterations(config.maxIterations)
+            emit(
+                AgentEvent.Error(
+                    "已达到最大迭代轮次（$maxIterations），任务可能未完成——可点击重试继续推进",
+                    recoverable = true
+                )
+            )
+        }
+        return iteration
+    }
+
+    // ═══════════════════════════════════════════════════════Prompt builders —— buildMessages / repairDanglingToolCalls /
+    // buildSystemPrompt 已迁至 EnginePromptAssembly.kt（SRP 预算腾挪，P97 段级管道接线见该文件）。
+    // ═══════════════════════════════════════════════════════
+
+    // （Agent 模式移除 PR 3/6：SPEC / Reflection 模式 prompt 包装器（原 EnginePromptDelegates.kt）已随档位删除。）
+    // ═══════════════════════════════════════════════════════Plan parsing — delegated to [EngineResponseParsers]
+    // ═══════════════════════════════════════════════════════
+
+    override suspend fun abort() {
+        isRunning = false
+        // Mcode 内核运行中：N-09 取消（至多再跑 1 个原子动作；澄清等待即刻以 skipped 收场）。
+        activeKernelControl?.cancel("USER_CANCELLED")
+        // #340：三对 complete-then-null 原子收进 confirmationLock（含 #395 桥接层收口，详见 ConfirmationChannels.kt）。
+        abortConfirmationChannels()
+    }
+
+    override fun submitUserInput(answer: String) {
+        userInputDeferred?.complete(answer)
+    }
+
+    /**
+     * #214 带投递回执的用户输入提交：存在挂起等待且投递成功 → true；
+     * 等待已超时收场（或无 pending 请求）→ false —— 调用方（VM）据此
+     * 给出「回答未送达」的显式提示，迟到的输入不再被静默丢弃。
+     */
+    fun submitUserInputIfAwaiting(answer: String): Boolean {
+        val deferred = userInputDeferred ?: return false
+        return deferred.complete(answer)
+    }
+
+    override fun cancelUserInput() {
+        userInputDeferred?.complete("")
+    }
+
+    // maybeCompressContext 迁至 EngineCompressionGate.kt（同包顶层扩展，调用点零改动 —— 模式与 EngineAskUserFlow 一致）。
+    // awaitUserInput / abortConfirmationChannels 迁至 ConfirmationChannels.kt（同包顶层扩展，#340 确认通道治理 + God-file 预算）；
+    // awaitPlanConfirmationDecision 留在 plan/PlanExecutionSupport.kt（同步治理）。
+}

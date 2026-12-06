@@ -12,7 +12,7 @@ apex 此前模板系统为零（对比文档点名 ModePresets 是可复刻骨�
 
 落地选择：**不引入 Pebble 等模板引擎**（外部依赖 + 模板语言复杂度），而是复用 P91
 的变量展开器做渲染内核——模板 = 存储的正文 + 声明的变量表 + 三层合并的值。
-三件套位于 `core/agent-engine` 纯 JVM 包 `com.apex.agent.core.engine.templates`：
+三件套位于 `core/agent-engine` 纯 JVM 包 `com.arox.agent.core.engine.templates`：
 
 ```
 PromptTemplateRegistry（模板 CRUD / templates.json 持久化 / 导入导出 / 内置播种）

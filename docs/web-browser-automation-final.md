@@ -285,7 +285,7 @@ Operit 的网页自动化 = 内置 `WebView` + 把渲染后 DOM 精简成「带*
 | 项 | 位置 | 说明 |
 | --- | --- | --- |
 | 删除插件壳 | `plugins/` 下的网页自动化插件目录（整目录删除）+ settings include + apk.yml / release.yml 构建与发布段 | 15 工具声明壳退役；官方参考插件只剩 plugin-workflow |
-| 新建平台模块 | `:platform:browser-agent` | 对齐 platform:* 大功能范式：BrowserAgentTools（工具协议）+ BrowserKitModule（库 DI 接线）迁入，只改 package 声明；apex-kit-browser 三层经 `api` 传递给 app；namespace `com.apex.agent.platform.browser` |
+| 新建平台模块 | `:platform:browser-agent` | 对齐 platform:* 大功能范式：BrowserAgentTools（工具协议）+ BrowserKitModule（库 DI 接线）迁入，只改 package 声明；apex-kit-browser 三层经 `api` 传递给 app；namespace `com.arox.agent.platform.browser` |
 | app 侧接线 | `app/build.gradle.kts` / `di/ToolModule.kt` / `plugin/host/PluginHostBridge.kt` | 三条库坐标替换为模块依赖；import 更新为新包；CyberNeonBallManager / NeonRingView 视觉装饰留 app（LanguageManager 与 app 资源依赖），悬浮球/浮窗链路零变化 |
 | 旧插件拦截 | `PluginManager`（plugin-sdk/plugin-host） | metadata.id 命中退役 id 时拒绝加载：日志警告「已内置，建议卸载」+ post 解绑，不注册任何工具（防旧 15 工具清单 REPLACE 覆盖内置 24 工具，与签名门同款 fail-closed 语义） |
 | 一级 UI 入口 | `DrawerDestination.Browser` + `ui/screen/browser/BrowserScreen.kt` / `BrowserViewModel.kt` | 抽屉「浏览器」页（Market 之后 Memory 之前，Language 地球图标）：会话状态卡（状态机四态人话解释 + 当前页面）+ 标签列表（tabsSnapshot）+ 最近自动化动作（tracer.recent(10)：工具/结果摘要/耗时/状态）+ 人工操作（newTab / releaseBrowser / enterHandoffMode / completeHandoff 按 WAITING_HUMAN 切换）+ 内置说明卡 |

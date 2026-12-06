@@ -26,7 +26,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/ui/screen/agent/AgentChatViewModel.kt:1161` · `core/agent-engine/src/main/kotlin/com/apex/agent/core/engine/task/TaskRuntime.kt:147-149` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/ui/screen/agent/AgentChatViewModel.kt:1161` · `core/agent-engine/src/main/kotlin/com/arox/agent/core/engine/task/TaskRuntime.kt:147-149` |
 | **问题代码** | ```kotlin // TaskRuntime.kt:147（同步抛出，非 Result 封装） check(tryClaim()) {   "TaskRuntime rejects concurrent execution: an active execution is already running" } // AgentChatViewModel.kt:1161（handleSlashCommand，原代码全链路无 try/catch） currentJob = viewModelScope.launch {     taskController.execute(UserInput.text(execute.agentPrompt)).collect { handleEvent(it) } } ``` |
 | **触发条件** | ① 发送消息 A，引擎 claim 占用；② 点"停止"—— `abort()` 同步复位 `isLoading=false`，但 `claiming` 要等引擎 IO 流收尾才释放（窗口可达数秒）；③ 窗口期内发送 `/skill:xxx` → `check(tryClaim())` 抛 `IllegalStateException`，`viewModelScope.launch` 无任何 catch → 冒泡到 UncaughtExceptionHandler → **进程死亡**。对照：`runEngine`（普通消息）有 catch 不崩；`retry()/resume()` 有 `claiming.get()` 预检幸免 —— 唯独这条路径两头都没有。 |
 | **后果** | `IllegalStateException: TaskRuntime rejects concurrent execution` 全进程闪退 |
@@ -36,7 +36,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/browser/BrowserEngine.kt:682` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/browser/BrowserEngine.kt:682` |
 | **问题代码** | ```kotlin val wv = activeTab()?.webView ?: return@withContext null onProgress?.invoke(50, "正在渲染视口截图…") val bmp = Bitmap.createBitmap(wv.width, wv.height, Bitmap.Config.ARGB_8888)  // ← 无守卫 ``` |
 | **触发条件** | 引擎是"后台无父"驱动：浮窗从未展示时 WebView 从未 layout，`wv.width == wv.height == 0`；而 `WAITING_HUMAN` 期间工具被锁死，于是任何会话的首次截图必然传入 0×0。`Bitmap.createBitmap(0, 0, …)` 直接抛 `IllegalArgumentException: width and height must be > 0`。 |
 | **后果** | 工具能力 100% 失效（当前被 executor catch 兜住转为 Error 字符串）；任何绕过 executor 的直接调用即硬崩溃。 |
@@ -46,7 +46,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/browser/BrowserOverlay.kt:152-164` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/browser/BrowserOverlay.kt:152-164` |
 | **问题代码** | ```kotlin try {     windowManager.addView(root, params)     owner.onCreate(); owner.onStart(); owner.onResume()     rebindWebView()      // ← addView 成功后才执行，可能抛异常 } catch (e: Exception) {     rootView = null      // ← 只清引用，不 removeView！     ... } ``` |
 | **触发条件** | `addView` 成功后，`owner.onCreate/onStart/onResume` 驱动 ComposeView 首次重组、或 `rebindWebView()` 对已被 `onRenderProcessGone`/`rebuildActiveWebView` 销毁的 WebView 执行 `host.addView` 时抛出任何异常。 |
 | **后果** | 全屏 `TYPE_APPLICATION_OVERLAY` 窗口永久滞留屏幕；`doHide()` 因 `rootView == null` 直接 return —— 用户再也无法关闭，泄漏整棵 View 树 + ComposeView + WebView。 |
@@ -56,7 +56,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/ui/screen/agent/AgentChatViewModel.kt:377-378, 944-946` · `core/agent-engine/.../TaskRuntime.kt:173-207` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/ui/screen/agent/AgentChatViewModel.kt:377-378, 944-946` · `core/agent-engine/.../TaskRuntime.kt:173-207` |
 | **问题代码** | ```kotlin // 只取消收集协程，引擎在 TaskRuntime 自有 IO scope 继续 currentJob?.cancel()   // TaskRuntime: engine.execute(input).collect { ... tap.send(event) }  // UNLIMITED Channel 无人消费也照单全收 ``` |
 | **触发条件** | 任务 A 执行中直接再发消息 B（或 Stop 后立刻重发）→ A 的收集被取消但引擎 A 继续跑完并继续写 `conversationHistory`（跨轮串话）；B 被互斥拒绝弹错误卡但 User 气泡已插入 —— 用户以为 B 已发送，实际引擎从未收到。 |
 | **后果** | 消息静默丢失 + UNLIMITED Channel 无界缓冲内存膨胀 + 引擎历史被"幽灵轮次"污染（后续请求可能因悬空 tool_calls 被 API 400 拒绝）。 |
@@ -76,7 +76,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/browser/BrowserEngine.kt:160-172` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/browser/BrowserEngine.kt:160-172` |
 | **问题代码** | ```kotlin override fun onPageFinished(view: WebView?, url: String?) {     url?.let { ... }                       // 这段有 tab.webView === view 保护     view?.evaluateJavascript(STEALTH_JS, null)   // ← 无任何保护！ } ``` |
 | **触发条件** | `rebuildActiveWebView()`/`closeTab`/`onRenderProcessGone` 中 `webView.destroy()`，而已入队主线程消息队列的旧 WebView 回调在 destroy 之后继续派发。 |
 | **后果** | 违反 WebView 契约（destroy 后 "No other methods may be called"）→ `IllegalStateException` 或 Chromium JNI NPE —— 典型"偶现、无法复现"线上崩溃源。 |
@@ -86,7 +86,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/browser/BrowserEngine.kt:733-741` · `browser/RetryPolicy.kt:22-33` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/browser/BrowserEngine.kt:733-741` · `browser/RetryPolicy.kt:22-33` |
 | **问题代码** | ```kotlin private suspend fun evaluateBoolean(wv: WebView, js: String): Boolean =     suspendCancellableCoroutine { cont ->        // ← 无 withTimeout         wv.evaluateJavascript(js) { result -> cont.resume(result == "true") }     } // RetryPolicy 声明 WebViewNotRespondingException 可重试 —— 但全仓库从未 throw ``` |
 | **触发条件** | 渲染进程假死 / 重定向瞬间 / destroy 后回调丢失 —— JS callback 永不到达。点击/输入/探针路径均无超时。 |
 | **后果** | Agent 工具协程**永久挂起**（不是失败而是卡死），熔断器永不 OPEN，任务栏"运行中"永久假死。 |
@@ -96,7 +96,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/browser/CyberNeonBallManager.kt:150-158, 198-208`（修复前行号） |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/browser/CyberNeonBallManager.kt:150-158, 198-208`（修复前行号） |
 | **问题代码** | ```kotlin ObjectAnimator.ofPropertyValuesHolder(pulseView, pX, pY, pA).apply {     duration = 1200     repeatCount = ObjectAnimator.INFINITE     // 引用未保留，无处 cancel } // else 分支只有 pulseRing.clearAnimation()  // 对属性动画无效！ ``` |
 | **触发条件** | 状态进入 `NEED_HUMAN` 一次即启动；离开该状态 / `dismiss()` 后动画器仍在 `AnimationHandler` 无限运行。 |
 | **后果** | 无限 ValueAnimator 强持有 `pulseRing` 及整颗球 View 树 → 球 dismiss 后整棵布局永久泄漏 + CPU/GPU 空转耗电。 |
@@ -139,7 +139,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/ui/screen/agent/AttachmentManager.kt:298-300` · `attachment/PredictiveAttachmentPreprocessor.kt:95-96` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/ui/screen/agent/AttachmentManager.kt:298-300` · `attachment/PredictiveAttachmentPreprocessor.kt:95-96` |
 | **问题代码** | ```kotlin val targetDir = java.io.File(context.filesDir, "attachments") val targetFile = java.io.File(targetDir, "${System.currentTimeMillis()}_$fileName") // fileName 来自 OpenableColumns.DISPLAY_NAME，无任何清洗 ``` |
 | **模拟输入** | 恶意/被劫持的 ContentProvider 返回 `DISPLAY_NAME = "x/../../databases/apex_memory.xml"` → 词法解析后落到 `filesDir/databases/apex_memory.xml` → **覆盖应用私有数据库/SharedPreferences**。 |
 | **后果** | 私有文件写穿（数据损坏/记忆投毒放大器）；显示层输入含 `/` 时 `FileNotFoundException`。 |
@@ -149,7 +149,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/environment/SdkDownloader.kt:51-57` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/environment/SdkDownloader.kt:51-57` |
 | **模拟输入** | destFile 同名但源切换（镜像/版本更新）+ 磁盘残留旧 `.tmp` → 服务器返回 206 → 旧文件前半段 + 新文件后半段拼接；未传 `expectedSha256` 时无任何校验。 |
 | **后果** | 安装介质静默损坏，排障报错点与真实原因脱节（解压时才炸）。 |
 | **修复建议** | `.tmp` 命名绑定下载会话（`"${name}.${url.hashCode()}.tmp"`），续传前校验源一致性。 |
@@ -158,7 +158,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/di/SharedPrefsConversationMemory.kt:33-48` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/di/SharedPrefsConversationMemory.kt:33-48` |
 | **模拟输入** | 两个写者（ReAct 循环 append / TaskRuntime.repairDanglingInMemory save）交错：A load → B load → B save → A save → B 的消息永久丢失；schema 演进或脏数据 → `catch { clear() }` → 全部对话历史静默清零。丢失 ToolResult 还会留下悬空 tool_calls → 下一次请求被 OpenAI 兼容端 400 拒绝（正是 `DanglingToolCallRepair` 要修的问题，又被竞态造出来）。 |
 | **修复建议** | 所有写操作收敛到同一 `Mutex` / `limitedParallelism(1)`；`catch` 时把坏串隔离到 `corrupt/` 键而非清空。 |
 
@@ -189,7 +189,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/browser/CyberNeonBallManager.kt:210-218`（修复前行号）· `app/src/main/AndroidManifest.xml`（权限区，修复前无 VIBRATE） |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/browser/CyberNeonBallManager.kt:210-218`（修复前行号）· `app/src/main/AndroidManifest.xml`（权限区，修复前无 VIBRATE） |
 | **问题代码** | ```kotlin private fun triggerVibration() {     val vibrator = appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {         vibrator.vibrate(VibrationEffect.createOneShot(150, VibrationEffect.DEFAULT_AMPLITUDE))     } ... } ``` |
 | **触发条件** | 全部 5 个 AndroidManifest（含 EasyFloat AAR 清单）均未声明 `VIBRATE`（grep 零命中）。用户授予 SYSTEM_ALERT_WINDOW → 引擎进入 `WAITING_HUMAN`（Agent 请求人工接管）→ 主线程 `mainHandler.post { applyState(NEED_HUMAN) }` → `triggerVibration()` 抛 `SecurityException`。 |
 | **后果** | 异常发生在 Main Looper 的 post runnable 内，未捕获 → 全局 crash handler 记日志后 re-throw → **进程死亡**。浮球正常显示时，每次"人工接管"（核心 UX）必崩。 |
@@ -219,7 +219,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| **文件:行号** | `app/src/main/kotlin/com/apex/agent/github/GithubTokenManager.kt:23-36` · `gradle/libs.versions.toml:18` |
+| **文件:行号** | `app/src/main/kotlin/com/arox/agent/github/GithubTokenManager.kt:23-36` · `gradle/libs.versions.toml:18` |
 | **问题代码** | ```kotlin try {     val masterKey = MasterKey.Builder(context).setKeyScheme(AES256_GCM).build()     EncryptedSharedPreferences.create(...) } catch (e: Exception) {     context.getSharedPreferences("github_prefs_fallback", Context.MODE_PRIVATE)  // 明文兜底！ } ``` |
 | **触发条件** | Keystore 损坏设备（恢复出厂/备份还原/锁屏凭据变更，低端机与企业 MDM 机型实测概率不低）。security-crypto 已官方废弃于 alpha06，不再维护。 |
 | **后果** | GitHub PAT 明文落盘，且 `allowBackup="true"` 意味着明文 token 还会进云备份 —— 安全失败变成安全降级。 |
@@ -259,16 +259,16 @@
 adb install -r app-debug.apk
 
 # 1. 授予悬浮窗权限（浮球显示的前提）
-adb shell appops set com.apex.agent SYSTEM_ALERT_WINDOW allow
+adb shell appops set com.arox.agent SYSTEM_ALERT_WINDOW allow
 
 # 2. 主动撤销 VIBRATE 权限，模拟"未在 manifest 声明"的运行时状态
 #    （修复前：manifest 未声明 → 系统按未授权处理）
-adb shell pm revoke com.apex.agent android.permission.VIBRATE
+adb shell pm revoke com.arox.agent android.permission.VIBRATE
 
 # 3. 启动浏览器 Agent 并驱动引擎进入 WAITING_HUMAN（人工接管）：
 #    任意触发 BrowserShow / 网页权限申请路径即可，例如通过 Agent 对话注入：
 #    "打开 https://example.com 并调用 BrowserShow"
-adb shell am start -n com.apex.agent/.MainActivity
+adb shell am start -n com.arox.agent/.MainActivity
 # （在 UI 中发送上述指令，等待霓虹球变琥珀金 NEED_HUMAN 状态）
 
 # 4. 观察崩溃：
@@ -276,7 +276,7 @@ adb logcat -s AndroidRuntime:E | grep -m1 "SecurityException"
 # 修复前预期输出：
 #   java.lang.SecurityException: Requires android.permission.VIBRATE permission
 #     at android.os.Vibrator.vibrate(Vibrator.java:XXX)
-#     at com.apex.agent.browser.CyberNeonBallManager.triggerVibration(...)
+#     at com.arox.agent.browser.CyberNeonBallManager.triggerVibration(...)
 ```
 
 ### 方式 B：UI 自动化步骤（Espresso / 手工 60 秒复现）

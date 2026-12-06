@@ -3,8 +3,8 @@ name: ModelScope transaction regression
 on:
   pull_request:
     paths:
-      - 'app/src/main/kotlin/com/apex/agent/marketplace/**'
-      - 'app/src/test/kotlin/com/apex/agent/marketplace/**'
+      - 'app/src/main/kotlin/com/arox/agent/marketplace/**'
+      - 'app/src/test/kotlin/com/arox/agent/marketplace/**'
       - 'core/tool-registry/src/**'
       - '.github/workflows/modelscope-transaction.yml'
   workflow_dispatch:
@@ -50,9 +50,9 @@ jobs:
             core/logging/src/main/kotlin \
             core/llm-adapter/src/main/kotlin \
             core/tool-registry/src/main/kotlin \
-            app/src/main/kotlin/com/apex/agent/marketplace/ModelScopeSkillInstaller.kt \
-            app/src/test/kotlin/com/apex/agent/marketplace/ModelScopeSkillInstallerTest.kt \
-            core/tool-registry/src/test/kotlin/com/apex/agent/core/tools/marketplace/ModelScopeSourceTest.kt
+            app/src/main/kotlin/com/arox/agent/marketplace/ModelScopeSkillInstaller.kt \
+            app/src/test/kotlin/com/arox/agent/marketplace/ModelScopeSkillInstallerTest.kt \
+            core/tool-registry/src/test/kotlin/com/arox/agent/core/tools/marketplace/ModelScopeSourceTest.kt
       - name: Run transaction and source regression tests
         shell: bash
         run: |
@@ -60,8 +60,8 @@ jobs:
           CP=$(find "$RUNNER_TEMP/libs" -name '*.jar' -printf '%p:' )
           java -cp "$RUNNER_TEMP/classes:$CP:$RUNNER_TEMP/kotlinc/lib/kotlin-stdlib.jar:$RUNNER_TEMP/kotlinc/lib/kotlin-reflect.jar" \
             org.junit.runner.JUnitCore \
-            com.apex.agent.marketplace.ModelScopeSkillInstallerTest \
-            com.apex.agent.core.tools.marketplace.ModelScopeSourceTest \
+            com.arox.agent.marketplace.ModelScopeSkillInstallerTest \
+            com.arox.agent.core.tools.marketplace.ModelScopeSourceTest \
             2>&1 | tee "$RUNNER_TEMP/modelscope-junit.log"
       - uses: actions/upload-artifact@v4
         if: always()

@@ -57,7 +57,7 @@
 ## 文件地图
 
 ```
-app/src/main/kotlin/com/apex/agent/ui/screen/code/
+app/src/main/kotlin/com/arox/agent/ui/screen/code/
 ├── CodeOutputStyle.kt          风格枚举 + 持久化名（timeline / rikka）
 ├── CodeOutputStyleOps.kt       VM 扩展：restore / observe / capture
 ├── CodeUiState.kt              outputStyle 字段（run 粒度快照）

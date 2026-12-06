@@ -404,7 +404,7 @@ ComposeFoundry 独立工程：
 
 ```text
 Android-Guru-Agent/
-├── app/                       # 主 APK（applicationId com.apex.agent）：
+├── app/                       # 主 APK（applicationId com.arox.agent）：
 │                              #   Agent UI + 编排接入 + 238 个工具注册点(di/ 10 文件)
 ├── core/
 │   ├── agent-engine/          # 编排内核：状态机 / Plan 图 / AskUser / 压缩门 / 思考控制
@@ -696,7 +696,7 @@ changelog 工具链）· `keystore/`（签名）· `promo/`（宣传视频）· 
 ```
 
 文法容错（空白容忍、畸形降级为 `Unknown` 原样转发），解析与路由在纯 JVM 包
-`com.apex.agent.slash` 实现（独立可测，4 个测试类锁定行为）。
+`com.arox.agent.slash` 实现（独立可测，4 个测试类锁定行为）。
 
 </details>
 

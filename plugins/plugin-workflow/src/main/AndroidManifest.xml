@@ -15,7 +15,7 @@
             android:name=".WorkflowPluginService"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.apex.agent.plugin.PLUGIN" />
+                <action android:name="com.arox.agent.plugin.PLUGIN" />
             </intent-filter>
         </service>
 

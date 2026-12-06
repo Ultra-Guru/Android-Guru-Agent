@@ -11,7 +11,7 @@ plugins {
 import java.time.Duration
 
 android {
-    namespace = "com.apex.agent.platform.terminal"
+    namespace = "com.arox.agent.platform.terminal"
     compileSdk = 36
 
     // T91（D2-D4）：AIDL 契约（ITerminalService / ITerminalCallback）编译开关

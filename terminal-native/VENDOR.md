@@ -42,7 +42,7 @@ modify the vendored tree — the byte-identical rule is preserved by constructio
 4. ABI: `libvt_native.so` — JNI symbols are statically bound by
    `NativeVtCore.external fun` declarations; renaming either side breaks
    at runtime, not compile time. Keep the JNI name map in sync:
-   `Java_com_apex_agent_vtnative_NativeVtCore_native*`.
+   `Java_com_arox_agent_vtnative_NativeVtCore_native*`.
 
 ## Why vendored (not a binary artifact)
 
