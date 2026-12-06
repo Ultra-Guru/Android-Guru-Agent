@@ -93,7 +93,14 @@ internal fun MinimalToolLine(
     onStructureChange: () -> Unit = {}
 ) {
     val hasLiveCode = call.isLive && call.streamingPreview?.hasCode == true
-    val liveOutput = if (call.status == ToolCallStatus.RUNNING) liveLog.ifBlank { call.logTail } else ""
+    // 自动展开跟随只给终端形态的族（命令 / Git）：其余族的流式分片留在展开区
+    // 供点击回看——极简立场下台面不被过程文本刷屏
+    val terminalLike = call.kind == ToolKind.BASH || call.kind == ToolKind.GIT
+    val liveOutput = if (call.status == ToolCallStatus.RUNNING && terminalLike) {
+        liveLog.ifBlank { call.logTail }
+    } else {
+        ""
+    }
     val wantsLive = hasLiveCode || liveOutput.isNotBlank()
     var expanded by remember(call.id) { mutableStateOf(false) }
     var manual by remember(call.id) { mutableStateOf(false) }
