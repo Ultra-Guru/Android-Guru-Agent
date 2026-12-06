@@ -38,9 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.apex.agent.R
 import com.apex.agent.core.code.stream.StreamToolCall
-import com.apex.agent.core.code.stream.ToolCallOrigin
 import com.apex.agent.core.code.stream.ToolCallStatus
 import com.apex.agent.core.code.stream.ToolKind
+import com.apex.agent.core.engine.ToolCallOrigin
 import com.apex.agent.ui.screen.code.stream.CodeDiffView
 import com.apex.agent.ui.screen.code.stream.StreamingCodeWindow
 import com.apex.agent.ui.screen.code.stream.capsuleDisplayTarget

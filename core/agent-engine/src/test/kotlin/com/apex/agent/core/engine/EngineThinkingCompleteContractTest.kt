@@ -23,7 +23,7 @@ import org.junit.Test
 class EngineThinkingCompleteContractTest {
 
     private val registry = FakeToolRegistry(
-        "Read" to "Read a file" to """{"type":"object","properties":{}}"""
+        Triple("Read", "Read a file", """{"type":"object","properties":{}}""")
     )
 
     @Test

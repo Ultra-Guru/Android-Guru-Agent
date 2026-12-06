@@ -18,9 +18,9 @@ import org.junit.Test
  */
 class CodeStreamThinkingMetaTest {
 
-    /** 可拨动的假时钟。 */
-    private class FakeClock(var now: Long = 1_000L) {
-        operator fun invoke(): Long = now
+    /** 可拨动的假时钟（本身就是 `() -> Long`，可直接作会话构造参数）。 */
+    private class FakeClock(var now: Long = 1_000L) : () -> Long {
+        override fun invoke(): Long = now
     }
 
     @Test
