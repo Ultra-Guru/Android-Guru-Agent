@@ -62,6 +62,8 @@ class EngineKernelHost(
     private val clarificationTimeoutMs: Long = 300_000L,
     private val degradationLevel: () -> Int = { 0 },
     private val serviceToolIds: () -> Set<String> = { emptySet() },
+    /** 模型叙述出口（运行器把它映射成 UI 的正文 / 思考事件）。 */
+    private val narrative: EngineNarrativeSink? = null,
 ) {
     private val ids: KernelIds = CounterIds(clock())
 
@@ -82,7 +84,7 @@ class EngineKernelHost(
         )
         val grounding = EngineGroundingPort(scope, ids, clock, constants.groundSnapshotTtlMs, environment, privilege, connected)
         val dispatcher = EngineToolDispatcher(executor, scope, clock)
-        val gateway = EngineModelGateway(runtime, scope, profile = adapterProfile)
+        val gateway = EngineModelGateway(runtime, scope, profile = adapterProfile, narrative = narrative)
         val goal = goalVerifier?.let { EngineGoalVerifierPort(it, scope) }
         val ports = KernelPorts(
             model = gateway,

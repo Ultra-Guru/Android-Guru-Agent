@@ -209,4 +209,8 @@
     <string name="part_name_page_glass_lab_sample">Glass Lab sample</string>
     <string name="part_name_page_history_card">History list card</string>
     <string name="part_name_page_long_task_card">Long task card</string>
+    <string name="settings_v3_coding_reasoning_kernel">Reasoning kernel</string>
+    <string name="settings_v3_coding_reasoning_kernel_classic">Classic ReAct (default)</string>
+    <string name="settings_v3_coding_reasoning_kernel_mcode">Mcode SGC kernel (experimental)</string>
+    <string name="settings_v3_coding_reasoning_kernel_desc">Classic ReAct: think-act-observe loop. Mcode SGC kernel: structured plan_delta action channel, capability assembly, verifier-decided terminal state, budget and clarification ports, plus a closing report written for you after the run. Experimental; applies after the app restarts.</string>
 </resources>

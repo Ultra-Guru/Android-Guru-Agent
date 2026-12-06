@@ -47,6 +47,8 @@ class EngineModelGateway(
     private val prompt: KernelPromptRenderer = DefaultKernelPrompt,
     private val planDeltaSchema: JsonObject = PlanDeltaSchema.forToolDefinition(),
     private val excerptBudget: Int = DEFAULT_EXCERPT_BUDGET,
+    /** 模型叙述出口（正文 / 思考分片 → 宿主 UI 事件）；null = 丢弃叙述（纯内核测试）。 */
+    private val narrative: EngineNarrativeSink? = null,
 ) : ModelGateway {
 
     override val provider: String get() = providerName
@@ -66,7 +68,11 @@ class EngineModelGateway(
         ).collect { chunk ->
             val encoded = encodeChunk(chunk) ?: return@collect
             accumulator.feed(encoded)
-            chunk.content?.let { content.append(it) }
+            chunk.content?.let {
+                content.append(it)
+                narrative?.onDelta(thinking = false, delta = it)
+            }
+            chunk.reasoningContent?.let { narrative?.onDelta(thinking = true, delta = it) }
             emit(encoded)
         }
         accumulator.close(streamEnd = true)

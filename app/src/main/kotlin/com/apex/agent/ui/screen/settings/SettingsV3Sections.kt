@@ -790,6 +790,16 @@ internal fun CodingSettingsSection(agent: AgentSettings, onUpdate: (AgentSetting
             agent.browserSensitiveAllowed,
             description = "execute_js / get_cookies / file_upload / clear_data 四件套的会话级授权（仍逐会话弹确认）"
         ) { on -> onUpdate { copy(browserSensitiveAllowed = on) } }
+        // ═══ 推理内核（2026-12 思考逻辑重构）：经典 ReAct / Mcode SGC 内核 ═══
+        DropdownRow(
+            stringResource(R.string.settings_v3_coding_reasoning_kernel),
+            listOf(
+                "classic" to stringResource(R.string.settings_v3_coding_reasoning_kernel_classic),
+                "mcode" to stringResource(R.string.settings_v3_coding_reasoning_kernel_mcode),
+            ),
+            agent.reasoningKernel.ifBlank { "classic" },
+            description = stringResource(R.string.settings_v3_coding_reasoning_kernel_desc)
+        ) { kernel -> onUpdate { copy(reasoningKernel = kernel) } }
         // ═══ 工具循环 v2（引擎真接线，自原 Agent 执行分区迁入）：单轮并行执行上限 ═══
         HorizontalDivider()
         Text(stringResource(R.string.settings_tool_loop_section), style = MaterialTheme.typography.labelMedium)
