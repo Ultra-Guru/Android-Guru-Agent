@@ -405,12 +405,25 @@ class RiskAwareToolGate(
      * 想要零打扰的用户显式切 BYPASS（PermissionModeGate 对 AllowExplicit
      * 直通，不再进本门），语义与旧版一致。
      *
-     * 只读的 MEDIUM 工具（查询类）不弹 —— 确认预算留给真正改环境的动作。
+     * ## 2026-12 用户规格：只有危险操作才询问
+     *
+     * 「每次调用工具不要都问用户是否同意，只有危险命令才能问。」本门的确认
+     * 面从「HIGH + 全部 MEDIUM 副作用」收敛为 **HIGH + 敏感动作**：
+     *
+     * - 写文件 / 编辑 / 普通命令 / MCP / 技能等 MEDIUM 副作用工具**不再逐次
+     *   弹窗** —— 它们可重放、可撤销，且各自另有细粒度防线（命令走
+     *   [CommandPermissionGate] 的危险命令判定、DCP 走 [DeviceIntentGate]
+     *   的风险分级）；
+     * - 仍然询问的只有**真正危险**的一类：HIGH 风险（删除 / 卸载 / 强制
+     *   停止 / 任意脚本等不可逆或高破坏面动作）与 sensitiveAction（付费 /
+     *   逐次明示同意类）。
+     *
+     * 这与 S-03 的边界不冲突：S-03 反对的是「把默认档静默翻成全自动 +
+     * shell 高危命令不再拦截」；本次默认档仍是 DEFAULT，危险命令门与
+     * 高危确认面原样保留，只是不再为常规动作消耗用户的确认预算。
      */
     private fun requiresPrompt(metadata: ToolMetadata): Boolean =
-        metadata.annotations.sensitiveAction ||
-            metadata.risk == ToolRisk.HIGH ||
-            (metadata.risk == ToolRisk.MEDIUM && !metadata.annotations.readOnlyHint)
+        metadata.annotations.sensitiveAction || metadata.risk == ToolRisk.HIGH
 
     /** 会话级强制拒绝（设置界面 / 测试用）。 */
     fun denyForSession(toolId: String) = manager.denyForSession(toolId)

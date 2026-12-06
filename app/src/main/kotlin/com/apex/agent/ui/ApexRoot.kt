@@ -76,6 +76,9 @@ import com.apex.agent.ui.component.FeedbackHost
 import com.apex.agent.ui.component.OfflineBanner
 import com.apex.agent.ui.component.UpdateBanner
 import com.apex.agent.ui.component.rememberImeDismisser
+import com.apex.agent.ui.drawer.ApexDrawerContent
+import com.apex.agent.ui.drawer.ApexNavigationRail
+import com.apex.agent.ui.drawer.RAIL_MIN_WIDTH_DP
 import com.apex.agent.ui.glass.GlassIconButton
 import com.apex.agent.ui.screen.about.AboutScreen
 import com.apex.agent.ui.screen.browser.BrowserScreen
@@ -282,170 +285,190 @@ fun ApexRoot() {
     // 手势自然取消 —— 互不干扰。返回键关抽屉（BackHandler）与选中条目收起
     // 通道不变。
     Box(modifier = Modifier.fillMaxSize()) {
+    // UI-1：抽屉与宽屏导航栏共用同一份选中回调 —— 切页前先收输入法（不等目的地
+    // 重组，立即执行）；#224：抽屉一级导航 = 替换语义（清空历史栈 —— 顶层切换不
+    // 产生返回层级，标准 drawer/bottom-nav 惯例）。
+    val onDestinationSelected: (DrawerDestination) -> Unit = { dest ->
+        imeDismisser.dismiss()
+        navStack.navigateToTopLevel(dest)
+        scope.launch { drawerState.close() }
+    }
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = false,
         drawerContent = {
             ApexDrawerContent(
                 currentDestination = currentDestination,
-                // perf-20261114：关闭态停用真实采样（见 ApexDrawerContent 头注）
+                // 抽屉收起时由内容侧自清筛选与焦点（见 ApexDrawerContent 头注）
                 drawerState = drawerState,
-                onDestinationSelected = { dest ->
-                    // 切页前先收输入法（不等目的地重组，立即执行）
-                    imeDismisser.dismiss()
-                    // #224：抽屉一级导航 = 替换语义（清空历史栈 ——
-                    // 顶层切换不产生返回层级，标准 drawer/bottom-nav 惯例）
-                    navStack.navigateToTopLevel(dest)
-                    scope.launch { drawerState.close() }
-                }
+                onDestinationSelected = onDestinationSelected
             )
         }
     ) {
-        Scaffold(
-            // 修复：edge-to-edge 后 adjustResize 失效，键盘弹出会直接盖住输入栏 ——
-            // 将 IME insets 并入内容内边距，键盘弹出时整个内容区（含底部输入栏）上移。
-            contentWindowInsets = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // ★ 修复（终端页「输入框挡住命令」的 API<30 档配套）：API 30+ 沿用
-                //   edge-to-edge 的 ime insets 动画通道；API<30 走经典 decor-fits
-                //   （MainActivity 同步开关），装饰层已物理避让系统栏且窗口随键盘
-                //   resize —— 这里传零 insets，避免 Compose 侧再加一份系统栏边距。
-                WindowInsets.systemBars.union(WindowInsets.ime)
-            } else {
-                WindowInsets(0, 0, 0, 0)
-            },
-            topBar = {
-                // 终端屏自带二级顶栏（含终端抽屉入口）——若此处再渲染根顶栏，会出现双顶栏双汉堡
-                // 工作区浏览器页自带头部（胶囊标签栏 + 叉号），与终端页同款排除
-                if (currentDestination != DrawerDestination.UbuntuEnv &&
-                    currentDestination != DrawerDestination.WorkspaceBrowser
-                ) {
-                    TopAppBar(
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        // UI-1：自适应导航 —— 窗口宽度 ≥840dp（M3 expanded 档）时内容区左侧常驻
+        // NavigationRail（汉堡钮仍打开完整抽屉）；窄屏 Row 内只有 Scaffold，布局与
+        // 改造前一致。导航语义零变化：两处入口共用上面的回调与当前目的地。
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val railVisible = maxWidth >= RAIL_MIN_WIDTH_DP.dp
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (railVisible) {
+                    ApexNavigationRail(
+                        currentDestination = currentDestination,
+                        onDestinationSelected = onDestinationSelected,
+                        onOpenDrawer = {
+                            // 与顶栏汉堡钮同款纪律：开抽屉前先收输入法
+                            imeDismisser.dismiss()
+                            scope.launch { drawerState.open() }
+                        }
+                    )
+                }
+                Scaffold(
+                    // 修复：edge-to-edge 后 adjustResize 失效，键盘弹出会直接盖住输入栏 ——
+                    // 将 IME insets 并入内容内边距，键盘弹出时整个内容区（含底部输入栏）上移。
+                    contentWindowInsets = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        // ★ 修复（终端页「输入框挡住命令」的 API<30 档配套）：API 30+ 沿用
+                        //   edge-to-edge 的 ime insets 动画通道；API<30 走经典 decor-fits
+                        //   （MainActivity 同步开关），装饰层已物理避让系统栏且窗口随键盘
+                        //   resize —— 这里传零 insets，避免 Compose 侧再加一份系统栏边距。
+                        WindowInsets.systemBars.union(WindowInsets.ime)
+                    } else {
+                        WindowInsets(0, 0, 0, 0)
+                    },
+                    topBar = {
+                        // 终端屏自带二级顶栏（含终端抽屉入口）——若此处再渲染根顶栏，会出现双顶栏双汉堡
+                        // 工作区浏览器页自带头部（胶囊标签栏 + 叉号），与终端页同款排除
+                        if (currentDestination != DrawerDestination.UbuntuEnv &&
+                            currentDestination != DrawerDestination.WorkspaceBrowser
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        currentDestination.icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.primary
+                            TopAppBar(
+                            title = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                currentDestination.icon,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = stringResource(currentDestination.labelRes),
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+                                }
+                            },
+                            navigationIcon = {
+                                // 顶栏菜单钮 → GlassIconButton —— Frosted 档：
+                                // 顶栏无内容可采样，诚实降级为主题薄霜 + 边缘光 + 高光
+                                GlassIconButton(
+                                    icon = Icons.Default.Menu,
+                                    contentDescription = stringResource(R.string.drawer_open_nav),
+                                    onClick = {
+                                        // 开抽屉前先收输入法（snapshotFlow 兜底边缘滑动路径）
+                                        imeDismisser.dismiss()
+                                        scope.launch { drawerState.open() }
+                                    },
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                navigationIconContentColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                        }
+                    }
+                ) { padding ->
+                    // P2-4（6-c）：Scaffold 已用 contentWindowInsets = systemBars.union(ime)
+                    // 把 IME insets 并入内容内边距，此处再 .imePadding() 会双重叠加（键盘弹出
+                    // 时输入栏被抬得过高）。去掉冗余 .imePadding()，保留 contentWindowInsets 路径。
+                    Column(modifier = Modifier.padding(padding)) {
+                        // ═══ v1.4.4 #6：离线横幅（断网即现，恢复即隐；不影响任何页面布局）═══
+                        OfflineBanner(isOnline = isOnline)
+
+                        // ═══ v1.4.5：新版本浮窗（非强制 —— 检测到新版且未忽略时顶部提醒）═══
+                        UpdateBanner(
+                            visible = updateBanner,
+                            // #224：压栈语义 —— 「查看」进关于页后按返回回原页
+                            onOpenAbout = { navStack.push(DrawerDestination.About) }
+                        )
+
+                        // ═══ 更新日志弹窗（changelog 通道 v1）═══
+                        // 升级/热更后首启弹「本次更新内容」（每版一次，「知道了」落已读）；
+                        // 远端领先且自动检查开启时弹「发现新版本」（日志 + 前往下载）。
+                        // 「前往下载」= 应用内压栈进关于页（补丁就在那里下载/安装，
+                        // 用户要求：不再跳 GitHub 发布页；浮窗「查看」同款语义）。
+                        // 离线/异常静默降级，绝不阻塞启动；详见 com.apex.agent.changelog 包。
+                        ChangelogStartupHost(
+                            autoUpdateCheck = appVm.settingsRepository.agentSettings.value.autoUpdateCheck,
+                            onGoToUpdate = { navStack.push(DrawerDestination.About) }
+                        )
+
+                        // ═══ 顶部上下文仪表盘长条（全局）—— v1.4.11 整体移除 ═══
+                        // 用户反馈：顶部堆叠（TopAppBar + 本条 + 模式栏）把内容区压得
+                        // 过低；本条为辅助诊断入口非高频操作，删除后页面上抬一档。
+                        // token 用量数据仍可在「用量仪表盘」（Usage）页查看。
+
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // #224（症状②）：SaveableStateProvider 以 route 为 key 隔离并
+                            // 保留各目的地 rememberSaveable 状态（滚动位置/展开态）——
+                            // 切页不再随 when 分支整体离开组合而蒸发，返回来源页原样恢复。
+                            destinationStateHolder.SaveableStateProvider(currentDestination.route) {
+                                when (currentDestination) {
+                                    DrawerDestination.Code -> CodeScreen(
+                                        viewModel = hiltViewModel(),
+                                        // 「小大脑」菜单 → 配置模型：跳设置页（压栈语义，
+                                        // 改完返回 Coding 上下文 —— 与 Agent 屏同款）
+                                        onOpenSettings = { navStack.push(DrawerDestination.Settings) },
+                                        // v1.6 工作区浏览器：右上角文件图标压栈进入
+                                        onOpenWorkspaceBrowser = { navStack.push(DrawerDestination.WorkspaceBrowser) }
+                                    )
+                                    DrawerDestination.WorkspaceBrowser -> WorkspaceBrowserHost(
+                                        viewModel = hiltViewModel(),
+                                        // 页内叉号 = 统一返回链（弹栈回 Coding，栈空兜底 Agent）
+                                        onClose = navigateBack
+                                    )
+                                    DrawerDestination.Templates -> TemplateStudioScreen()
+                                    DrawerDestination.UbuntuEnv -> UbuntuEnvironmentScreen(
+                                        // 环境页不再有汉堡/边缘滑动拉抽屉 —— 返回钮走统一
+                                        // 返回链（弹历史栈；栈空兑底回 Agent 主页，抽屉在那里可达）
+                                        onBack = navigateBack
+                                    )
+                                    DrawerDestination.HubCenter -> AggregationCenterScreen()
+                                    DrawerDestination.Browser -> BrowserScreen()
+                                    DrawerDestination.Memory -> MemoryScreen()
+                                    DrawerDestination.Storage -> StorageScreen()
+                                    DrawerDestination.Permissions -> PermissionsScreen()
+                                    DrawerDestination.Vault -> VaultScreen()
+                                    DrawerDestination.Log -> LogViewerScreen()
+                                    DrawerDestination.Usage -> UsageDashboardScreen()
+                                    DrawerDestination.Diagnostics -> DiagnosticsScreen()
+                                    DrawerDestination.Settings -> SettingsScreen(
+                                        // P2-6（6-c）：最小修复双顶栏返回链——SettingsScreen 自带
+                                        // TopAppBar 的返回键原为空操作（默认 onBack={}）。
+                                        // #224：顶栏返回与系统返回统一语义 —— 先弹历史栈回
+                                        // 来源页（如聊天页），栈空兜底回 Agent。
+                                        onBack = navigateBack
+                                    )
+                                    DrawerDestination.Playground -> PlaygroundScreen()
+                                    DrawerDestination.GlassLab -> GlassLabScreen()
+                                    DrawerDestination.About -> AboutScreen(
+                                        // Onboarding v3：关于页「重新查看新手引导」—— 回滚完成
+                                        // 标记后 MainActivity 门控监听同一 StateFlow，随即切回引导页
+                                        onReplayOnboarding = appVm::replayOnboarding
                                     )
                                 }
                             }
-                            Text(
-                                text = stringResource(currentDestination.labelRes),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        // 顶栏菜单钮 → GlassIconButton —— Frosted 档：
-                        // 顶栏无内容可采样，诚实降级为主题薄霜 + 边缘光 + 高光
-                        GlassIconButton(
-                            icon = Icons.Default.Menu,
-                            contentDescription = stringResource(R.string.drawer_open_nav),
-                            onClick = {
-                                // 开抽屉前先收输入法（snapshotFlow 兜底边缘滑动路径）
-                                imeDismisser.dismiss()
-                                scope.launch { drawerState.open() }
-                            },
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        navigationIconContentColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-                }
-            }
-        ) { padding ->
-            // P2-4（6-c）：Scaffold 已用 contentWindowInsets = systemBars.union(ime)
-            // 把 IME insets 并入内容内边距，此处再 .imePadding() 会双重叠加（键盘弹出
-            // 时输入栏被抬得过高）。去掉冗余 .imePadding()，保留 contentWindowInsets 路径。
-            Column(modifier = Modifier.padding(padding)) {
-                // ═══ v1.4.4 #6：离线横幅（断网即现，恢复即隐；不影响任何页面布局）═══
-                OfflineBanner(isOnline = isOnline)
-
-                // ═══ v1.4.5：新版本浮窗（非强制 —— 检测到新版且未忽略时顶部提醒）═══
-                UpdateBanner(
-                    visible = updateBanner,
-                    // #224：压栈语义 —— 「查看」进关于页后按返回回原页
-                    onOpenAbout = { navStack.push(DrawerDestination.About) }
-                )
-
-                // ═══ 更新日志弹窗（changelog 通道 v1）═══
-                // 升级/热更后首启弹「本次更新内容」（每版一次，「知道了」落已读）；
-                // 远端领先且自动检查开启时弹「发现新版本」（日志 + 前往下载）。
-                // 「前往下载」= 应用内压栈进关于页（补丁就在那里下载/安装，
-                // 用户要求：不再跳 GitHub 发布页；浮窗「查看」同款语义）。
-                // 离线/异常静默降级，绝不阻塞启动；详见 com.apex.agent.changelog 包。
-                ChangelogStartupHost(
-                    autoUpdateCheck = appVm.settingsRepository.agentSettings.value.autoUpdateCheck,
-                    onGoToUpdate = { navStack.push(DrawerDestination.About) }
-                )
-
-                // ═══ 顶部上下文仪表盘长条（全局）—— v1.4.11 整体移除 ═══
-                // 用户反馈：顶部堆叠（TopAppBar + 本条 + 模式栏）把内容区压得
-                // 过低；本条为辅助诊断入口非高频操作，删除后页面上抬一档。
-                // token 用量数据仍可在「用量仪表盘」（Usage）页查看。
-
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // #224（症状②）：SaveableStateProvider 以 route 为 key 隔离并
-                    // 保留各目的地 rememberSaveable 状态（滚动位置/展开态）——
-                    // 切页不再随 when 分支整体离开组合而蒸发，返回来源页原样恢复。
-                    destinationStateHolder.SaveableStateProvider(currentDestination.route) {
-                        when (currentDestination) {
-                            DrawerDestination.Code -> CodeScreen(
-                                viewModel = hiltViewModel(),
-                                // 「小大脑」菜单 → 配置模型：跳设置页（压栈语义，
-                                // 改完返回 Coding 上下文 —— 与 Agent 屏同款）
-                                onOpenSettings = { navStack.push(DrawerDestination.Settings) },
-                                // v1.6 工作区浏览器：右上角文件图标压栈进入
-                                onOpenWorkspaceBrowser = { navStack.push(DrawerDestination.WorkspaceBrowser) }
-                            )
-                            DrawerDestination.WorkspaceBrowser -> WorkspaceBrowserHost(
-                                viewModel = hiltViewModel(),
-                                // 页内叉号 = 统一返回链（弹栈回 Coding，栈空兜底 Agent）
-                                onClose = navigateBack
-                            )
-                            DrawerDestination.Templates -> TemplateStudioScreen()
-                            DrawerDestination.UbuntuEnv -> UbuntuEnvironmentScreen(
-                                // 环境页不再有汉堡/边缘滑动拉抽屉 —— 返回钮走统一
-                                // 返回链（弹历史栈；栈空兑底回 Agent 主页，抽屉在那里可达）
-                                onBack = navigateBack
-                            )
-                            DrawerDestination.HubCenter -> AggregationCenterScreen()
-                            DrawerDestination.Browser -> BrowserScreen()
-                            DrawerDestination.Memory -> MemoryScreen()
-                            DrawerDestination.Storage -> StorageScreen()
-                            DrawerDestination.Permissions -> PermissionsScreen()
-                            DrawerDestination.Vault -> VaultScreen()
-                            DrawerDestination.Log -> LogViewerScreen()
-                            DrawerDestination.Usage -> UsageDashboardScreen()
-                            DrawerDestination.Diagnostics -> DiagnosticsScreen()
-                            DrawerDestination.Settings -> SettingsScreen(
-                                // P2-6（6-c）：最小修复双顶栏返回链——SettingsScreen 自带
-                                // TopAppBar 的返回键原为空操作（默认 onBack={}）。
-                                // #224：顶栏返回与系统返回统一语义 —— 先弹历史栈回
-                                // 来源页（如聊天页），栈空兜底回 Agent。
-                                onBack = navigateBack
-                            )
-                            DrawerDestination.Playground -> PlaygroundScreen()
-                            DrawerDestination.GlassLab -> GlassLabScreen()
-                            DrawerDestination.About -> AboutScreen(
-                                // Onboarding v3：关于页「重新查看新手引导」—— 回滚完成
-                                // 标记后 MainActivity 门控监听同一 StateFlow，随即切回引导页
-                                onReplayOnboarding = appVm::replayOnboarding
-                            )
                         }
                     }
                 }

@@ -54,11 +54,14 @@ enum class AutonomyLevel(val persistenceName: String) {
             INTERACTIVE -> {
                 appendLine("- Ask the user whenever a correctness-affecting ambiguity exists during the task.")
                 appendLine("- Merge same-topic questions into a single batched ask; never re-ask an answered question.")
+                appendLine("- NEVER ask for permission to run tools or routine steps (no \"shall I proceed?\") —")
+                appendLine("  decide and act; the host gates genuinely dangerous operations itself.")
             }
             SEMI -> {
                 appendLine("- Ask ONLY when a decision materially affects acceptance, architecture, data safety,")
                 appendLine("  security, external dependencies, cost, or is irreversible. Decide everything else")
                 appendLine("  yourself and record the assumptions you made in the final report.")
+                appendLine("- NEVER ask for permission to run tools or routine steps — decide and act.")
             }
             FULLY -> {
                 if (preClarify) {

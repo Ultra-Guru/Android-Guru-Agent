@@ -98,6 +98,9 @@ class ToolPermissionManager(
 
     init {
         selfGatedToolIds += "ShellExecute"
+        // DeviceOps 自带 DeviceIntentGate（READ/LOW/MEDIUM/HIGH/CRITICAL 分级 +
+        // 不可逆动作 confirm_token）：工具级确认面只会在它之上叠一层重复弹窗。
+        selfGatedToolIds += "DeviceOps"
     }
 
     override suspend fun check(tool: AgentTool, arguments: String): GateDecision {

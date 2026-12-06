@@ -21,6 +21,19 @@
     <string name="drawer_open_nav">打开导航</string>
     <string name="drawer_tagline">Android 上的 Agent 工作台</string>
     <string name="drawer_github_not_connected">GitHub 未连接</string>
+    <!-- UI-1 Material 3 抽屉：分区标题 / 目的地筛选 / 头部状态标签 -->
+    <string name="drawer_section_workbench">工作台</string>
+    <string name="drawer_section_capabilities">能力</string>
+    <string name="drawer_section_data">数据</string>
+    <string name="drawer_section_system">系统</string>
+    <string name="drawer_search_hint">筛选目的地</string>
+    <string name="drawer_search_clear">清除筛选</string>
+    <string name="drawer_search_empty">无匹配的目的地</string>
+    <string name="drawer_status_online">在线</string>
+    <string name="drawer_status_offline">离线</string>
+    <string name="drawer_github_connected">GitHub 已连接</string>
+    <string name="drawer_github_connected_user">GitHub：@%1$s</string>
+    <string name="drawer_badge_update">有新版</string>
 
     <!-- ═══ 顶部上下文仪表盘（ContextMeterBar）═══ -->
 
