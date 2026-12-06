@@ -26,7 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -285,7 +285,7 @@ private fun MinimalVerifyLine(
     terminalContent: String,
     onStructureChange: () -> Unit
 ) {
-    var expanded by remember(entry.id) { mutableStateOf(false) }
+    var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
     val passed = entry.cycle.passed
     val tint = when (passed) {
         true -> LocalExtendedColors.current.success
@@ -371,7 +371,7 @@ private fun MinimalVerifyLine(
 
 @Composable
 private fun MinimalGitLine(entry: StreamEntry.GitOpEntry, onStructureChange: () -> Unit) {
-    var expanded by remember(entry.id) { mutableStateOf(false) }
+    var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
     val failed = entry.summary.failed
     val title = stringResource(R.string.minimal_git_fmt, entry.summary.headline)
     val statusDesc = stringResource(

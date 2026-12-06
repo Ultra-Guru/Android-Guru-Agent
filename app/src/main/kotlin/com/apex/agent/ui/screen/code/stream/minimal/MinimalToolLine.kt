@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,8 +103,9 @@ internal fun MinimalToolLine(
         ""
     }
     val wantsLive = hasLiveCode || liveOutput.isNotBlank()
-    var expanded by remember(call.id) { mutableStateOf(false) }
-    var manual by remember(call.id) { mutableStateOf(false) }
+    // 展开态可保存：列表滚动导致条目离屏销毁再回来，用户点开的行不丢状态
+    var expanded by rememberSaveable(call.id) { mutableStateOf(false) }
+    var manual by rememberSaveable(call.id) { mutableStateOf(false) }
     LaunchedEffect(wantsLive, call.isLive) {
         when {
             wantsLive && !expanded -> {

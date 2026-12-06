@@ -109,7 +109,8 @@ internal fun MinimalStreamTimeline(
     // 行内展开/收起后的补锚：高度弹簧收敛（≈350ms）后内容底边才落定，
     // 跟随态下再贴一次底——展开的最后一条不会半截悬在视口外。
     var structureTick by remember { mutableIntStateOf(0) }
-    val onStructureChange: () -> Unit = { structureTick++ }
+    // 回调实例跨重组稳定：行组件的参数不变即可被跳过（流式风暴下无关行零重组）
+    val onStructureChange: () -> Unit = remember { { structureTick++ } }
     LaunchedEffect(structureTick) {
         if (structureTick == 0) return@LaunchedEffect
         delay(EXPAND_SETTLE_MS)
