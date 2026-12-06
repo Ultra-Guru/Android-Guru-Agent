@@ -166,8 +166,7 @@ class CodeStreamThinkingMetaTest {
         val legacy = """
             {"type":"thinking","id":"e-2","text":"旧思考","isStreaming":false}
         """.trimIndent()
-        val storable = Json { ignoreUnknownKeys = true }
-            .decodeFromString(CodeStreamCheckpoint.StorableStreamEntry.serializer(), legacy)
+        val storable = Json.decodeFromString(CodeStreamCheckpoint.StorableStreamEntry.serializer(), legacy)
         val entry = CodeStreamCheckpoint.toEntries(
             CodeStreamCheckpoint.StorableCheckpoint(
                 workspaceId = "ws",
