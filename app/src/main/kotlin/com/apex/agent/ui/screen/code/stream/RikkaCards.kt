@@ -92,7 +92,7 @@ internal fun RikkaStreamCard(
     when (entry) {
         is StreamEntry.UserEntry -> RikkaUserBubble(entry.text)
         is StreamEntry.AssistantEntry -> RikkaAssistantBubble(entry.text, entry.isStreaming)
-        is StreamEntry.ThinkingEntry -> RikkaThinkingCard(entry.isStreaming, llmRetry)
+        is StreamEntry.ThinkingEntry -> RikkaThinkingCard(entry.isStreaming, entry.durationMs, llmRetry)
         // 时间轴分段层已把连续胶囊收进 RikkaToolBlock，此分支只在单胶囊
         // 直渲染（防御）时触达——单调用块本身就是一行工具卡。
         is StreamEntry.ToolCapsuleEntry -> RikkaToolBlock(listOf(entry.call), onToolClick)
@@ -247,19 +247,22 @@ private fun RikkaStreamingDot() {
 // ═══ 思考计时状态卡（只显示计时，不展示思考详细过程——用户规格 2026-11）═══
 // rikkahub 的秒表语言保留：「思考中 · X 秒」实时计时 + 流式标题呼吸，完成
 // 后定格「思考了 X 秒」。思考文本 / 折叠展开 / 首句预览 /「直接看回答」全部
-// 移除（点击交互随之消失，无涟漪黑影）；UI 层测时（ThinkingEntry 无耗时
-// 字段，不侵入 core）：startedAt 首帧记录 + rememberSaveable 防列表滚动
-// 重建重置；收束瞬间定格 finalElapsed。
+// 移除（点击交互随之消失，无涟漪黑影）；UI 层测时：startedAt 首帧记录 +
+// rememberSaveable 防列表滚动重建重置；收束瞬间定格 finalElapsed。收束态
+// 的时长优先取条目态势元数据 durationMs（2026-12 思考链路完善：检查点
+// 恢复 / 滚动回看的历史思考行不再显示「思考了 0.0 秒」）。
 
 @Composable
 private fun RikkaThinkingCard(
     isStreaming: Boolean,
+    durationMs: Long = 0L,
     llmRetry: LlmRetryInfo? = null
 ) {
     // ── 实时秒表（rikkahub「思考了 X 秒」）：首帧起表，100ms 步进；
     // 收束瞬间定格，滚动重建不重置（rememberSaveable）──
     var startedAt by rememberSaveable { mutableLongStateOf(0L) }
-    var finalElapsedMs by rememberSaveable { mutableLongStateOf(0L) }
+    // 已收束的条目直接以会话定格的时长为准（恢复 / 回看场景）
+    var finalElapsedMs by rememberSaveable { mutableLongStateOf(durationMs) }
     var tickMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(isStreaming) {
         if (isStreaming) {

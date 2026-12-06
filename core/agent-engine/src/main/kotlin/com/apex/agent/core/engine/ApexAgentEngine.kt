@@ -999,11 +999,21 @@ class ApexAgentEngine(
                         "Tools rejected by provider (level ${toolDegradationLevel}): " +
                             "${e.message ?: e::class.simpleName} — degrading tool payload and retrying"
                     )
-                    EngineDegradationNotice.noticeFor(toolDegradationLevel)?.let { emit(AgentEvent.ThinkingChunk(it)) } // #242 降级可见提示
+                    // #242 降级可见提示；notice 分片同样以 ThinkingComplete 收口（思考链路契约）
+                    EngineDegradationNotice.noticeFor(toolDegradationLevel)?.let {
+                        emit(AgentEvent.ThinkingChunk(it))
+                        emit(AgentEvent.ThinkingComplete(it))
+                    }
                     continue
                 }
                 // ═══ 长任务韧性：LLM 瞬时错误退避重试（不消耗迭代配额；P2 前置
                 // 「本轮零输出」防重放拼接半截回答）。═══
+                // 思考链路契约（2026-12）：异常带出前把本轮已流出的推理片段定格 ——
+                // ThinkingStart / ThinkingChunk 之后必须有 ThinkingComplete，UI 与
+                // 其它事件消费者不必再靠「思考阶段显然已过」做防御性收口。
+                if (reasoningBuilder.isNotEmpty()) {
+                    emit(AgentEvent.ThinkingComplete(reasoningBuilder.toString()))
+                }
                 val hasPartialOutput = contentBuilder.isNotEmpty() ||
                     reasoningBuilder.isNotEmpty() || toolCallsAccumulator.isNotEmpty()
                 when (val retryDecision = resilience.onLlmFailure(e)) {
@@ -1092,10 +1102,13 @@ class ApexAgentEngine(
                                 emit(AgentEvent.ResponseComplete(contentBuilder.toString()))
                                 addMessage(LlmMessage.System(decision.continuationNote))
                                 emit(AgentEvent.ThinkingChunk(decision.userNotice))
+                                emit(AgentEvent.ThinkingComplete(decision.userNotice))
                                 continue
                             }
-                            is GoalDecision.Stop ->
+                            is GoalDecision.Stop -> {
                                 emit(AgentEvent.ThinkingChunk(decision.userNotice))
+                                emit(AgentEvent.ThinkingComplete(decision.userNotice))
+                            }
                             null -> { /* 无活动目标：照常收尾 */ }
                         }
                     }

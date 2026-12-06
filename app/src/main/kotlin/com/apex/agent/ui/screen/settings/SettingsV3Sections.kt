@@ -754,6 +754,7 @@ internal fun CodingSettingsSection(agent: AgentSettings, onUpdate: (AgentSetting
             options = listOf(
                 "timeline" to stringResource(R.string.settings_v3_coding_output_style_timeline),
                 "rikka" to stringResource(R.string.settings_v3_coding_output_style_rikka),
+                "minimal" to stringResource(R.string.settings_v3_coding_output_style_minimal),
             ),
             selected = agent.codeOutputStyle.ifBlank { "timeline" },
             description = stringResource(R.string.settings_v3_coding_output_style_desc)

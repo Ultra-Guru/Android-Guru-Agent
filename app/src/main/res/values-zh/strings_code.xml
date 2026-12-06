@@ -478,4 +478,26 @@
     <string name="code_fleet_duration_ms_fmt">%1$d ms</string>
     <string name="code_fleet_stats_fmt">%1$d 轮 · %2$d 工具 · %3$ds</string>
     <string name="code_fleet_owner_main">主代理</string>
+
+    <!-- ═══ 极简文字式流水输出（CodeOutputStyle.MINIMAL，2026-12）═══ -->
+    <string name="minimal_thinking_running">思考中</string>
+    <string name="minimal_thinking_running_fmt">思考中 · %1$s</string>
+    <string name="minimal_thinking_done_fmt">思考了 %1$s</string>
+    <string name="minimal_thinking_round_fmt">第 %1$d 轮</string>
+    <string name="minimal_tool_call">调用工具</string>
+    <string name="minimal_tool_bash_running">调用命令中</string>
+    <string name="minimal_tool_bash_done">已执行命令</string>
+    <string name="minimal_tool_read_running">读取中</string>
+    <string name="minimal_tool_write_running">写入中</string>
+    <string name="minimal_tool_edit_running">编辑中</string>
+    <string name="minimal_tool_grep_running">搜索中</string>
+    <string name="minimal_tool_web_running">网页搜索中</string>
+    <string name="minimal_tool_git_running">Git 操作中</string>
+    <string name="minimal_tool_lint_running">Lint 检查中</string>
+    <string name="minimal_tool_test_running">测试运行中</string>
+    <string name="minimal_tool_plan_running">更新计划中</string>
+    <string name="minimal_state_expanded">已展开</string>
+    <string name="minimal_state_collapsed">已收起</string>
+    <string name="minimal_git_fmt">Git · %1$s</string>
+    <string name="minimal_done_fmt">完成 · %1$s</string>
 </resources>

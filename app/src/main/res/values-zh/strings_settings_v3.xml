@@ -59,7 +59,8 @@
     <string name="settings_v3_coding_output_style">流水式输出UI</string>
     <string name="settings_v3_coding_output_style_timeline">默认</string>
     <string name="settings_v3_coding_output_style_rikka">rikka思考方式UI</string>
-    <string name="settings_v3_coding_output_style_desc">默认 = 经典胶囊时间轴（实时代码窗 / 终端尾窗）。rikka思考方式UI = 模仿 RikkaHub 的聊天式流水输出——带头像的右对齐用户气泡、Markdown 结论直铺、带实时计时的可折叠思考卡、工具调用聚合块（技能 / MCP 徽标，折叠时露出最近调用，可展开全部明细）。空闲时切换即时生效；与「输出方式」（流式 / 完整）正交，两种风格都适用。</string>
+    <string name="settings_v3_coding_output_style_minimal">极简文字式</string>
+    <string name="settings_v3_coding_output_style_desc">默认 = 经典胶囊时间轴（实时代码窗 / 终端尾窗）。rikka思考方式UI = 模仿 RikkaHub 的聊天式流水输出——带头像的右对齐用户气泡、Markdown 结论直铺、带实时计时的可折叠思考卡、工具调用聚合块。极简文字式 = 一步一行文字——工具调用显示为「调用命令中 · 命令」「调用工具 · 工具名」「读取 · 文件名」等纯文字行，思考显示实时计时，结论直铺；点击任意一行就地展开详情（弹簧动效，不弹层）。空闲时切换即时生效；与「输出方式」（流式 / 完整）正交，三种风格都适用。</string>
 
     <!-- GitHub 分区 -->
     <string name="settings_v3_github_title">GitHub</string>
