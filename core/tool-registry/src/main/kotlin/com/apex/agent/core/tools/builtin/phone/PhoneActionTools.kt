@@ -9,6 +9,8 @@ import com.apex.agent.core.tools.builtin.phone.PhoneArgs.obj
 import com.apex.agent.core.tools.builtin.phone.PhoneArgs.str
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.JsonObject
 
 /**

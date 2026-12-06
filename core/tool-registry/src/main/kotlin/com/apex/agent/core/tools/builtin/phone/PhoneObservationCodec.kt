@@ -134,7 +134,7 @@ object BoundsParser {
 
     /** 返回 `[left, top, right, bottom]`；解析失败或非正面积返回 null。 */
     fun parse(bounds: String): IntArray? {
-        val nums = NUMBERS.findAll(bounds).map { it.value.toIntOrNull() ?: return null }.toList()
+        val nums = NUMBERS.findAll(bounds).mapNotNull { it.value.toIntOrNull() }.toList()
         if (nums.size < 4) return null
         val l = nums[0]; val t = nums[1]; val r = nums[2]; val b = nums[3]
         if (r <= l || b <= t) return null
