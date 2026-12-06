@@ -105,7 +105,7 @@ MCP × 技能 × 市场 × 插件四层扩展 —— 全部跑在一台手机上
 | 🧪 [CI debug 工件](https://github.com/Ultra-Guru/Android-Guru-Agent/actions/workflows/ci.yml) | `app-debug-apk`（debug 构建，保留 14 天） |
 | 💬 聊天版？ | 纯聊天模式在 [Theocracy](https://github.com/Ultra-Guru/Theocracy/releases) —— 两个项目下载入口不要混淆 |
 
-> 版本口径：源码基线 `1.5`（versionCode 179），发布线已滚动至 **v1.5.116**；
+> 版本口径：源码基线 `1.5`（versionCode 179），发布线已滚动至 **v1.5.117**；
 > 以发布仓库 Releases 实际列表为准。`{{LATEST_RELEASE}}` 槽位由发版流水线渲染并受
 > [spec-canon 门禁](docs/spec-canon.md)约束（真源 `.changelog/released/` max），不要再手写版本号。
 
