@@ -1,7 +1,7 @@
 # Agent 角色知识库体系（v2 · 多卷制 · 19 角色全覆盖）
 
 > 版本：v2（2026-10-25 · v1 基础上升级多卷制）· 覆盖 19 个内置角色模板、20 卷，共 48,963 行进阶知识
-> 关联模块：`app/src/main/kotlin/com/apex/agent/knowledge/`（解析器/服务）+ `app/src/main/kotlin/com/apex/agent/tools/KnowledgeBaseTool.kt`（检索工具）+ `app/src/main/kotlin/com/apex/agent/di/KnowledgeModule.kt`（DI 接线）
+> 关联模块：`app/src/main/kotlin/com/arox/agent/knowledge/`（解析器/服务）+ `app/src/main/kotlin/com/arox/agent/tools/KnowledgeBaseTool.kt`（检索工具）+ `app/src/main/kotlin/com/arox/agent/di/KnowledgeModule.kt`（DI 接线）
 > 资产根：`app/src/main/assets/knowledge/`（每卷一个 `.md`）
 
 ---

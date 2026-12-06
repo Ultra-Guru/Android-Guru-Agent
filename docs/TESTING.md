@@ -171,7 +171,7 @@ CI 无模拟器 → 只编译保证不烂（`compileDebugAndroidTestKotlin`）�
 ### 3.6 其余模块
 
 - **`app`**（4）：SlashCommandParserTest / SlashCommandRouterTest（斜杠命令
-  文法与路由，纯 JVM 包 `com.apex.agent.slash`）、BrowserTracerTest /
+  文法与路由，纯 JVM 包 `com.arox.agent.slash`）、BrowserTracerTest /
   RetryPolicyTest（浏览器追踪重试）。
 - **`platform:privilege`**（1）：ProcessStreamFactoryTest——三级权限链
   （Root/Shizuku/普通）共享的进程流读取逻辑。
@@ -231,7 +231,7 @@ glibc-2.39 guest）；安装失败时测试自我跳过高级别场景并诚实�
 <summary><b>core:agent-engine（5）</b></summary>
 
 ```
-src/test/kotlin/com/apex/agent/core/engine/
+src/test/kotlin/com/arox/agent/core/engine/
 ├── RoleRoutingGoldenTest.kt
 ├── DeviceIntentGateTest.kt             （DCP S03：统一风险门语义分级矩阵）
 ├── compression/ToolOutputTruncatorNoticeTest.kt   （对话实录 #6：截断告示回归锁）
@@ -246,7 +246,7 @@ src/test/kotlin/com/apex/agent/core/engine/
 <summary><b>core:tool-registry（9）</b></summary>
 
 ```
-src/test/kotlin/com/apex/agent/core/tools/
+src/test/kotlin/com/arox/agent/core/tools/
 ├── DefaultToolExecutorStreamingTest.kt
 ├── SafeAgentToolStreamingTest.kt
 ├── ToolSchemaAliasTest.kt               （对话实录 #8：必填参数别名互认回归锁）
@@ -266,7 +266,7 @@ src/test/kotlin/com/apex/agent/core/tools/
 <summary><b>core:llm-adapter（6 + 1 替身）</b></summary>
 
 ```
-src/test/kotlin/com/apex/agent/core/llm/runtime/
+src/test/kotlin/com/arox/agent/core/llm/runtime/
 ├── CapabilityResolverTest.kt
 ├── DefaultModelRuntimeTest.kt
 ├── ErrorClassifierTest.kt
@@ -281,7 +281,7 @@ src/test/kotlin/com/apex/agent/core/llm/runtime/
 <summary><b>platform:memory-host（6，记忆拆库后宿主层）</b></summary>
 
 ```
-src/test/kotlin/com/apex/agent/platform/memory/
+src/test/kotlin/com/arox/agent/platform/memory/
 └── migrate/LegacyCsMemMigratorTest.kt
 ```
 </details>
@@ -290,11 +290,11 @@ src/test/kotlin/com/apex/agent/platform/memory/
 <summary><b>platform:terminal（46 JVM + 5 仪器）</b></summary>
 
 ```
-src/test/kotlin/com/apex/agent/platform/terminal/   （46，按 §3.4 域分组；
+src/test/kotlin/com/arox/agent/platform/terminal/   （46，按 §3.4 域分组；
   含 tools/v2/AgentGuidanceTest.kt —— 对话实录 #7/#8/#9：heredoc 警告/别名
   宽容/EVENT 提示纯函数回归锁；ubuntu/RootfsConfiguratorTest.kt 增补组条目
   回归组 —— 对话实录 #14）
-src/androidTest/kotlin/com/apex/agent/platform/terminal/   （5，真机）
+src/androidTest/kotlin/com/arox/agent/platform/terminal/   （5，真机）
 ```
 </details>
 
@@ -302,7 +302,7 @@ src/androidTest/kotlin/com/apex/agent/platform/terminal/   （5，真机）
 <summary><b>app / platform:privilege / terminal-emulator（19）</b></summary>
 
 ```
-app/src/test/kotlin/com/apex/agent/
+app/src/test/kotlin/com/arox/agent/
 ├── browser/BrowserTracerTest.kt
 ├── browser/RetryPolicyTest.kt
 ├── bridge/DeviceBridgeHandlerTest.kt   （DCP S09：apexctl device 同一 port 往返）
@@ -335,7 +335,7 @@ terminal-emulator/src/test/.../TerminalCoreTest.kt
 **Q：为什么 `:app:testDebugUnitTest` 没进 CI 门禁？**
 A：app 模块测试依赖 Compose/Android 运行时较多，`app-compile` job 的
 `:app:compileDebugKotlin` 已覆盖编译错误；UI 逻辑尽量下沉到
-`com.apex.agent.slash` 这类纯 JVM 包再测。若 app 测试持续增加，可另立 job。
+`com.arox.agent.slash` 这类纯 JVM 包再测。若 app 测试持续增加，可另立 job。
 
 **Q：本地跑 terminal E2E 为什么自动跳过部分场景？**
 A：`UbuntuRootfsEndToEndIntegrationTest` 探测宿主 proot 版本：≥5.4 才跑

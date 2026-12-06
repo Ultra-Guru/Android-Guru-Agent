@@ -30,7 +30,7 @@ BUILTIN 四传输）**互为逆向**。
 ```
 platform/mcp-host/                      纯 Kotlin JVM（零第三方依赖）
 ├── build.gradle.kts                    kotlin.jvm + serialization, jvmToolchain(17)
-└── src/main/kotlin/com/apex/agent/platform/mcphost/
+└── src/main/kotlin/com/arox/agent/platform/mcphost/
     ├── http/HttpCodec.kt               最小 HTTP/1.1 编解码（请求解析/响应写出/Bearer 提取）
     ├── rpc/JsonRpc.kt                  JSON-RPC 2.0 信封（解析/成功/失败/通知）
     ├── McpHostConfig.kt                配置 + 持久化接口（Token/白名单/黑名单/限速）

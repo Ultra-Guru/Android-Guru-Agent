@@ -22,7 +22,7 @@
 | **P2-兼容性** | `core/llm-adapter/.../StreamingOpenAiClient.kt:347-371`（旧实现） | `val json = Json.parseToJsonElement(body).jsonObject`（无 try）；`u["prompt_tokens"]?.jsonPrimitive?.int ?: 0` | ① baseUrl 指向网关/反代返回 200 + HTML/空体 → `SerializationException` 绕过 `LlmException` 体系 → `ErrorClassifier` 无法归类，重试/降级策略失效；② vLLM/Gemini-OpenAI 代理把 usage 返回浮点 `128.0` → `jsonPrimitive.int` 抛 `NumberFormatException`——choices 解析成功却因统计字段炸掉整个响应（流式路径有 `catch{null}` 兑底，非流式路径完全没有） | ① 解析归一化：`try { ... } catch { throw LlmException.Http(-1, "unparseable response body: ${body.take(200)}") }`；② `int` → `intOrNull` |
 | **P2-兼容性** | `ui/screen/permissions/PermissionsScreen.kt:149-156`（旧实现）+ `AndroidManifest.xml:8` | `POST_NOTIFICATIONS` 仅在清单声明；全仓无任何 `requestPermission`/`registerForActivityResult` 调用，卡片仅 `context.openNotificationSettings()` 跳设置页 | Android 13（API 33）+ 全新安装：运行时权限默认拒绝 → 前台服务通知"AI助手运行中"**静默不可见**，用户误以为服务已死；服务仍活着 → 后台耗电投诉 | 卡片 onClick 优先标准请求：`if (Build.VERSION.SDK_INT >= 33 && !notifGranted) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else context.openNotificationSettings()`，回调刷新状态 |
 | **P2-兼容性** | `app/build.gradle.kts:99-100`（旧实现） vs `gradle/libs.versions.toml:12` | `implementation("dev.rikka.shizuku:api:13.1.0")`（硬编码）vs catalog `shizuku = "13.1.5"`（`platform:privilege` 走 catalog） | Gradle 冲突解析**静默取高版本 13.1.5**——硬编码 pin 实际无效，真版本由 privilege 模块间接决定；一旦移除该模块依赖会无声降级到 13.1.0（Shizuku api/provider 版本不一致时出现 binder 协议不匹配的运行时问题）。与"版本固定提升 CI 复现性"的注释自相矛盾 | 统一走版本目录：`implementation(libs.shizuku.api)` + `implementation(libs.shizuku.provider)`，全仓库单一版本源 |
-| **P2-兼容性** | `app/src/main/kotlin/com/apex/agent/attachment/PredictiveAttachmentPreprocessor.kt:96`（旧实现） | `File(targetDir, "${System.currentTimeMillis()}_$fileName")` —— 同毫秒两次调用同名互相覆盖；`fileName` 未过滤 `/` | 500MB 大文件拷贝进行中（数秒窗口）重选同一附件 → 第二路并发拷贝；若落在同一毫秒，两个 `FileOutputStream` 交错写同一路径 → **文件损坏**；恶意/异常 content URI 名称含 `/` → File 解析到不存在的子目录，拷贝失败 | 文件名加 uri 哈希隔离 + 取末段：`File(targetDir, "${System.currentTimeMillis()}_${uri.hashCode()}_${fileName.substringAfterLast('/').ifBlank { "attachment" }}")` |
+| **P2-兼容性** | `app/src/main/kotlin/com/arox/agent/attachment/PredictiveAttachmentPreprocessor.kt:96`（旧实现） | `File(targetDir, "${System.currentTimeMillis()}_$fileName")` —— 同毫秒两次调用同名互相覆盖；`fileName` 未过滤 `/` | 500MB 大文件拷贝进行中（数秒窗口）重选同一附件 → 第二路并发拷贝；若落在同一毫秒，两个 `FileOutputStream` 交错写同一路径 → **文件损坏**；恶意/异常 content URI 名称含 `/` → File 解析到不存在的子目录，拷贝失败 | 文件名加 uri 哈希隔离 + 取末段：`File(targetDir, "${System.currentTimeMillis()}_${uri.hashCode()}_${fileName.substringAfterLast('/').ifBlank { "attachment" }}")` |
 
 ## 二、已排查、确认健壮的区域（避免重复审计）
 
@@ -55,8 +55,8 @@
 adb install -r app-debug.apk
 
 # 1. 启动主服务（球浮窗常驻）
-adb shell am start -n com.apex.agent/.MainActivity
-adb shell am start-foreground-service -n com.apex.agent/.service.ApexCoreService
+adb shell am start -n com.arox.agent/.MainActivity
+adb shell am start-foreground-service -n com.arox.agent/.service.ApexCoreService
 
 # 2. 驱动 Agent 进入 WAITING_HUMAN（人工接管）：
 #    触发 browser 工具进入 handoff，或直接用 am 广播模拟引擎状态切换。
@@ -68,10 +68,10 @@ adb logcat -d | grep -E "SecurityException|Requires VIBRATE"
 # 预期（修复前）：
 #   android.view.InflateException / java.lang.SecurityException:
 #   Requires VIBRATE permission
-#   → 进程 com.apex.agent 死亡（前台服务一并被杀）
+#   → 进程 com.arox.agent 死亡（前台服务一并被杀）
 
 # 验证修复：
-adb shell dumpsys package com.apex.agent | grep VIBRATE
+adb shell dumpsys package com.arox.agent | grep VIBRATE
 # 预期：android.permission.VIBRATE: granted=true
 ```
 
@@ -85,7 +85,7 @@ adb shell dumpsys package com.apex.agent | grep VIBRATE
 
 1. 选择一个大附件（≥500MB，拷贝耗时 > 3s）；
 2. 立即点 ✕ 移除该附件；
-3. 修复前：`adb shell ls /data/data/com.apex.agent/files/attachments_pre/` 数秒后仍出现完整拷贝文件（协程跑完）；修复后：`cancel()` 取消 Job，无文件产生，进度流终值为 -1。
+3. 修复前：`adb shell ls /data/data/com.arox.agent/files/attachments_pre/` 数秒后仍出现完整拷贝文件（协程跑完）；修复后：`cancel()` 取消 Job，无文件产生，进度流终值为 -1。
 
 ---
 

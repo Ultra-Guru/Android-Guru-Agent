@@ -131,10 +131,10 @@
              receiver；STATUS_PENDING_USER_ACTION 时本 receiver 负责启动系统
              安装确认 UI。导出=false（仅本应用 / 系统能投递）。 -->
         <receiver
-            android:name="com.apex.agent.tools.ApkInstallResultReceiver"
+            android:name="com.arox.agent.tools.ApkInstallResultReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.apex.agent.action.INSTALL_RESULT" />
+                <action android:name="com.arox.agent.action.INSTALL_RESULT" />
             </intent-filter>
         </receiver>
 
@@ -142,7 +142,7 @@
              Activity 走真正的 startActivityForResult → onActivityResult 分发。
              透明无历史、独立任务栈、不进最近任务；exported=false（仅本应用启动）。 -->
         <activity
-            android:name="com.apex.agent.tools.MediaResultBrokerActivity"
+            android:name="com.arox.agent.tools.MediaResultBrokerActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:noHistory="true"

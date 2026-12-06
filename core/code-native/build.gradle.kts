@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.codenative"
+    namespace = "com.arox.agent.codenative"
     compileSdk = 36
 
     // 显式钉住 NDK（Kotlin/AGP 8.13.2 toolchain 升级）：与 :terminal-native 同款理由，

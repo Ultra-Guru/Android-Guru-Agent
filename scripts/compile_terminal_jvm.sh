@@ -25,11 +25,11 @@ STUBS=$(mktemp -d)
 # T92（merge main #254/#282 后）：platform/terminal 新增 service/ 包（AIDL +
 # 前台通知）。本地 JVM 编译用 android.jar（框架真类）+ AIDL/R 的本地 stub
 #（从不提交 —— CI 走 Gradle AIDL 代码生成）。
-AIDL_DIR="$STUBS/com/apex/agent/platform/terminal/service"
-mkdir -p "$AIDL_DIR" "$STUBS/com/apex/agent/platform/terminal"
+AIDL_DIR="$STUBS/com/arox/agent/platform/terminal/service"
+mkdir -p "$AIDL_DIR" "$STUBS/com/arox/agent/platform/terminal"
 cat > "$AIDL_DIR/ITerminalService.kt" <<'STUB'
 // Local JVM-compile stub of the AIDL-generated ITerminalService (never committed).
-package com.apex.agent.platform.terminal.service
+package com.arox.agent.platform.terminal.service
 import android.os.Binder
 import android.os.IBinder
 interface ITerminalService {
@@ -51,7 +51,7 @@ interface ITerminalService {
 STUB
 cat > "$AIDL_DIR/ITerminalCallback.kt" <<'STUB'
 // Local JVM-compile stub of the AIDL-generated ITerminalCallback (never committed).
-package com.apex.agent.platform.terminal.service
+package com.arox.agent.platform.terminal.service
 import android.os.Binder
 interface ITerminalCallback {
     fun onOutput(sessionId: Long, data: ByteArray?)
@@ -60,9 +60,9 @@ interface ITerminalCallback {
     abstract class Stub : Binder(), ITerminalCallback
 }
 STUB
-cat > "$STUBS/com/apex/agent/platform/terminal/R.kt" <<'STUB'
+cat > "$STUBS/com/arox/agent/platform/terminal/R.kt" <<'STUB'
 // Local JVM-compile stub of the generated R class (never committed).
-package com.apex.agent.platform.terminal
+package com.arox.agent.platform.terminal
 object R {
     object string {
         const val terminal_service_channel_name = 1

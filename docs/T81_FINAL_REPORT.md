@@ -47,8 +47,8 @@ RootfsProvisioner（14 态 + 真取消 + refcount remove 保护 + 损坏隔离 +
 
 - `platform/terminal/src/main/cpp/**`（4 文件：pty_session/pty_engine/jni_bridge 保持 + 强化）
 - `platform/terminal/src/main/kotlin/**`（18 文件修改 + 6 新文件）
-- `app/src/main/kotlin/com/apex/agent/di/TerminalModule.kt`（providers + rootfsBinder/apt factory 注入）
-- `app/src/main/kotlin/com/apex/agent/di/ToolModule.kt`（2 个新工具注册 —— Terminal 集成所必需）
+- `app/src/main/kotlin/com/arox/agent/di/TerminalModule.kt`（providers + rootfsBinder/apt factory 注入）
+- `app/src/main/kotlin/com/arox/agent/di/ToolModule.kt`（2 个新工具注册 —— Terminal 集成所必需）
 - `platform/terminal/src/test/**`（10 个新测试文件）
 - `platform/terminal/src/androidTest/**`（1 个新真机套件）
 - `platform/terminal/src/hostTest/**`（新：native 主机验证 harness + run.sh）

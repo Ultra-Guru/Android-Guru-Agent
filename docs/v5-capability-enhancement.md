@@ -122,7 +122,7 @@ Both use Android `PackageInstaller.Session` API — only the `REQUEST_INSTALL_PA
 ### 3.1 Unit tests (55 new tests)
 
 ```
-core/tool-registry/src/test/kotlin/com/apex/agent/core/tools/builtin/
+core/tool-registry/src/test/kotlin/com/arox/agent/core/tools/builtin/
 ├── AgentSetupToolsTest.kt       (19 tests — snapshot read, patch validation, enum enforcement)
 ├── AppDownloadInstallToolTest.kt (12 tests — path safety, hash mismatch, MIME check, MockWebServer)
 └── MoreCapabilitiesToolsTest.kt (24 tests — phone regex, hour/minute bounds, days_of_week validation)

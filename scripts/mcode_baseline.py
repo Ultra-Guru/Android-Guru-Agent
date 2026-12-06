@@ -25,8 +25,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TIER_POLICY = ROOT / "core/tool-registry/src/main/kotlin/com/apex/agent/core/tools/catalog/ToolTierPolicy.kt"
-KERNEL_JSON = ROOT / "core/mcode-kernel/src/main/kotlin/com/apex/agent/core/mcode/RkJson.kt"
+TIER_POLICY = ROOT / "core/tool-registry/src/main/kotlin/com/arox/agent/core/tools/catalog/ToolTierPolicy.kt"
+KERNEL_JSON = ROOT / "core/mcode-kernel/src/main/kotlin/com/arox/agent/core/mcode/RkJson.kt"
 BASELINE_DOC = ROOT / "docs/mcode-baseline.json"
 TEST_ROOTS = ("core", "platform/mcp-host")
 TEST_ANNOTATION = re.compile(r"@Test\b")

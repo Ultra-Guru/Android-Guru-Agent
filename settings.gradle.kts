@@ -40,7 +40,7 @@ check(JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
         "Set JAVA_HOME to a JDK 17+ installation. CI reference: .github/workflows (setup-java temurin 17)."
 }
 
-rootProject.name = "apex-agent"
+rootProject.name = "aroxagent"
 
 // ── 浏览器库 composite build（拆库 E1 迁移期）─────────────────────────────
 // apex-kit-browser 从本仓库抽出为独立库（com.apex.browser:{core,engine,chrome}）。

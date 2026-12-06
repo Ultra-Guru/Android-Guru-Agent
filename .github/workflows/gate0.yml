@@ -91,23 +91,23 @@ jobs:
           set -euo pipefail
           CP="$(find /tmp/gate0-libs -name '*.jar' | tr '\n' ':')"
           kotlinc -jvm-target 17 -cp "$CP" -d /tmp/gate0-build \
-            app/src/main/kotlin/com/apex/agent/ui/glass/GlassRecipe.kt \
-            app/src/main/kotlin/com/apex/agent/ui/glass/GlassSkinGate.kt \
-            app/src/main/kotlin/com/apex/agent/ui/screen/glass/GlassDockMath.kt \
-            app/src/test/kotlin/com/apex/agent/ui/glass/GlassRecipeParityTest.kt \
-            app/src/test/kotlin/com/apex/agent/ui/glass/Gate0ParityTest.kt \
-            app/src/test/kotlin/com/apex/agent/ui/glass/GlassLabGoldenTest.kt \
-            app/src/test/kotlin/com/apex/agent/ui/screen/glass/GlassLabDarkBarLayoutTest.kt
+            app/src/main/kotlin/com/arox/agent/ui/glass/GlassRecipe.kt \
+            app/src/main/kotlin/com/arox/agent/ui/glass/GlassSkinGate.kt \
+            app/src/main/kotlin/com/arox/agent/ui/screen/glass/GlassDockMath.kt \
+            app/src/test/kotlin/com/arox/agent/ui/glass/GlassRecipeParityTest.kt \
+            app/src/test/kotlin/com/arox/agent/ui/glass/Gate0ParityTest.kt \
+            app/src/test/kotlin/com/arox/agent/ui/glass/GlassLabGoldenTest.kt \
+            app/src/test/kotlin/com/arox/agent/ui/screen/glass/GlassLabDarkBarLayoutTest.kt
 
       - name: Run Gate-0 suite (unblock signal)
         run: |
           set -euo pipefail
           CP="$(find /tmp/gate0-libs -name '*.jar' | tr '\n' ':')"
           java -cp "/tmp/gate0-build:$CP" org.junit.runner.JUnitCore \
-            com.apex.agent.ui.glass.GlassRecipeParityTest \
-            com.apex.agent.ui.glass.Gate0ParityTest \
-            com.apex.agent.ui.glass.GlassLabGoldenTest \
-            com.apex.agent.ui.screen.glass.GlassLabDarkBarLayoutTest
+            com.arox.agent.ui.glass.GlassRecipeParityTest \
+            com.arox.agent.ui.glass.Gate0ParityTest \
+            com.arox.agent.ui.glass.GlassLabGoldenTest \
+            com.arox.agent.ui.screen.glass.GlassLabDarkBarLayoutTest
 
       - name: Gate-0 status summary
         if: always()

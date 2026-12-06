@@ -8,8 +8,8 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "app/src/main/kotlin/com/apex/agent/ui/screen/settings/BackupSection.kt"
-THEME = ROOT / "app/src/main/kotlin/com/apex/agent/ui/theme/StatusColors.kt"
+SOURCE = ROOT / "app/src/main/kotlin/com/arox/agent/ui/screen/settings/BackupSection.kt"
+THEME = ROOT / "app/src/main/kotlin/com/arox/agent/ui/theme/StatusColors.kt"
 
 
 def test_backup_result_color_uses_status_tokens():

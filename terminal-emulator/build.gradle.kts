@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.terminalemulator"
+    namespace = "com.arox.agent.terminalemulator"
     compileSdk = 36
 
     defaultConfig {

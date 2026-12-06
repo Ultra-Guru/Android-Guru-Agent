@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.plugin.api"
+    namespace = "com.arox.agent.plugin.api"
     compileSdk = 36
     defaultConfig { minSdk = 26 }
     compileOptions {

@@ -253,8 +253,8 @@ cmdline-tools zip → 解压到 `~/android-sdk`（`TerminalFs` guest API 可用�
 
 | 类型 | 文件 | 内容 |
 |---|---|---|
-| 修复 | `app/src/main/kotlin/com/apex/agent/di/ToolModule.kt` | 策略表提取为 `TERMINAL_TOOL_RUN_POLICIES` + 补 7 项环境工具预算（§6） |
+| 修复 | `app/src/main/kotlin/com/arox/agent/di/ToolModule.kt` | 策略表提取为 `TERMINAL_TOOL_RUN_POLICIES` + 补 7 项环境工具预算（§6） |
 | 修复 | `platform/terminal/src/main/kotlin/.../workspace/GuestUserHome.kt` | `.bashrc` 受管工具链环境块（JAVA_HOME/GOROOT/ANDROID_HOME，§7） |
-| 测试 | `app/src/test/kotlin/com/apex/agent/di/TerminalToolPolicyTest.kt` | 4 用例：覆盖清单 / 预算对账 / 零盲重试 / resolver 行为守护 |
+| 测试 | `app/src/test/kotlin/com/arox/agent/di/TerminalToolPolicyTest.kt` | 4 用例：覆盖清单 / 预算对账 / 零盲重试 / resolver 行为守护 |
 | 测试 | `platform/terminal/src/test/.../workspace/GuestUserHomeTest.kt` | +5 用例：块注入 / 幂等 / 存量追加 / 无 bashrc 补齐 / 结构自检（并修正 2 个因新行为需更新的既有断言） |
 | 文档 | 本文件 | 探索验证全量记录（含 NOT VERIFIED 诚实区） |

@@ -57,7 +57,7 @@ Maven 会回退这两个修复：
 ## 升级路径
 
 本模块**禁止业务代码直接 import**：唯一消费方是
-`app/src/main/kotlin/com/apex/agent/ui/glass/`（GlassSurface / TerminalGlass
+`app/src/main/kotlin/com/arox/agent/ui/glass/`（GlassSurface / TerminalGlass
 单点集成，换库只改该包）。工具链前置条件（Kotlin ≥ 2.1 + Compose ≥ 1.9）已由
 PR #362 满足；剩余唯一阻塞是**上游吸收两项 diag-20261011 热修**（向上游提 PR
 后跟踪其 release）。上游吸收后：整体删除本模块、`app` 依赖改回

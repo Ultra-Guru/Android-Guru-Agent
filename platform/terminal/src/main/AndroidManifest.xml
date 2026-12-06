@@ -14,7 +14,7 @@
              exported=false：仅宿主进程内/同 App 消费；多进程路线见
              docs/terminal/TERMINAL_IPC_SERVICE_T91.md（契约已预留，未启用）。 -->
         <service
-            android:name="com.apex.agent.platform.terminal.service.TerminalService"
+            android:name="com.arox.agent.platform.terminal.service.TerminalService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property

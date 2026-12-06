@@ -261,7 +261,7 @@ T76 相关绑定现状：
 
 ## 13. 预计修改文件（实施蓝图）
 
-**新增（纯 JVM，core/agent-engine/src/main/kotlin/com/apex/agent/core/engine/task/）**
+**新增（纯 JVM，core/agent-engine/src/main/kotlin/com/arox/agent/core/engine/task/）**
 `TaskModels.kt`（Task/Execution/Step/Operation+枚举）、`TaskStatusMachine.kt`（迁移表+校验）、`TaskStore.kt`（接口+Checkpoint 数据类）、`RecoveryPolicy.kt`、`ToolExecutionPolicy.kt`（80 工具分类表）、`TaskRuntime.kt`（总装：驱动引擎/存 checkpoint/处理 pause-resume-cancel-retry/单执行互斥/事件桥接 TaskLifecycleEvent）。
 
 **新增（app）**

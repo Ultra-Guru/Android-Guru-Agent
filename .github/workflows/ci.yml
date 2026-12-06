@@ -133,10 +133,10 @@ jobs:
           done
           CP="$(find /tmp/apex-libs -name '*.jar' | tr '\n' ':')"
           kotlinc -jvm-target 17 -cp "$CP" -d /tmp/build/provider-drafts \
-            app/src/main/kotlin/com/apex/agent/ui/screen/settings/ProviderConnectionEditor.kt \
-            app/src/test/kotlin/com/apex/agent/ui/screen/settings/ProviderConnectionEditorTest.kt
+            app/src/main/kotlin/com/arox/agent/ui/screen/settings/ProviderConnectionEditor.kt \
+            app/src/test/kotlin/com/arox/agent/ui/screen/settings/ProviderConnectionEditorTest.kt
           java -cp "/tmp/build/provider-drafts:$CP" org.junit.runner.JUnitCore \
-            com.apex.agent.ui.screen.settings.ProviderConnectionEditorTest
+            com.arox.agent.ui.screen.settings.ProviderConnectionEditorTest
 
       - name: Compile core:logging
         run: |
@@ -186,10 +186,10 @@ jobs:
           done
           CLASSPATH="$(find /tmp/apex-libs -name '*.jar' | tr '\n' ':')/tmp/build/llm-adapter:/tmp/build/logging:/tmp/build/tool-registry"
           kotlinc -cp "$CLASSPATH" -d /tmp/build/mcp-tests \
-            core/tool-registry/src/test/kotlin/com/apex/agent/core/tools/mcp/McpManagerToolAggregationTest.kt \
+            core/tool-registry/src/test/kotlin/com/arox/agent/core/tools/mcp/McpManagerToolAggregationTest.kt \
             -jvm-target 17
           kotlin -cp "$CLASSPATH:/tmp/build/mcp-tests" org.junit.runner.JUnitCore \
-            com.apex.agent.core.tools.mcp.McpManagerToolAggregationTest
+            com.arox.agent.core.tools.mcp.McpManagerToolAggregationTest
 
       - name: Compile core:mcode-kernel (Mcode 推理内核 RK-Spec 1.2.1)
         run: |
@@ -269,10 +269,10 @@ jobs:
           set -euo pipefail
           CLASSPATH="$(find /tmp/apex-libs -name '*.jar' | tr '\n' ':')/tmp/build/code-engine:/tmp/build/standard-loop:/tmp/build/loom-weave:/tmp/build/courier-dispatch:/tmp/build/agent-engine:/tmp/build/tool-registry:/tmp/build/llm-adapter:/tmp/build/logging"
           kotlinc -Xfriend-paths=/tmp/build/code-engine -cp "$CLASSPATH" -d /tmp/build/code-engine-tests \
-            core/code-engine/src/test/kotlin/com/apex/agent/core/code/KitRequestSanitizerTest.kt \
+            core/code-engine/src/test/kotlin/com/arox/agent/core/code/KitRequestSanitizerTest.kt \
             -jvm-target 17
           java -cp "/tmp/build/code-engine:/tmp/build/code-engine-tests:$CLASSPATH" org.junit.runner.JUnitCore \
-            com.apex.agent.core.code.KitRequestSanitizerTest
+            com.arox.agent.core.code.KitRequestSanitizerTest
 
       - name: Compile platform:code-workspace (编码工作区管理)
         run: |

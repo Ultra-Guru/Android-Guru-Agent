@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.platform.memory"
+    namespace = "com.arox.agent.platform.memory"
     compileSdk = 36
 
     defaultConfig {

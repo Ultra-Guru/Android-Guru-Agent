@@ -1,6 +1,6 @@
 # TERMINAL_CHROOT_BACKEND_T98 —— 真实 Root 的 chroot 执行后端
 
-> T98 · `platform/terminal/src/main/kotlin/com/apex/agent/platform/terminal/chroot/`
+> T98 · `platform/terminal/src/main/kotlin/com/arox/agent/platform/terminal/chroot/`
 > 关联：PR #75（P71 PRoot 后端方案 C）· T72/T83（rootfs 供给）· T75（workspace/home 持久化）· T82（系统 bind 语义）· T88（env trampoline）
 
 ## 1. 为什么（动机）

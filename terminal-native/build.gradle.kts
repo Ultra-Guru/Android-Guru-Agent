@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.vtnative"
+    namespace = "com.arox.agent.vtnative"
     compileSdk = 36
 
     // 显式钉住 NDK（Kotlin/AGP 8.13.2 toolchain 升级）：未声明时 AGP 用自身默认 NDK

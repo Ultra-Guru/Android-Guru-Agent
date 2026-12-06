@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.plugin.workflow"
+    namespace = "com.arox.agent.plugin.workflow"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.apex.agent.plugin.workflow"
+        applicationId = "com.arox.agent.plugin.workflow"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

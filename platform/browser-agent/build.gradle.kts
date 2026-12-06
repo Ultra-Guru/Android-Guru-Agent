@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.apex.agent.platform.browser"
+    namespace = "com.arox.agent.platform.browser"
     // 35 → 36：随 PR #362 矩阵对齐宿主 app（Compose 1.10.3 线 aar-metadata 门槛）。
     compileSdk = 36
 

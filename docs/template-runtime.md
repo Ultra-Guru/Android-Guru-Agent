@@ -2,7 +2,7 @@
 
 > 状态：已实施 v2（模板运行时系列 20 个 PR 收口）
 > 前置：[prompt-template-library.md](prompt-template-library.md)（模板库与渲染流水线）、[prompt-variables.md](prompt-variables.md)（变量引擎）
-> 范围：`core/agent-engine` 纯 JVM 包 `com.apex.agent.core.engine.templates`（无 Android 依赖，全部可离线单测）
+> 范围：`core/agent-engine` 纯 JVM 包 `com.arox.agent.core.engine.templates`（无 Android 依赖，全部可离线单测）
 
 ## 一、动机：模板 ≠ 提示词
 

@@ -53,6 +53,6 @@ Only `PtyOutputPumpImpl` calls `nativeRead`. No contention, no duplicate reads. 
 ./gradlew :app:assembleDebug
 
 # 3. Instrumented latency test (needs emulator)
-#    adb shell am instrument -w -e class com.apex.agent.platform.terminal.PerfTest \
-#      com.apex.agent.test/androidx.test.runner.AndroidJUnitRunner
+#    adb shell am instrument -w -e class com.arox.agent.platform.terminal.PerfTest \
+#      com.arox.agent.test/androidx.test.runner.AndroidJUnitRunner
 ```

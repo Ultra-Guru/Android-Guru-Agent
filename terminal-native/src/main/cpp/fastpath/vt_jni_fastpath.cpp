@@ -7,7 +7,7 @@
 // the module-level CMakeLists.txt (see VENDOR.md "host-maintained" rules).
 //
 // Symbol binding is static (Kotlin external fun ↔ JNI name) — keep in sync
-// with com.apex.agent.vtnative.NativeVtCore.nativeRunSnapshotCells.
+// with com.arox.agent.vtnative.NativeVtCore.nativeRunSnapshotCells.
 #include <jni.h>
 
 #include <vector>
@@ -25,7 +25,7 @@ extern "C" {
 // Returns null only for a dead handle (0) — the Kotlin wrapper then falls
 // back to the v0.2 cell path.
 JNIEXPORT jintArray JNICALL
-Java_com_apex_agent_vtnative_NativeVtCore_nativeRunSnapshotCells(
+Java_com_arox_agent_vtnative_NativeVtCore_nativeRunSnapshotCells(
     JNIEnv* env, jclass, jlong handle, jint maxScrollbackLines) {
   Engine* engine = reinterpret_cast<Engine*>(handle);
   if (engine == nullptr) return nullptr;
