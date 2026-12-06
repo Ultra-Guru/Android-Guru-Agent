@@ -22,7 +22,7 @@ class ToolResultClearerTest {
         LlmMessage.ToolResult(callId, ToolOutputEnvelope.wrap(tool, callId, payload(resultChars)))
     )
 
-    private fun payload(chars: Int): String = "line of tool output\n".repeat(chars / 21 + 1).take(chars)
+    private fun payload(chars: Int): String = "line of tool output\n".repeat(chars / 20 + 1).take(chars)
 
     /** 用户任务 + N 个工具轮（默认保留最近 3 轮 → 前 N-3 个可清理）。 */
     private fun history(turns: Int, resultChars: Int = 3_000): List<LlmMessage> = buildList {

@@ -61,7 +61,7 @@ class EmergencyContextTrimmerTest {
         assertEquals("首轮 + 一个工具对被丢弃（头部摘要保留）", 3, report.droppedMessages)
         assertFalse(report.taskNoteInjected)
         assertEquals(
-            listOf("system", "user", "assistant", "tool"),
+            listOf("system", "user", "assistant", "toolresult"),
             history.map { it::class.simpleName!!.lowercase() }
         )
         assertEquals("second task", (history[1] as LlmMessage.User).content)
