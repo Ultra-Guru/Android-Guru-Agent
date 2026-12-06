@@ -395,6 +395,8 @@ object CodeModule {
             // 2026-12 上下文管理：输出预留 = 窗口的 8%（钳制 1K..8K）——回复也要占窗口，
             // 压缩门不再压到「刚好卡线」（8K 窗口 ≈ 1K / 128K 窗口 ≈ 8K）。
             reserveOutputTokens = (codeContextWindow * 0.08f).toInt().coerceIn(1_024, 8_192),
+            // 推理内核选择：mcode = SgcKernel（K8 迁移开关的用户入口）
+            kernelLoopEnabled = agentSettings.reasoningKernel == "mcode",
             // #197 工位作用域：coding 引擎只注入 coding/all 编码技能
             // （与 Agent 屏的聊天技能提示词层完全独立）
             skillScope = "coding"

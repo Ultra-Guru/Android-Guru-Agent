@@ -107,11 +107,60 @@ class EngineKernelRunnerTest {
         assertTrue(events.none { it is AgentEvent.Error })
 
         // 转写落引擎历史：助手回合（plan_delta 调用）+ 工具结果 —— 记忆沉淀 / 下一轮前情的数据源
+        // 收尾报告消费第二个脚本响应（plan_delta 流无正文）→ 确定性兜底文案作为最终回答入历史
         val history = h.engine.conversationHistory
-        assertEquals("user + assistant + tool result (one kernel turn)", 3, history.size)
+        assertEquals("user + assistant + tool result + closing report", 4, history.size)
         assertTrue(history[0] is LlmMessage.User)
         assertEquals("plan_delta", (history[1] as LlmMessage.Assistant).toolCalls.single().name)
         assertTrue((history[2] as LlmMessage.ToolResult).content.contains("hello world"))
+        val closing = history[3] as LlmMessage.Assistant
+        assertTrue(closing.toolCalls.isEmpty())
+        assertTrue(closing.content.startsWith("任务已结束（SUCCESS"))
+        assertEquals(closing.content, events.filterIsInstance<AgentEvent.ResponseComplete>().single().fullText)
+    }
+
+    @Test
+    fun `model narrative and the closing report reach the UI with complete events`() = runTest {
+        // 第一步：思考 + 正文 + plan_delta（读文件）→ 验证器达标 → 终态；
+        // 收尾报告调用消费第二个脚本响应（纯正文）→ 最终回答气泡
+        val first = FakeLlmClient.ScriptedResponse.Stream(
+            listOf(
+                LlmStreamChunk(reasoningContent = "先想想"),
+                LlmStreamChunk(content = "我先读一下 a.txt"),
+                LlmStreamChunk(toolCalls = listOf(ToolCall("call_1", "plan_delta", planDeltaArgs(), 0))),
+                LlmStreamChunk(isFinish = true, finishReason = "tool_calls"),
+            )
+        )
+        val report = "最终报告：a.txt 的内容是 hello world"
+        val second = FakeLlmClient.ScriptedResponse.Stream(
+            listOf(LlmStreamChunk(content = report), LlmStreamChunk(isFinish = true, finishReason = "stop"))
+        )
+        val h = harness(
+            listOf(first, second),
+            verifier = { _, r -> GoalCheckResult(achieved = r.contains("hello world"), reason = "checked") },
+        ).also { it.executor.registerSuccess("read_file", "hello world") }
+
+        val events = h.engine.execute("read a.txt").toList()
+
+        // 思考分片进思考卡；两段正文分属「工具前的叙述」与「收尾报告」两个气泡
+        assertTrue(events.filterIsInstance<AgentEvent.ThinkingChunk>().any { it.text == "先想想" })
+        assertEquals(
+            listOf("我先读一下 a.txt", report),
+            events.filterIsInstance<AgentEvent.ResponseChunk>().map { it.text }
+        )
+        // chunk 流必有 Complete：收尾报告以 ResponseComplete 收口（恰一条）
+        assertEquals(report, events.filterIsInstance<AgentEvent.ResponseComplete>().single().fullText)
+        // 工具步骤与终态照旧
+        assertTrue(events.any { it is AgentEvent.ToolCallStart && it.toolName == "read_file" })
+        assertEquals(1, events.filterIsInstance<AgentEvent.Complete>().single().totalToolCalls)
+        assertTrue(events.none { it is AgentEvent.Error })
+        // 历史：工具回合在前、最终回答在后（下一轮前情的时序正确）
+        val history = h.engine.conversationHistory
+        assertEquals(4, history.size)
+        assertTrue(history[2] is LlmMessage.ToolResult)
+        val closing = history[3] as LlmMessage.Assistant
+        assertEquals(report, closing.content)
+        assertTrue(closing.toolCalls.isEmpty())
     }
 
     @Test
@@ -177,7 +226,9 @@ class EngineKernelRunnerTest {
         assertTrue(failed.output.isNotEmpty())
         assertTrue("engine-level failure marker set for memory settle", h.engine.anyActionFailed)
         assertTrue(events.last() is AgentEvent.Complete)
-        assertNotNull((h.engine.conversationHistory.last() as LlmMessage.ToolResult).content)
+        // 收尾报告（FAILED 终态的兜底文案）是历史最后一条；失败回执在它之前
+        assertNotNull(h.engine.conversationHistory.filterIsInstance<LlmMessage.ToolResult>().last().content)
+        assertTrue(h.engine.conversationHistory.last() is LlmMessage.Assistant)
     }
 
     @Test
@@ -190,7 +241,9 @@ class EngineKernelRunnerTest {
 
         h.engine.execute("read again").toList()
 
-        val system = (h.client.callLog.single().first[0] as LlmMessage.System).content
+        // 两次模型调用：内核主调用 + 收尾报告；前情渲染断言看第一次
+        assertTrue("kernel call + closing report", h.client.callLog.size >= 1)
+        val system = (h.client.callLog.first().first[0] as LlmMessage.System).content
         assertTrue(system.contains("earlier question"))
         assertTrue(system.contains("earlier answer"))
         assertTrue("the current query is not duplicated in the preamble", system.contains("read again"))

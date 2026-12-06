@@ -209,6 +209,10 @@
     <string name="part_name_page_glass_lab_sample">GlassLab 样例卡</string>
     <string name="part_name_page_history_card">历史列表卡</string>
     <string name="part_name_page_long_task_card">长任务卡</string>
+    <string name="settings_v3_coding_reasoning_kernel">推理内核</string>
+    <string name="settings_v3_coding_reasoning_kernel_classic">经典 ReAct（默认）</string>
+    <string name="settings_v3_coding_reasoning_kernel_mcode">Mcode SGC 内核（实验）</string>
+    <string name="settings_v3_coding_reasoning_kernel_desc">经典 ReAct：想-做-观察循环。Mcode SGC 内核：结构化 plan_delta 行动通道、能力装配、验证器终态、预算与澄清端口，并在运行结束后为你写一份收尾报告。实验功能；重启应用后生效。</string>
     <string name="settings_v3_coding_phone_control">手机操控</string>
     <string name="settings_v3_coding_phone_control_desc">让 Agent 读取屏幕并操作这台手机上的应用（打开应用、点击、滑动、输入、系统开关、批量脚本）。需要开启本应用的无障碍服务。支付 / 金融与系统设置类应用只观察不操作；密码一律由你亲自输入。</string>
     <string name="settings_v3_coding_phone_control_sensitive">允许在支付 / 金融类应用中操作</string>

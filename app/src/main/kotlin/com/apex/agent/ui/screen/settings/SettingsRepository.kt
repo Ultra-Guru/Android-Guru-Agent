@@ -1017,6 +1017,10 @@ data class AgentSettings(
     // 禁止构造期快照（对齐 PermissionMode / CommandPolicyStore 惯例）。
     val dcpEnabled: Boolean = false,
 
+    // ═══ 推理内核（2026-12 思考逻辑重构）═══
+    // classic = 经典 ReAct 主循环（默认）；mcode = Mcode SGC 内核（plan_delta 行动
+    // 通道 + 验证器终态 + 收尾报告）。DI 快照语义：引擎构造时读取，重启生效。
+    val reasoningKernel: String = "classic",
     // ═══ 手机操控（Phone* 工具族，2026-12）═══
     // 默认关 = 工具只进目录（ToolSearch 渐进披露），不并入请求、不注入操作指南；
     // 开启后 11 个 Phone 工具与 CORE 同待遇进请求。实时读取（每次调用取 value）。

@@ -790,6 +790,16 @@ internal fun CodingSettingsSection(agent: AgentSettings, onUpdate: (AgentSetting
             agent.browserSensitiveAllowed,
             description = "execute_js / get_cookies / file_upload / clear_data 四件套的会话级授权（仍逐会话弹确认）"
         ) { on -> onUpdate { copy(browserSensitiveAllowed = on) } }
+        // ═══ 推理内核（2026-12 思考逻辑重构）：经典 ReAct / Mcode SGC 内核 ═══
+        DropdownRow(
+            stringResource(R.string.settings_v3_coding_reasoning_kernel),
+            listOf(
+                "classic" to stringResource(R.string.settings_v3_coding_reasoning_kernel_classic),
+                "mcode" to stringResource(R.string.settings_v3_coding_reasoning_kernel_mcode),
+            ),
+            agent.reasoningKernel.ifBlank { "classic" },
+            description = stringResource(R.string.settings_v3_coding_reasoning_kernel_desc)
+        ) { kernel -> onUpdate { copy(reasoningKernel = kernel) } }
         // ═══ 手机操控（Phone* 工具族，2026-12）：总开关默认关 —— 开启后
         // PhoneOpen / PhoneScreen / PhoneTap 等 11 个工具并入请求，Agent 可读屏、
         // 点击、输入、切换系统开关；需在系统里开启本应用的无障碍服务。═══

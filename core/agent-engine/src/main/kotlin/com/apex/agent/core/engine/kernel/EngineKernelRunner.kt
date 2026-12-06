@@ -31,11 +31,17 @@ import com.apex.agent.core.mcode.verdict.Verdict
  * 3. **历史**：run 结束把内核转写（助手回合 + 回执）追加进 `conversationHistory` —— 记忆沉淀、
  *    压缩门、下一轮上下文（经 systemContext 的会话前情）全部照旧工作；先前历史以文本前情形式
  *    进内核提示词（`additionalSystemContext` 等价注入点，R8）。
+ * 4. **叙述**（2026-12 思考逻辑重构）：模型的正文 / 思考分片经 [EngineNarrativeQueue] 交给
+ *    [KernelNarrativePresenter]，映射成 `ResponseChunk` / `ThinkingChunk` 并在收尾补发
+ *    `ResponseComplete` / `ThinkingComplete` —— 内核路径此前只有工具步骤没有回答气泡
+ *    （#820 的「chunk 流必有 Complete」契约在内核路径同样成立）。
  */
 internal suspend fun ApexAgentEngine.executeKernelLoop(
     input: UserInput,
     emit: suspend (AgentEvent) -> Unit,
 ): Int {
+    val narrative = EngineNarrativeQueue()
+    val presenter = KernelNarrativePresenter()
     val host = EngineKernelHost(
         config = config,
         registry = toolRegistry,
@@ -48,12 +54,26 @@ internal suspend fun ApexAgentEngine.executeKernelLoop(
         connected = connectedServicesProvider,
         goalVerifier = goalCoordinator?.verifier,
         clarificationTimeoutMs = PLAN_CONFIRMATION_TIMEOUT_MS + CLARIFICATION_GRACE_MS,
+        narrative = narrative,
     )
     val bundle = host.newRun()
     val control = KernelControl()
     val mapper = KernelEventMapper()
     activeKernelControl = control
     var steps = 0
+    var transcriptAppended = false
+    // ── 叙述呈现：网关入队的正文 / 思考分片在每个内核事件之前排空（时序 = 模型产出）──
+    suspend fun flushNarrative() {
+        narrative.drain().forEach { (thinking, delta) ->
+            presenter.onDelta(thinking, delta)?.let { emit(it) }
+        }
+    }
+    suspend fun emitMapped(event: KernelEvent) {
+        flushNarrative()
+        val mapped = mapper.map(event)
+        if (mapped.any { it is AgentEvent.ToolCallStart }) presenter.onToolStart()
+        mapped.forEach { emit(it) }
+    }
     try {
         val request = bundle.request(
             query = input.text,
@@ -61,27 +81,41 @@ internal suspend fun ApexAgentEngine.executeKernelLoop(
         )
         SgcKernel(bundle.ports, bundle.settings).run(request, control).collect { event ->
             when (event) {
-                is KernelEvent.ClarificationRequested -> answerClarification(event, control, mapper, emit)
+                is KernelEvent.ClarificationRequested -> {
+                    flushNarrative()
+                    answerClarification(event, control, mapper, emit)
+                }
                 is KernelEvent.Failed -> {
                     anyActionFailed = true
-                    mapper.map(event).forEach { emit(it) }
+                    emitMapped(event)
                 }
                 is KernelEvent.Completed -> {
+                    flushNarrative()
                     steps = event.result.budgetUsage.steps
                     if (event.result.terminalVerdict.verdict == Verdict.FAILED) anyActionFailed = true
                     // mapper 会把 Completed 映成又一条 Complete —— 丢弃：execute 的 finally
                     // 统一收口（每回合恰一条 Complete），终态本身已由 VerdictReady 呈现。
+                    // 收尾补发：仍挂着的思考卡 / 回答气泡各一条 Complete（chunk 流必有 Complete）。
+                    val closed = presenter.closeOut()
+                    closed.forEach { emit(it) }
+                    // 转写先落历史（工具回合在前），再按 ReAct 同款语义补最终回答：
+                    // 末段没有悬着的正文 → 收尾报告调用（见 EngineKernelClosingReport）。
+                    appendKernelTranscriptToHistory(bundle.scope)
+                    transcriptAppended = true
+                    if (closed.none { it is AgentEvent.ResponseComplete }) {
+                        emitKernelClosingReport(input.text, bundle.scope, event.result.terminalVerdict, emit)
+                    }
                 }
                 is KernelEvent.ObservationReceived -> {
                     if (!event.observation.ok) anyActionFailed = true
-                    mapper.map(event).forEach { emit(it) }
+                    emitMapped(event)
                 }
-                else -> mapper.map(event).forEach { emit(it) }
+                else -> emitMapped(event)
             }
         }
     } finally {
         activeKernelControl = null
-        appendKernelTranscriptToHistory(bundle.scope)
+        if (!transcriptAppended) appendKernelTranscriptToHistory(bundle.scope)
     }
     return steps
 }
